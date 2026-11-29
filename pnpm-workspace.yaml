@@ -50,6 +50,7 @@ catalog:
   "@milaboratories/ts-configs": 1.4.1
   "@milaboratories/uikit": 2.17.10
   cross-env: ~10.1.0
+  "@vue-flow/core": 1.48.2
 minimumReleaseAgeExclude:
   - "@milaboratories/*"
   - "@platforma-sdk/*"
@@ -60,4 +61,5 @@ allowBuilds:
   esbuild: false
   protobufjs: false
   ssh2: false
+  vue-demi: false
   "@milaboratories/pframes-rs-node": true

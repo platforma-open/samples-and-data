@@ -15,6 +15,7 @@
     "@milaboratories/uikit": "catalog:",
     "@platforma-open/milaboratories.samples-and-data.model": "workspace:*",
     "@platforma-sdk/ui-vue": "catalog:",
+    "@vue-flow/core": "catalog:",
     "vue": "catalog:"
   },
   "devDependencies": {
