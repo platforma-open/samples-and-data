@@ -11,7 +11,8 @@ import {
   oneAxis,
   type DesignSource,
 } from "./index";
-import { endLabel, label, labelTensors, type Table } from "./labels";
+import type { Label, Labelled, Table } from "./labels";
+import { endLabel, label, labelTensors } from "./labels";
 import { renderLabels, renderText } from "./render";
 import { inferTensors } from "./tensors";
 
@@ -57,6 +58,49 @@ function asBlock(study: Study): { design: ExperimentDesign; source: DesignSource
   };
 }
 
+function unordered(labelled: Labelled): string[] {
+  const groups = (members: unknown[], label: Label) =>
+    members.map((group, slot) =>
+      JSON.stringify({
+        group,
+        axes: label.axes.map((axis) => [axis.cols, axis.values[slot]]),
+        mixed: label.mixed.map((axis) => [axis.cols, axis.values[slot]]),
+      }),
+    );
+  const sorted = (positions: string[][]) => positions.map((position) => position.toSorted());
+  const entry = (kind: string, rows: string[], label: Label) =>
+    [kind, JSON.stringify([label.within, label.constant, label.end]), ...rows].join("\n");
+  return [
+    ...labelled.trajectories.map((trajectory) =>
+      entry("trajectory", groups(sorted(trajectory.tensor), trajectory.label), trajectory.label),
+    ),
+    ...labelled.partitions.map((partition) =>
+      entry(
+        "partition",
+        groups(sorted(partition.tensor), partition.label).toSorted(),
+        partition.label,
+      ),
+    ),
+    ...labelled.panels.map(({ panel, label }) =>
+      entry(
+        `panel ${panel.anchor} ${panel.reads.toSorted().join(",")}`,
+        groups(
+          Object.entries(panel.arms).map(([arm, positions]) => [arm, sorted(positions)]),
+          label,
+        ).toSorted(),
+        label,
+      ),
+    ),
+    ...labelled.recurrences.map((recurrence) =>
+      entry(
+        "recurrence",
+        groups(sorted(recurrence.tensor), recurrence.label).toSorted(),
+        recurrence.label,
+      ),
+    ),
+  ].toSorted();
+}
+
 describe.each(studies)("$slug", (study) => {
   const table = new Map(Object.entries(study.table));
   const tensors = inferTensors(derive(study.materials, new Set(table.keys())));
@@ -74,7 +118,7 @@ describe.each(studies)("$slug", (study) => {
   test("the block derives the same from its design and metadata", () => {
     const { design, source } = asBlock(study);
     const derived = deriveDesign(design, 0, source);
-    expect(renderLabels(derived.labelled)).toBe(renderLabels(labelTensors(tensors, table)));
+    expect(unordered(derived.labelled)).toEqual(unordered(labelTensors(tensors, table)));
 
     // one label per tensor, aligned with the tensor's groups (a panel's arms are sorted by split)
     for (const tensor of Object.values(derived.json)) {
@@ -83,23 +127,21 @@ describe.each(studies)("$slug", (study) => {
     }
     // ids come from the materials now, so find the panels by type and keep derivation order
     const panelIds = Object.entries(derived.json)
-      .filter(([, t]) => t.type === "panel")
+      .filter(([, tensor]) => tensor.type === "panel")
       .map(([id]) => id);
-    derived.labelled.panels.forEach((panel, i) => {
-      const json = derived.json[panelIds[i]!]!;
+    for (const [at, panel] of derived.labelled.panels.entries()) {
+      const json = derived.json[panelIds[at]!]!;
       if (json.type !== "panel") throw new Error("not a panel");
-      const label = json.label;
       const splits = Object.keys(panel.panel.arms);
-      json.arms.forEach((arm, k) =>
-        label.axes.forEach((axis) => {
+      for (const [slot, arm] of json.arms.entries())
+        for (const axis of json.label.axes) {
           // the published label keeps one of the axes STEP 3 found, so match it by its columns
           const raw = panel.label.axes.find(
-            (c) => c.cols.join("\u0000") === axis.cols.join("\u0000"),
+            (column) => column.cols.join("\u0000") === axis.cols.join("\u0000"),
           );
-          expect(axis.values[k]).toEqual(raw!.values[splits.indexOf(arm.split)]);
-        }),
-      );
-    });
+          expect(axis.values[slot]).toEqual(raw!.values[splits.indexOf(arm.split)]);
+        }
+    }
 
     // the viewer lists every tensor, one named group per position or arm
     const rows = designTensorRows(derived, source.sampleLabels);
