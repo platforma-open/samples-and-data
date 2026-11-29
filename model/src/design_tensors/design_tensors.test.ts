@@ -1,23 +1,17 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import type { ExperimentDesign } from "../args";
-import { derive, type Material } from "./derive";
-import {
-  datasetSampleIds,
-  deriveDesign,
-  designObjects,
-  designTensorRows,
-  oneAxis,
-  type DesignSource,
-} from "./index";
+import type { DesignDraft, PlId } from "../args";
+import { emptyDraft } from "../args";
+import type { Material } from "./derive";
+import { derive } from "./derive";
+import type { DesignSource } from "./index";
+import { applyDesign, datasetSampleIds, deriveDesign, designTensorRows, oneAxis } from "./index";
 import type { Label, Labelled, Table } from "./labels";
 import { endLabel, label, labelTensors } from "./labels";
 import { renderLabels, renderText } from "./render";
 import { inferTensors } from "./tensors";
 
-// tensor_derivation's synthetic studies with the outputs its own tests expect
-// (expected/ and expected-labels/). The copy here must give the same.
 type Study = {
   slug: string;
   materials: Record<string, Material>;
@@ -30,18 +24,17 @@ const studies: Study[] = JSON.parse(
   readFileSync(join(import.meta.dirname, "synthetic-studies.json"), "utf8"),
 );
 
-/** A study as Samples & Data holds it: a design and the metadata columns. */
-function asBlock(study: Study): { design: ExperimentDesign; source: DesignSource } {
+/** A study as Samples & Data holds it: a draft and the metadata columns. */
+function asBlock(study: Study): { draft: DesignDraft; source: DesignSource } {
   const sampleIds = Object.keys(study.table) as DesignSource["sampleIds"];
   return {
-    design: {
-      id: "D" as ExperimentDesign["id"],
-      label: study.slug,
+    draft: {
+      ...emptyDraft(),
       materials: Object.entries(study.materials).map(([id, material]) => ({
         id,
         sequenced: id in study.table,
-        ...(material.from && { from: material.from }),
-      })) as ExperimentDesign["materials"],
+        ...(material.from !== undefined && { from: material.from }),
+      })) as DesignDraft["materials"],
     },
     source: {
       sampleIds,
@@ -116,11 +109,10 @@ describe.each(studies)("$slug", (study) => {
   });
 
   test("the block derives the same from its design and metadata", () => {
-    const { design, source } = asBlock(study);
-    const derived = deriveDesign(design, 0, source);
+    const { draft, source } = asBlock(study);
+    const derived = deriveDesign(draft, source);
     expect(unordered(derived.labelled)).toEqual(unordered(labelTensors(tensors, table)));
 
-    // one label per tensor, aligned with the tensor's groups (a panel's arms are sorted by split)
     for (const tensor of Object.values(derived.json)) {
       const groups = tensor.type === "panel" ? tensor.arms.length : tensor.positions.length;
       for (const axis of tensor.label.axes) expect(axis.values).toHaveLength(groups);
@@ -132,14 +124,14 @@ describe.each(studies)("$slug", (study) => {
     for (const [at, panel] of derived.labelled.panels.entries()) {
       const json = derived.json[panelIds[at]!]!;
       if (json.type !== "panel") throw new Error("not a panel");
-      const splits = Object.keys(panel.panel.arms);
+      const cuts = Object.keys(panel.panel.arms);
       for (const [slot, arm] of json.arms.entries())
         for (const axis of json.label.axes) {
           // the published label keeps one of the axes STEP 3 found, so match it by its columns
           const raw = panel.label.axes.find(
             (column) => column.cols.join("\u0000") === axis.cols.join("\u0000"),
           );
-          expect(axis.values[slot]).toEqual(raw!.values[splits.indexOf(arm.split)]);
+          expect(axis.values[slot]).toEqual(raw!.values[cuts.indexOf(arm.cut)]);
         }
     }
 
@@ -155,8 +147,8 @@ describe.each(studies)("$slug", (study) => {
     }
 
     // the published object holds every tensor, filed by type, and a label under the same id
-    const [object] = designObjects([design], source);
-    const data = object!.data;
+    const applied = applyDesign(draft, source);
+    const data = applied.data;
     const filed = [
       ...Object.keys(data.trajectories),
       ...Object.keys(data.partitions),
@@ -175,7 +167,7 @@ describe.each(studies)("$slug", (study) => {
     for (const panel of Object.values(data.panels))
       expect(data.labels.materials[panel.anchor.material] ?? panel.anchor.material).toBeTruthy();
     // every sample the design names is listed once, sorted
-    expect(object!.samples).toEqual([...new Set(object!.samples)].sort());
+    expect(applied.samples).toEqual(Array.from(new Set(applied.samples)).sort());
   });
 });
 
@@ -265,18 +257,22 @@ describe("a trajectory named by where it ends", () => {
   });
 
   test("only trajectories get one", () => {
-    const study = studies.find((s) => s.slug === "synthetic-03-bins-by-concentration")!;
-    const { design, source } = asBlock(study);
-    const derived = deriveDesign(design, 0, source);
+    const study = studies.find(
+      (candidate) => candidate.slug === "synthetic-03-bins-by-concentration",
+    )!;
+    const { draft, source } = asBlock(study);
+    const derived = deriveDesign(draft, source);
     for (const tensor of Object.values(derived.json))
       if (tensor.type !== "trajectory") expect(tensor.label.end).toEqual([]);
   });
 });
 
 test("a trajectory carries the panel arm it runs through", () => {
-  const study = studies.find((s) => s.slug === "synthetic-02-two-targets-one-control")!;
-  const { design, source } = asBlock(study);
-  const rows = designTensorRows(deriveDesign(design, 0, source), source.sampleLabels);
+  const study = studies.find(
+    (candidate) => candidate.slug === "synthetic-02-two-targets-one-control",
+  )!;
+  const { draft, source } = asBlock(study);
+  const rows = designTensorRows(deriveDesign(draft, source), source.sampleLabels);
   expect(rows.filter((row) => row.type === "trajectory").map((row) => row.arms)).toEqual([
     ["A"],
     ["B"],
@@ -284,13 +280,15 @@ test("a trajectory carries the panel arm it runs through", () => {
   expect(rows.find((row) => row.type === "panel")!.arms).toEqual([]);
 });
 
-describe("a design limited to some datasets", () => {
-  const { design, source } = asBlock(studies.find((s) => s.slug === "synthetic-01-panning-chain")!);
+describe("a design limited to one dataset", () => {
+  const { draft, source } = asBlock(
+    studies.find((study) => study.slug === "synthetic-01-panning-chain")!,
+  );
   const dataset = (id: string, samples: string[]) =>
     ({
       id,
       label: id,
-      content: { type: "Xsv", data: Object.fromEntries(samples.map((s) => [s, null])) },
+      content: { type: "Xsv", data: Object.fromEntries(samples.map((sample) => [sample, null])) },
     }) as unknown as DesignSource["datasets"][number];
   const grouped = {
     id: "grouped",
@@ -301,35 +299,28 @@ describe("a design limited to some datasets", () => {
     ...source,
     datasets: [dataset("all", ["R1", "R2", "R3"]), dataset("ends", ["R1", "R3"]), grouped],
   };
-  const trajectory = (d: ExperimentDesign) => {
-    const t = Object.values(deriveDesign(d, 0, withData).json).find(
-      (x) => x.type === "trajectory",
-    )!;
-    if (t.type !== "trajectory") throw new Error("not a trajectory");
-    return { positions: t.positions, datasets: t.datasets };
-  };
+  const tensorsOf = (datasetId?: string) =>
+    Object.values(
+      deriveDesign(
+        { ...draft, ...(datasetId !== undefined && { datasetId: datasetId as PlId }) },
+        withData,
+      ).json,
+    ).map((tensor) => ({
+      type: tensor.type,
+      positions: tensor.type === "panel" ? [] : tensor.positions,
+      datasets: tensor.datasets,
+    }));
 
-  test("treats samples outside its datasets as not sequenced", () => {
-    expect(
-      trajectory({ ...design, datasetIds: ["ends"] as ExperimentDesign["datasetIds"] }),
-    ).toEqual({
-      positions: [["R1"], ["R3"]],
-      datasets: ["ends"],
-    });
+  test("drops samples outside its dataset, and the links through them", () => {
+    expect(tensorsOf("ends")).toEqual([
+      { type: "recurrence", positions: [["R1"], ["R3"]], datasets: ["ends"] },
+    ]);
   });
 
-  test("falls back to the first dataset when it picks none, or only deleted ones", () => {
-    const first = { positions: [["R1"], ["R2"], ["R3"]], datasets: ["all"] };
-    expect(trajectory(design)).toEqual(first);
-    expect(
-      trajectory({ ...design, datasetIds: ["gone"] as ExperimentDesign["datasetIds"] }),
-    ).toEqual(first);
-  });
-
-  test("takes one dataset even where several are picked", () => {
-    expect(
-      trajectory({ ...design, datasetIds: ["ends", "grouped"] as ExperimentDesign["datasetIds"] }),
-    ).toEqual({ positions: [["R1"], ["R3"]], datasets: ["ends"] });
+  test("falls back to the first dataset when it picks none, or a deleted one", () => {
+    const first = [{ type: "trajectory", positions: [["R1"], ["R2"], ["R3"]], datasets: ["all"] }];
+    expect(tensorsOf()).toEqual(first);
+    expect(tensorsOf("gone")).toEqual(first);
   });
 
   test("reads a grouped dataset's samples from its sample groups", () => {

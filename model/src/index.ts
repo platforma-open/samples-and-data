@@ -24,7 +24,7 @@ export const platforma = BlockModelV3.create({ dataModel: blockDataModel, kind }
       metadata: sortedById(data.metadata),
       sampleLabelColumnLabel: data.sampleLabelColumnLabel,
       sampleLabels: data.sampleLabels,
-      designObjects: designObjects(data.designs ?? [], data),
+      designObjects: designObjects(data.designs ?? []),
     };
   })
 

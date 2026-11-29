@@ -1,20 +1,24 @@
 import { describe, expect, test } from "vitest";
-import type { DesignMaterial, ExperimentDesign } from "../args";
+import type { DesignDraft, DesignMaterial, ExperimentDesign } from "../args";
+import { emptyDraft } from "../args";
 import type { DesignSource } from "./index";
-import { deriveDesign } from "./index";
+import { applyDesign, deriveDesign, designObjects, designTensorRows } from "./index";
 
 type Sample = { id: string; label: string };
 
-function derived(materials: DesignMaterial[], samples: Sample[]) {
-  const design = { id: "D", label: "design", materials } as unknown as ExperimentDesign;
-  const source: DesignSource = {
-    sampleIds: samples.map((sample) => sample.id) as DesignSource["sampleIds"],
-    sampleLabels: Object.fromEntries(samples.map((sample) => [sample.id, sample.label])),
-    metadata: [],
-    datasets: [],
-  };
-  return deriveDesign(design, 0, source).design;
-}
+const sourceOf = (samples: Sample[]): DesignSource => ({
+  sampleIds: samples.map((sample) => sample.id) as DesignSource["sampleIds"],
+  sampleLabels: Object.fromEntries(samples.map((sample) => [sample.id, sample.label])),
+  metadata: [],
+  datasets: [],
+});
+const draftOf = (materials: DesignMaterial[], orders: Partial<DesignDraft> = {}): DesignDraft => ({
+  ...emptyDraft(),
+  materials,
+  ...orders,
+});
+const derived = (materials: DesignMaterial[], samples: Sample[], orders?: Partial<DesignDraft>) =>
+  deriveDesign(draftOf(materials, orders), sourceOf(samples)).design;
 
 const sample = (id: string, from?: DesignMaterial["from"]): DesignMaterial => ({
   id,
@@ -32,18 +36,70 @@ const samplesOf = (materials: DesignMaterial[], labels: Record<string, string> =
     .filter((material) => material.sequenced)
     .map((material) => ({ id: material.id, label: labels[material.id] ?? material.id }));
 
+describe("a cut", () => {
+  test("is every slice child of one parent", () => {
+    const materials = [
+      node("P"),
+      sample("A", { of: "P", part: "slice" }),
+      sample("B", { of: "P", part: "slice" }),
+      sample("C", { of: "P", part: "slice" }),
+    ];
+    const design = derived(materials, samplesOf(materials));
+    expect(design.partitions).toEqual({ "partition:P": { positions: [["A"], ["B"], ["C"]] } });
+    expect(design.panels).toEqual({});
+  });
+
+  test("orders its pieces as stored, then by label", () => {
+    const materials = [
+      node("P"),
+      sample("b1", { of: "P", part: "slice" }),
+      sample("b2", { of: "P", part: "slice" }),
+      sample("b10", { of: "P", part: "slice" }),
+    ];
+    const design = derived(materials, samplesOf(materials), { pieceOrder: { P: ["b10", "b1"] } });
+    expect(design.partitions["partition:P"]!.positions).toEqual([["b10"], ["b1"], ["b2"]]);
+  });
+});
+
 describe("a panel", () => {
   const materials = [
     named("Library", node("LIB")),
-    sample("A", { of: "LIB", part: "slice", split: "a" }),
-    sample("B", { of: "LIB", part: "slice", split: "b" }),
+    sample("A", { of: "LIB", part: "slice" }),
+    sample("A2", { of: "A", part: "whole", step: "round" }),
+    named("Second sort", node("ALQ", { of: "LIB", part: "whole" })),
+    sample("B", { of: "ALQ", part: "slice" }),
+    sample("C", { of: "ALQ", part: "slice" }),
+    sample("B2", { of: "B", part: "whole", step: "round" }),
+    node("ALQ2", { of: "LIB", part: "whole" }),
+    sample("D", { of: "ALQ2", part: "slice" }),
+    sample("D2", { of: "D", part: "whole", step: "round" }),
   ];
 
-  test("is keyed by its anchor and names the anchor material by id", () => {
+  test("has an arm for the parent's own cut and for each aliquot's cut", () => {
     const design = derived(materials, samplesOf(materials));
     expect(Object.keys(design.panels)).toEqual(["panel:LIB"]);
-    expect(design.panels["panel:LIB"]!.anchor.material).toBe("LIB");
-    expect(design.labels.materials).toEqual({ LIB: "Library" });
+    const panel = design.panels["panel:LIB"]!;
+    expect(panel.anchor.material).toBe("LIB");
+    expect(panel.arms.map((arm) => [arm.cut, arm.positions])).toEqual([
+      ["ALQ2", [["D"]]],
+      ["LIB", [["A"]]],
+      ["ALQ", [["B"], ["C"]]],
+    ]);
+    expect(design.labels.materials).toEqual({ LIB: "Library", ALQ: "Second sort" });
+  });
+
+  test("names an arm by its aliquot's name, else its id, where no column does", () => {
+    const rows = designTensorRows(
+      deriveDesign(draftOf(materials), sourceOf(samplesOf(materials))),
+      {},
+    );
+    expect(
+      rows.filter((row) => row.type === "trajectory").map((row) => [row.id, row.arms]),
+    ).toEqual([
+      ["trajectory:A2", ["Library"]],
+      ["trajectory:B2", ["Second sort"]],
+      ["trajectory:D2", ["ALQ2"]],
+    ]);
   });
 });
 
@@ -58,6 +114,43 @@ describe("a recurrence", () => {
     expect(derived(materials, samplesOf(materials)).recurrence).toEqual({
       positions: [["S1"], ["S2"]],
     });
+  });
+
+  test("orders parts as stored, a part by its earliest listed member, then by label", () => {
+    const materials = [sample("A"), sample("B", { of: "A", part: "whole", step: "round" })];
+    const samples = [
+      ...samplesOf(materials),
+      ...["s1", "s2", "s3"].map((id) => ({ id, label: id })),
+    ];
+    expect(derived(materials, samples, { partOrder: ["s3", "B", "s1"] }).recurrence).toEqual({
+      positions: [["s3"], ["A", "B"], ["s1"], ["s2"]],
+    });
+  });
+});
+
+describe("the samples of a draft", () => {
+  test("are materials even where nothing is drawn", () => {
+    expect(
+      derived(
+        [],
+        [
+          { id: "S1", label: "S1" },
+          { id: "S2", label: "S2" },
+        ],
+      ).recurrence,
+    ).toEqual({
+      positions: [["S1"], ["S2"]],
+    });
+  });
+
+  test("lose a parent that is gone, and keep the others", () => {
+    const materials = [
+      sample("B", { of: "GONE", part: "whole", step: "round" }),
+      sample("M", { of: ["GONE", "B"], part: "whole", step: "round" }),
+    ];
+    const design = derived(materials, samplesOf(materials));
+    expect(Object.keys(design.trajectories)).toEqual(["trajectory:M"]);
+    expect(design.trajectories["trajectory:M"]!.positions).toEqual([["B"], ["M"]]);
   });
 });
 
@@ -82,7 +175,7 @@ describe("the kind of a step", () => {
   });
 
   test("is a selection for a slice, whatever its step", () => {
-    expect(steps({ of: "A", part: "slice", split: "s", step: "round" })).toEqual([["selection"]]);
+    expect(steps({ of: "A", part: "slice", step: "round" })).toEqual([["selection"]]);
   });
 });
 
@@ -90,17 +183,18 @@ describe("tensor ids", () => {
   const materials = [
     node("LIB"),
     sample("IN", { of: "LIB", part: "whole" }),
-    node("SORT", { of: "IN", part: "slice", split: "sort" }),
-    sample("HI", { of: "SORT", part: "slice", split: "gate" }),
-    sample("LO", { of: "SORT", part: "slice", split: "gate" }),
+    node("SORT", { of: "IN", part: "slice" }),
+    sample("HI", { of: "SORT", part: "slice" }),
+    sample("LO", { of: "SORT", part: "slice" }),
     sample("HI2", { of: "HI", part: "whole", step: "round" }),
-    sample("CTRL", { of: "IN", part: "slice", split: "control" }),
+    node("ALQ", { of: "IN", part: "whole" }),
+    sample("CTRL", { of: "ALQ", part: "slice" }),
     sample("OTHER"),
   ];
 
   test("come from the materials, not from positions", () => {
     const design = derived(materials, samplesOf(materials));
-    expect(Object.keys(design.partitions)).toEqual(["partition:SORT/gate"]);
+    expect(Object.keys(design.partitions)).toEqual(["partition:SORT"]);
     expect(Object.keys(design.trajectories)).toEqual(["trajectory:CTRL", "trajectory:HI2"]);
     expect(Object.keys(design.panels)).toEqual(["panel:IN"]);
     expect(design.recurrence).not.toBeNull();
@@ -112,12 +206,12 @@ describe("the published design", () => {
     named("Library", node("LIB")),
     named("Library", node("POOL", { of: "LIB", part: "whole" })),
     node("ALIQ", { of: "LIB", part: "whole" }),
-    sample("IN", { of: "LIB", part: "slice", split: "start" }),
-    sample("b10", { of: "IN", part: "slice", split: "bins" }),
-    sample("b2", { of: "IN", part: "slice", split: "bins" }),
-    sample("b1", { of: "IN", part: "slice", split: "bins" }),
-    sample("arm-x", { of: "POOL", part: "slice", split: "x" }),
-    sample("arm-y", { of: "ALIQ", part: "slice", split: "y" }),
+    sample("IN", { of: "LIB", part: "slice" }),
+    sample("b10", { of: "IN", part: "slice" }),
+    sample("b2", { of: "IN", part: "slice" }),
+    sample("b1", { of: "IN", part: "slice" }),
+    sample("arm-x", { of: "POOL", part: "slice" }),
+    sample("arm-y", { of: "ALIQ", part: "slice" }),
     sample("x2", { of: "arm-x", part: "whole", step: "round" }),
     sample("solo"),
     sample("solo-2"),
@@ -137,5 +231,34 @@ describe("the published design", () => {
     const rotations = materials.map((_, at) => [...materials.slice(at), ...materials.slice(0, at)]);
     for (const order of [...rotations, materials.toReversed()])
       expect(JSON.stringify(derived(order, samples.toReversed()))).toBe(expected);
+  });
+});
+
+describe("the designs a block publishes", () => {
+  const applied = applyDesign(
+    draftOf([sample("S1"), sample("S2", { of: "S1", part: "whole", step: "round" })]),
+    sourceOf([
+      { id: "S1", label: "S1" },
+      { id: "S2", label: "S2" },
+    ]),
+  );
+  const design = (label: string, withApplied: "applied" | "draft only"): ExperimentDesign => ({
+    id: `D-${label}` as ExperimentDesign["id"],
+    label,
+    draft: emptyDraft(),
+    ...(withApplied === "applied" && { applied }),
+  });
+
+  test("are the applied ones, as Apply stored them", () => {
+    expect(applied.samples).toEqual(["S1", "S2"]);
+    expect(designObjects([design("", "applied"), design("Second", "draft only")])).toEqual([
+      { id: "D-", label: "Design 1", samples: ["S1", "S2"], data: applied.data },
+    ]);
+  });
+
+  test("carry the label they have now", () => {
+    expect(designObjects([design("Renamed", "applied")]).map((object) => object.label)).toEqual([
+      "Renamed",
+    ]);
   });
 });

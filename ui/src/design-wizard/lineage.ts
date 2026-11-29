@@ -1,5 +1,4 @@
-// Copied from experimental-design-ui-wizard (src/approachB-lineage.ts at dfa0b03). Only the imports and
-// the role names in ROLE_B_TEXT changed.
+// Copied from experimental-design-ui-wizard (src/approachB-lineage.ts at dfa0b03).
 /**
  * Approach B — "what each column does to the material", no global order.
  *
@@ -115,6 +114,46 @@ export interface Trace {
   readonly parent: Map<string, string>;
   /** Samples whose parent was a tie between candidates the labels could not separate. */
   readonly ties: Map<string, string[]>;
+}
+
+/** The design the answers describe, one cut per parent: further cuts go under aliquots. */
+export function buildDesign(table: Table, config: ConfigB, trace?: Trace): StudySpec {
+  const spec = buildB(table, config, trace);
+  return { ...spec, materials: oneCutPerParent(spec.materials) };
+}
+
+function oneCutPerParent(materials: Materials): Materials {
+  const firstSplit = new Map<string, string | undefined>();
+  const aliquots = new Set<string>();
+  return Object.fromEntries(
+    Object.entries(materials).flatMap(([id, material]): [string, Materials[string]][] => {
+      if (material.from === undefined) {
+        return [[id, material]];
+      }
+      const { split, step, ...from } = material.from;
+      if (from.part !== "slice") {
+        return [[id, { ...material, from: { ...from, ...(step !== undefined && { step }) } }]];
+      }
+      if (Array.isArray(from.of)) {
+        return [[id, { ...material, from }]];
+      }
+      const parent = from.of;
+      if (!firstSplit.has(parent)) firstSplit.set(parent, split);
+      if (firstSplit.get(parent) === split) {
+        return [[id, { ...material, from }]];
+      }
+      const aliquot = `${parent}~${split}`;
+      const piece: [string, Materials[string]] = [
+        id,
+        { ...material, from: { ...from, of: aliquot } },
+      ];
+      if (aliquots.has(aliquot)) {
+        return [piece];
+      }
+      aliquots.add(aliquot);
+      return [[aliquot, { from: { of: parent, part: "whole" } }], piece];
+    }),
+  );
 }
 
 export function buildB(table: Table, cfg: ConfigB, trace?: Trace): StudySpec {

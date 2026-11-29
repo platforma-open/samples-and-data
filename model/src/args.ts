@@ -1,5 +1,5 @@
 import type { ImportFileHandle } from "@platforma-sdk/model";
-import type { DesignObject } from "./design_tensors";
+import type { DesignObject, ExperimentDesignData } from "./design_tensors";
 import type {
   DSAny,
   DSGrouped,
@@ -57,11 +57,10 @@ export type BlockDataV20260427 = {
   suggestedImport: boolean;
 };
 
-/** How a design material was made: its parent or parents and the step that made it. */
+/** How a design material was made; all `slice` children of one parent are one cut. */
 export type DesignMaterialFrom = {
   of: string | string[];
   part: "whole" | "slice" | "remade";
-  split?: string;
   step?: "round" | "timecourse";
 };
 
@@ -96,14 +95,40 @@ export type DesignWizardAnswers = {
   orders: Record<string, string[]>;
 };
 
+/** Where a node sits; array order is z-order, last on top. */
+export type DesignPlace = { id: string; x: number; y: number };
+
+/** Where an arrow meets its two nodes, as fractions of each node's box. Keyed `${parent}>${child}`. */
+export type DesignArrowEnds = { from: [number, number]; to: [number, number] };
+
+/** The design as drawn; a sample of its dataset with no `materials` entry is unconnected. */
+export type DesignDraft = {
+  materials: DesignMaterial[];
+  layout: DesignPlace[];
+  anchors: Record<string, DesignArrowEnds>;
+  /** Per parent, the order of its slice children. */
+  pieceOrder: Record<string, string[]>;
+  /** Order of disconnected parts: material ids; a part ranks by its earliest listed member. */
+  partOrder: string[];
+  /** The dataset the design applies to; absent means the first one. */
+  datasetId?: PlId;
+  wizard?: DesignWizardAnswers;
+};
+
+/** A draft with nothing drawn yet. */
+export function emptyDraft(): DesignDraft {
+  return { materials: [], layout: [], anchors: {}, pieceOrder: {}, partOrder: [] };
+}
+
+/** What Apply stored: the draft, the samples it covered, and the derived data the block publishes. */
+export type DesignApplied = { draft: DesignDraft; samples: string[]; data: ExperimentDesignData };
+
 /** One experiment design, drawn on its own page. An empty label shows a placeholder name. */
 export type ExperimentDesign = {
   id: PlId;
   label: string;
-  materials: DesignMaterial[];
-  wizard?: DesignWizardAnswers;
-  /** The datasets the design applies to; absent or empty means all of them. */
-  datasetIds?: PlId[];
+  draft: DesignDraft;
+  applied?: DesignApplied;
 };
 
 /** The placeholder name of the design at `index` in the list. */
@@ -131,7 +156,7 @@ export type XsvFileToPreprocess = {
   gzipped: boolean;
 };
 
-/** V20261116 adds the queue of CSV/TSV files whose header the prerun reads (Multisample CSV/TSV), and the optional `designs`. Designs reach the args only as their derived tensors. */
+/** V20261116 adds the queue of CSV/TSV files whose header the prerun reads (Multisample CSV/TSV), and the optional `designs`. Only an applied design reaches the args, as stored at Apply. */
 export type BlockDataV20261116 = BlockDataV20260428 & {
   xsvFilesToPreprocess: XsvFileToPreprocess[];
   designs?: ExperimentDesign[];
