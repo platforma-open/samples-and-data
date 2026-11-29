@@ -21,26 +21,17 @@ export interface TensorSources {
   /** Per trajectory, every member of the class its last position reads. */
   trajectoryEnds: string[][];
   /** Per partition, the material cut and its pieces, one per position. */
-  partitions: { parent: string; split: string; pieces: string[] }[];
+  partitions: { parent: string; pieces: string[] }[];
   /** Per recurrence position, every material of its part. */
   recurrenceParts: string[][];
 }
 
 /** STEP 2: the tensors of a design graph, with the materials each one comes from. */
 export function inferTensors(graph: Graph): Tensors & { sources: TensorSources } {
-  const {
-    parents,
-    children,
-    edge,
-    groups_of,
-    roots_of,
-    class_of,
-    classes,
-    sequenced,
-    sequenced_in,
-  } = graph;
+  const { parents, children, edge, cut_of, roots_of, class_of, classes, sequenced, sequenced_in } =
+    graph;
 
-  const partitions: { parent: string; split: string; pieces: string[] }[] = [];
+  const partitions: { parent: string; pieces: string[] }[] = [];
   const parts: { reads: string[]; members: string[] }[] = [];
   const panels: { anchor: string; arms: Map<string, string[]> }[] = [];
 
@@ -60,28 +51,22 @@ export function inferTensors(graph: Graph): Tensors & { sources: TensorSources }
         }
       }
 
-      const groups = groups_of[current]!;
-      // more than one slice child with the same split name: a partition
-      for (const [split, pieces] of groups)
-        if (pieces.length > 1) partitions.push({ parent: current, split, pieces });
-      // more than one split name: a panel, one arm per split name
-      // a `whole` child with no `step` is a separate portion of this material, so
-      // its slice children are arms of this panel too. A `whole` child marked
-      // `step: timecourse` is a later state, not a portion, and is not looked through.
-      const arms = new Map(groups);
-      const sources = new Set<string>(groups.size > 0 ? [current] : []);
-      for (const portion of children[current]!) {
-        if (parents[portion]!.length !== 1) continue;
-        const portionEdge = edge(current, portion);
-        if (portionEdge.part !== "whole" || portionEdge.step) continue;
-        for (const [split, pieces] of groups_of[portion]!) {
-          arms.set(`${portion}/${split}`, pieces);
-          sources.add(portion);
-        }
-      }
-      // arms that all come through one whole child are that child's own panel
-      const onlyThroughOneChild = sources.size === 1 && !sources.has(current);
-      if (arms.size > 1 && !onlyThroughOneChild) panels.push({ anchor: current, arms });
+      const cut = cut_of[current]!;
+      if (cut.length > 1) partitions.push({ parent: current, pieces: cut });
+      const aliquotCuts = children[current]!.filter(
+        (portion) =>
+          parents[portion]!.length === 1 &&
+          edge(current, portion).part === "whole" &&
+          edge(current, portion).step === undefined &&
+          cut_of[portion]!.length > 0,
+      );
+      const arms = new Map(
+        [...(cut.length > 0 ? [current] : []), ...aliquotCuts].map((source) => [
+          source,
+          cut_of[source]!,
+        ]),
+      );
+      if (arms.size > 1) panels.push({ anchor: current, arms });
     }
     parts.push({ reads: connected, members: Array.from(visited) });
   }
@@ -94,8 +79,7 @@ export function inferTensors(graph: Graph): Tensors & { sources: TensorSources }
       return false;
     }
     const parent = parents[material]![0]!;
-    const pieceEdge = edge(parent, material);
-    return pieceEdge.part === "slice" && groups_of[parent]!.get(pieceEdge.split!)!.length > 1;
+    return edge(parent, material).part === "slice" && cut_of[parent]!.length > 1;
   }
 
   function ancestors(start: string): Set<string> {
@@ -209,7 +193,7 @@ export function inferTensors(graph: Graph): Tensors & { sources: TensorSources }
       anchor: panel.anchor,
       reads: reads_of(panel.anchor),
       arms: Object.fromEntries(
-        Array.from(panel.arms, ([split, pieces]) => [split, pieces.map(reads_of)]),
+        Array.from(panel.arms, ([cut, pieces]) => [cut, pieces.map(reads_of)]),
       ),
     })),
     recurrences: recurrence.length > 0 ? [recurrence.map((part) => part.reads)] : [],

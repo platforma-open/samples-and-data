@@ -1,67 +1,72 @@
-// Copied from tensor_derivation (src/derive.ts at 9492e67). Only import paths changed.
-// STEP 1: derive the graph, split groups, components and material classes.
+// Derived from tensor_derivation (src/derive.ts at 9492e67).
 // See SPEC.md. This step reads only the material history, never `meta`.
 
-export type From = { of: string | string[]; part: string; split?: string; step?: string };
+/** How a material was made: its parents, the kind of edge, and a step for a later portion. */
+export type From = { of: string | string[]; part: string; step?: string };
 export type Material = { from?: From };
 
 export interface Graph {
-  ids: string[]; // yaml order
+  ids: string[]; // input order
   sequenced: Set<string>; // sampleIds in metadata.tsv
   parents: Record<string, string[]>;
   children: Record<string, string[]>;
   edge: (parent: string, child: string) => From; // a child's `from` is the edge from each parent
-  groups_of: Record<string, Map<string, string[]>>; // parent -> split name -> slice children
+  cut_of: Record<string, string[]>; // parent -> its slice children, which divide it between them
   roots_of: string[][]; // one set of roots per connected component
   class_of: Record<string, string[]>; // material -> its class (fused across `whole`)
-  classes: string[][]; // in yaml order of first member
-  sequenced_in: (c: string[]) => string[];
+  classes: string[][]; // in input order of first member
+  sequenced_in: (members: string[]) => string[];
 }
 
+/** STEP 1: the graph of a design's materials, with its cuts, components and classes. */
 export function derive(materials: Record<string, Material>, sequenced: Set<string>): Graph {
   const ids = Object.keys(materials);
 
-  const parents: Record<string, string[]> = {};
-  const children: Record<string, string[]> = {};
-  for (const id of ids) {
-    parents[id] = materials[id]!.from ? [materials[id]!.from!.of].flat() : [];
-    children[id] = [];
-  }
-  for (const id of ids) for (const p of parents[id]!) children[p]!.push(id);
+  const parents: Record<string, string[]> = Object.fromEntries(
+    ids.map((id) => [
+      id,
+      materials[id]!.from === undefined ? [] : [materials[id]!.from!.of].flat(),
+    ]),
+  );
+  const byParent = Map.groupBy(
+    ids.flatMap((child) => parents[child]!.map((parent) => ({ parent, child }))),
+    (link) => link.parent,
+  );
+  const children: Record<string, string[]> = Object.fromEntries(
+    ids.map((id) => [id, (byParent.get(id) ?? []).map((link) => link.child)]),
+  );
   const edge = (_parent: string, child: string): From => materials[child]!.from!;
 
-  // slices of ONE separation divide their parent between them, so a parent's
-  // slice children group by split name. A group of 1 can carry a trajectory
-  // step; a group of 2 or more is a division.
-  const groups_of: Record<string, Map<string, string[]>> = {};
-  for (const id of ids) {
-    groups_of[id] = new Map();
-    for (const c of children[id]!) {
-      const e = edge(id, c);
-      if (e.part !== "slice") continue;
-      groups_of[id]!.set(e.split!, [...(groups_of[id]!.get(e.split!) ?? []), c]);
-    }
-  }
+  const cut_of: Record<string, string[]> = Object.fromEntries(
+    ids.map((id) => [id, children[id]!.filter((child) => edge(id, child).part === "slice")]),
+  );
 
   // components: connected parts, ignoring edge direction
-  const roots_of: string[][] = [];
-  let unassigned = [...ids];
-  while (unassigned.length > 0) {
-    const seed = unassigned[0];
-    const comp = new Set([seed]);
+  const component_of = new Map<string, number>();
+  let components = 0;
+  for (const seed of ids) {
+    if (component_of.has(seed)) continue;
+    const component = components++;
+    component_of.set(seed, component);
     const stack = [seed];
     while (stack.length > 0) {
-      const n = stack.pop()!;
-      for (const m of [...parents[n]!, ...children[n]!]) {
-        if (!comp.has(m)) {
-          comp.add(m);
-          stack.push(m);
+      const current = stack.pop()!;
+      for (const next of [...parents[current]!, ...children[current]!]) {
+        if (!component_of.has(next)) {
+          component_of.set(next, component);
+          stack.push(next);
         }
       }
     }
-    unassigned = unassigned.filter((id) => !comp.has(id));
-    roots_of.push(ids.filter((id) => comp.has(id) && parents[id]!.length === 0));
   }
+  const rootsByComponent = Map.groupBy(
+    ids.filter((id) => parents[id]!.length === 0),
+    (root) => component_of.get(root)!,
+  );
+  const roots_of = Array.from(
+    { length: components },
+    (_, component) => rootsByComponent.get(component) ?? [],
+  );
 
   // material classes: unmarked `whole` children of one parent are portions of the
   // same material at the same moment, so they fuse. A `whole` edge with a `step`
@@ -69,23 +74,23 @@ export function derive(materials: Record<string, Material>, sequenced: Set<strin
   // parent, and not along a chain of `whole` edges.
   const class_of: Record<string, string[]> = {};
   const classes: string[][] = [];
-  const isWholeChildOf = (c: string, p: string) =>
-    parents[c]!.length === 1 &&
-    parents[c]![0]! === p &&
-    edge(p, c).part === "whole" &&
-    !edge(p, c).step;
+  const isWholeChildOf = (child: string, parent: string) =>
+    parents[child]!.length === 1 &&
+    parents[child]![0]! === parent &&
+    edge(parent, child).part === "whole" &&
+    edge(parent, child).step === undefined;
   for (const id of ids) {
-    if (class_of[id]) continue;
+    if (class_of[id] !== undefined) continue;
     let members = [id];
     if (isWholeChildOf(id, parents[id]![0]!)) {
-      const p = parents[id]![0]!;
-      const whole_siblings = ids.filter((c) => isWholeChildOf(c, p)); // yaml order, includes id
-      if (whole_siblings.length > 1) members = whole_siblings;
+      const parent = parents[id]![0]!;
+      const wholeSiblings = children[parent]!.filter((child) => isWholeChildOf(child, parent));
+      if (wholeSiblings.length > 1) members = wholeSiblings;
     }
     classes.push(members);
-    for (const m of members) class_of[m] = members;
+    for (const member of members) class_of[member] = members;
   }
-  const sequenced_in = (c: string[]) => c.filter((m) => sequenced.has(m));
+  const sequenced_in = (members: string[]) => members.filter((member) => sequenced.has(member));
 
   return {
     ids,
@@ -93,7 +98,7 @@ export function derive(materials: Record<string, Material>, sequenced: Set<strin
     parents,
     children,
     edge,
-    groups_of,
+    cut_of,
     roots_of,
     class_of,
     classes,

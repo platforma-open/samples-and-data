@@ -3,7 +3,7 @@
 // (spec draft "Each tensor is a JSON object with a fixed shape", schemaVersion 1). Each tensor
 // carries its label; splitting labels out to save reruns is left for later.
 import type { DSAny, MTColumn, PlId } from "@platforma-open/milaboratories.samples-and-data.kind";
-import type { ExperimentDesign } from "../args";
+import type { DesignApplied, DesignDraft, DesignMaterial, ExperimentDesign } from "../args";
 import { designLabel } from "../args";
 import { derive, type Graph, type Material } from "./derive";
 import {
@@ -25,7 +25,6 @@ export const TENSOR_COLUMN_NAME = "pl7.app/design/tensors";
 export type StepKind = "selection" | "piece" | "portion" | "round" | "timecourse";
 type Base = {
   schemaVersion: 1;
-  designName: string;
   datasets: string[];
   /** STEP 3 label, its values in the same group order as the tensor. */
   label: Label;
@@ -44,8 +43,8 @@ export type TensorJson =
       type: "panel";
       /** `material` is the anchor's material id. */
       anchor: { material: string; reads: string[] };
-      /** In natural order of split name; `trajectories` are the ids of the trajectories through each arm. */
-      arms: { split: string; positions: string[][]; trajectories: string[] }[];
+      /** One arm per cut, `cut` the material cut; `trajectories` are the trajectories through it. */
+      arms: { cut: string; positions: string[][]; trajectories: string[] }[];
     });
 
 export type DesignPosition = string[];
@@ -60,8 +59,8 @@ export type DesignPartition = { positions: DesignPosition[] };
 export type DesignPanel = {
   /** `material` is the anchor's material id; its name is in `labels.materials`. */
   anchor: { material: string; reads: DesignPosition };
-  /** In natural order of split name; `trajectories` are ids in `trajectories`. */
-  arms: { split: string; positions: DesignPosition[]; trajectories: string[] }[];
+  /** One arm per cut, `cut` the material cut; `trajectories` are ids in `trajectories`. */
+  arms: { cut: string; positions: DesignPosition[]; trajectories: string[] }[];
 };
 export type DesignRecurrence = { positions: DesignPosition[] };
 /** Everything meant for a reader. Nothing here changes a number, so a rename stops at this section. */
@@ -136,19 +135,44 @@ export function datasetSampleIds(dataset: DSAny): string[] {
  * drawn before any data arrives still reads.
  */
 export function designScope(
-  design: Pick<ExperimentDesign, "datasetIds">,
+  draft: Pick<DesignDraft, "datasetId">,
   source: Pick<DesignSource, "sampleIds" | "datasets">,
 ): { datasets: DSAny[]; sampleIds: Set<string> } {
   if (source.datasets.length === 0) return { datasets: [], sampleIds: new Set(source.sampleIds) };
-  const picked = source.datasets.filter((dataset) => design.datasetIds?.includes(dataset.id));
-  const scope = (picked.length > 0 ? picked : source.datasets).slice(0, 1);
-  const held = new Set(scope.flatMap(datasetSampleIds));
-  return { datasets: scope, sampleIds: new Set(source.sampleIds.filter((id) => held.has(id))) };
+  const dataset =
+    source.datasets.find((candidate) => candidate.id === draft.datasetId) ?? source.datasets[0]!;
+  const held = new Set(datasetSampleIds(dataset));
+  return {
+    datasets: [dataset],
+    sampleIds: new Set(source.sampleIds.filter((id) => held.has(id))),
+  };
 }
 
+/** A draft's materials plus every sample in scope, without parents out of scope, in id order. */
+export function draftMaterials(draft: DesignDraft, sampleIds: Set<string>): DesignMaterial[] {
+  const drawn = draft.materials.filter(
+    (material) => !material.sequenced || sampleIds.has(material.id),
+  );
+  const drawnIds = new Set(drawn.map((material) => material.id));
+  const implicit: DesignMaterial[] = Array.from(sampleIds.difference(drawnIds), (id) => ({
+    id,
+    sequenced: true,
+  }));
+  const materials = [...drawn, ...implicit];
+  const known = new Set(materials.map((material) => material.id));
+  return materials
+    .map(({ from, ...material }) => {
+      const parents = [from?.of ?? []].flat().filter((parent) => known.has(parent));
+      if (from === undefined || parents.length === 0) {
+        return material;
+      }
+      return { ...material, from: { ...from, of: parents.length === 1 ? parents[0]! : parents } };
+    })
+    .toSorted((left, right) => naturalCompare(left.id, right.id));
+}
+
+/** One design's tensors, labels and published object, derived from its draft. */
 export type DerivedDesign = {
-  designId: string;
-  designName: string;
   tensors: Tensors;
   labelled: Labelled;
   json: Record<string, TensorJson>;
@@ -156,16 +180,11 @@ export type DerivedDesign = {
   design: ExperimentDesignData;
 };
 
-/** Derives one design's tensors and labels. Throws when the graph is not a valid design. */
-export function deriveDesign(
-  design: ExperimentDesign,
-  index: number,
-  source: DesignSource,
-): DerivedDesign {
-  const scope = designScope(design, source);
-  const present = scope.sampleIds;
+/** Derives one draft's tensors and labels. Throws when the graph is not a valid design. */
+export function deriveDesign(draft: DesignDraft, source: DesignSource): DerivedDesign {
+  const scope = designScope(draft, source);
   // derive breaks ties by the order it gets the materials in, so that order must not be storage order
-  const stored = design.materials.toSorted((left, right) => naturalCompare(left.id, right.id));
+  const stored = draftMaterials(draft, scope.sampleIds);
   const materials: Record<string, Material> = Object.fromEntries(
     stored.map((material) => [
       material.id,
@@ -173,39 +192,52 @@ export function deriveDesign(
     ]),
   );
   const sequenced = new Set(
-    stored
-      .filter((material) => material.sequenced && present.has(material.id))
-      .map((material) => material.id),
+    stored.filter((material) => material.sequenced).map((material) => material.id),
   );
   const graph = derive(materials, sequenced);
   const names = new Map(stored.map((material) => [material.id, material.name]));
   const labelOf = (id: string) => source.sampleLabels[id as PlId] ?? names.get(id) ?? id;
-  const byLabel = (left: string, right: string) =>
+  const byLabel: Compare = (left, right) =>
     naturalCompare(labelOf(left), labelOf(right)) || naturalCompare(left, right);
+  const listedFirst =
+    (order: (id: string) => string[]): Compare =>
+    (left, right) => {
+      const rank = (id: string) => {
+        const listed = order(id);
+        const at = listed.indexOf(id);
+        return at < 0 ? listed.length : at;
+      };
+      return rank(left) - rank(right) || byLabel(left, right);
+    };
   const { tensors, ids } = orderTensors(inferTensors(graph), {
     materials: byLabel,
-    pieces: byLabel,
-    parts: byLabel,
+    pieces: listedFirst((piece) => draft.pieceOrder[graph.parents[piece]![0]!] ?? []),
+    parts: listedFirst(() => draft.partOrder),
   });
   const table = metadataTable(source);
   const labelled = labelTensors(tensors, table);
-  const designName = designLabel(design, index);
   const labels = labelsById(labelled, table, ids);
   const base = (id: string): Base => ({
     schemaVersion: 1,
-    designName,
     datasets: scope.datasets.map((dataset) => dataset.id),
     label: labels[id]!,
   });
   const json = toJson(graph, tensors, ids, base);
-  return {
-    designId: design.id,
-    designName,
-    tensors,
-    labelled,
-    json,
-    design: toDesign(json, names),
-  };
+  return { tensors, labelled, json, design: toDesign(json, names) };
+}
+
+/** What Apply stores for a draft: the draft, the samples its tensors name, and the published data. */
+export function applyDesign(draft: DesignDraft, source: DesignSource): DesignApplied {
+  const derived = deriveDesign(draft, source);
+  const samples = new Set(
+    Object.values(derived.json).flatMap((tensor) =>
+      (tensor.type === "panel"
+        ? [...tensor.arms.flatMap((arm) => arm.positions), tensor.anchor.reads]
+        : tensor.positions
+      ).flat(),
+    ),
+  );
+  return { draft, samples: Array.from(samples).sort(), data: derived.design };
 }
 
 const key = (p: string[]) => JSON.stringify([...p].sort());
@@ -237,16 +269,15 @@ function orderTensors(
         .map((piece, slot) => ({ piece, position: sortPosition(derived.partitions[at]![slot]!) }))
         .sort((left, right) => order.pieces(left.piece, right.piece)),
     }))
-    .sort(
-      (left, right) =>
-        order.materials(left.parent, right.parent) || naturalCompare(left.split, right.split),
-    );
+    .sort((left, right) => order.materials(left.parent, right.parent));
   const panels = derived.panels
     .map((panel) => ({
       anchor: panel.anchor,
       reads: sortPosition(panel.reads),
       arms: Object.fromEntries(
-        Object.entries(panel.arms).map(([arm, positions]) => [arm, positions.map(sortPosition)]),
+        Object.entries(panel.arms)
+          .sort(([left], [right]) => order.materials(left, right))
+          .map(([cut, positions]) => [cut, positions.map(sortPosition)]),
       ),
     }))
     .sort((left, right) => order.materials(left.anchor, right.anchor));
@@ -261,7 +292,7 @@ function orderTensors(
     trajectories: trajectories.map(
       (trajectory) => `trajectory:${trajectory.end.toSorted(naturalCompare).join("+")}`,
     ),
-    partitions: partitions.map((partition) => `partition:${partition.parent}/${partition.split}`),
+    partitions: partitions.map((partition) => `partition:${partition.parent}`),
     panels: panels.map((panel) => `panel:${panel.anchor}`),
     recurrences: parts.length > 0 ? ["recurrence"] : [],
   };
@@ -281,9 +312,6 @@ function orderTensors(
     ids,
   };
 }
-
-const armOrder = ([left]: [string, unknown], [right]: [string, unknown]) =>
-  naturalCompare(left, right);
 
 function toJson(
   graph: Graph,
@@ -315,19 +343,17 @@ function toJson(
 
   const panels = tensors.panels.map((panel, at) => {
     const id = ids.panels[at]!;
-    const arms = Object.entries(panel.arms)
-      .sort(armOrder)
-      .map(([split, positions]) => {
-        const keys = new Set(
-          positions.filter((position) => position.length > 0).map((position) => key(position)),
-        );
-        const through = trajectories
-          .filter(([, trajectory]) =>
-            trajectory.positions.some((position) => keys.has(key(position))),
-          )
-          .map(([trajectoryId]) => trajectoryId);
-        return { split, positions, trajectories: through };
-      });
+    const arms = Object.entries(panel.arms).map(([cut, positions]) => {
+      const keys = new Set(
+        positions.filter((position) => position.length > 0).map((position) => key(position)),
+      );
+      const through = trajectories
+        .filter(([, trajectory]) =>
+          trajectory.positions.some((position) => keys.has(key(position))),
+        )
+        .map(([trajectoryId]) => trajectoryId);
+      return { cut, positions, trajectories: through };
+    });
     return [
       id,
       {
@@ -410,25 +436,9 @@ function labelsById(labelled: Labelled, table: Table, ids: TensorIds): Record<st
       { ...label, end: endLabel(trajectory.tensor, table, label) },
     ] as const;
   });
-  const panels = labelled.panels.map((panel, at) => {
-    // toJson sorts arms by name; labels follow the derivation's arm order
-    const arms = Object.keys(panel.panel.arms);
-    const order = Object.entries(panel.panel.arms)
-      .sort(armOrder)
-      .map(([arm]) => arms.indexOf(arm));
-    const reorder = (column: Column): Column => ({
-      cols: column.cols,
-      values: order.map((slot) => column.values[slot]!),
-    });
-    return [
-      ids.panels[at]!,
-      oneAxis({
-        ...panel.label,
-        axes: panel.label.axes.map(reorder),
-        mixed: panel.label.mixed.map(reorder),
-      }),
-    ] as const;
-  });
+  const panels = labelled.panels.map(
+    (panel, at) => [ids.panels[at]!, oneAxis(panel.label)] as const,
+  );
   const recurrences = labelled.recurrences.map(
     (recurrence, at) => [ids.recurrences[at]!, oneAxis(recurrence.label)] as const,
   );
@@ -462,7 +472,6 @@ function stepKind(graph: Graph, from: string[], to: string[], toPieceOf: string 
   return "selection";
 }
 
-/** Every design's tensors as column cells. A design that cannot be derived is left out. */
 /** One design, ready to publish: the object plus what the pool needs to show it. */
 export type DesignObject = {
   id: string;
@@ -473,36 +482,21 @@ export type DesignObject = {
   data: ExperimentDesignData;
 };
 
-/**
- * The designs this block publishes, one object each. A design that holds nothing, or whose graph is
- * not a valid design, is left out rather than published broken.
- */
-export function designObjects(designs: ExperimentDesign[], source: DesignSource): DesignObject[] {
-  const out: DesignObject[] = [];
-  designs.forEach((design, index) => {
-    if (design.materials.length === 0) return;
-    let derived: DerivedDesign;
-    try {
-      derived = deriveDesign(design, index, source);
-    } catch {
-      return;
-    }
-    const samples = new Set<string>();
-    for (const tensor of Object.values(derived.json)) {
-      const positions =
-        tensor.type === "panel"
-          ? [...tensor.arms.flatMap((arm) => arm.positions), tensor.anchor.reads]
-          : tensor.positions;
-      for (const position of positions) for (const sample of position) samples.add(sample);
-    }
-    out.push({
-      id: design.id,
-      label: derived.designName,
-      samples: [...samples].sort(),
-      data: derived.design,
-    });
-  });
-  return out;
+/** The designs this block publishes: each applied one, as Apply stored it. */
+export function designObjects(designs: ExperimentDesign[]): DesignObject[] {
+  return designs
+    .map((design, index) => {
+      if (design.applied === undefined) {
+        return undefined;
+      }
+      return {
+        id: design.id,
+        label: designLabel(design, index),
+        samples: design.applied.samples,
+        data: design.applied.data,
+      };
+    })
+    .filter((object) => object !== undefined);
 }
 
 /** One tensor as the viewer lists it: its groups in order, named by their labels. */
@@ -538,17 +532,28 @@ function groupName(label: Label, k: number): string {
 /** The arms each trajectory runs through, so comparisons of one arm list together. */
 function armsByTrajectory(
   json: Record<string, TensorJson>,
-): Map<string, { name: string; key: string }[]> {
-  const out = new Map<string, { name: string; key: string }[]>();
-  for (const [panelId, tensor] of Object.entries(json)) {
-    if (tensor.type !== "panel") continue;
-    tensor.arms.forEach((arm, k) => {
-      const name = groupName(tensor.label, k) || arm.split;
-      const found = { name, key: `${panelId}/${arm.split}` };
-      for (const id of arm.trajectories) out.set(id, [...(out.get(id) ?? []), found]);
-    });
-  }
-  return out;
+  materialNames: Record<string, string>,
+): Map<string, { trajectory: string; name: string; key: string }[]> {
+  const found = Object.entries(json)
+    .map(([panelId, tensor]) => {
+      if (tensor.type !== "panel") {
+        return undefined;
+      }
+      return { panelId, tensor };
+    })
+    .filter((panel) => panel !== undefined)
+    .flatMap(({ panelId, tensor }) =>
+      tensor.arms.flatMap((arm, slot) => {
+        const labelled = groupName(tensor.label, slot);
+        const name = labelled !== "" ? labelled : (materialNames[arm.cut] ?? arm.cut);
+        return arm.trajectories.map((trajectory) => ({
+          trajectory,
+          name,
+          key: `${panelId}/${arm.cut}`,
+        }));
+      }),
+    );
+  return Map.groupBy(found, (arm) => arm.trajectory);
 }
 
 /** The design's tensors for the viewer, with sample labels for sample ids. */
@@ -556,15 +561,17 @@ export function designTensorRows(
   derived: DerivedDesign,
   sampleLabels: Record<string, string>,
 ): TensorRow[] {
-  const arms = armsByTrajectory(derived.json);
+  const arms = armsByTrajectory(derived.json, derived.design.labels.materials);
   return Object.entries(derived.json).map(([id, tensor]) => {
     const label = tensor.label;
     const members =
       tensor.type === "panel" ? tensor.arms.map((arm) => arm.positions.flat()) : tensor.positions;
-    const groups = members.map((samples, k) => {
+    const groups = members.map((samples, slot) => {
       const samplesShown = samples.map((sample) => sampleLabels[sample] ?? sample);
-      const name = groupName(label, k);
-      return { name: name || samplesShown.join(", ") || "(not sequenced)", samples: samplesShown };
+      const name = [groupName(label, slot), samplesShown.join(", "), "(not sequenced)"].find(
+        (candidate) => candidate !== "",
+      )!;
+      return { name, samples: samplesShown };
     });
     return {
       id,
@@ -574,9 +581,9 @@ export function designTensorRows(
       constant: label.constant.map(([column, value]) => `${column} = ${value}`),
       // what sets sibling tensors of the same shape apart, once the axis is one set of columns
       varies: label.mixed.map((axis) => {
-        const values = [
-          ...new Set(axis.values.flatMap((cells) => cells ?? []).filter((cell) => cell !== "")),
-        ];
+        const values = Array.from(
+          new Set(axis.values.flatMap((cells) => cells ?? []).filter((cell) => cell !== "")),
+        );
         return `${axis.cols.join("+")} = ${values.join(" · ")}`;
       }),
       endpoint: label.end.map(([column, value]) => `${column} = ${value}`),

@@ -6,22 +6,19 @@
       "R1": {
         "from": {
           "of": "LIB",
-          "part": "slice",
-          "split": "pan-1"
+          "part": "slice"
         }
       },
       "R2": {
         "from": {
           "of": "R1",
-          "part": "slice",
-          "split": "pan-2"
+          "part": "slice"
         }
       },
       "R3": {
         "from": {
           "of": "R2",
-          "part": "slice",
-          "split": "pan-3"
+          "part": "slice"
         }
       }
     },
@@ -47,41 +44,43 @@
       "A_R1": {
         "from": {
           "of": "LIB",
-          "part": "slice",
-          "split": "pan-A-1",
-          "step": "round"
+          "part": "slice"
         }
       },
       "A_R2": {
         "from": {
           "of": "A_R1",
-          "part": "slice",
-          "split": "pan-A-2",
-          "step": "round"
+          "part": "slice"
+        }
+      },
+      "LIB~pan-B-1": {
+        "from": {
+          "of": "LIB",
+          "part": "whole"
         }
       },
       "B_R1": {
         "from": {
-          "of": "LIB",
-          "part": "slice",
-          "split": "pan-B-1",
-          "step": "round"
+          "of": "LIB~pan-B-1",
+          "part": "slice"
         }
       },
       "B_R2": {
         "from": {
           "of": "B_R1",
-          "part": "slice",
-          "split": "pan-B-2",
-          "step": "round"
+          "part": "slice"
+        }
+      },
+      "LIB~plastic": {
+        "from": {
+          "of": "LIB",
+          "part": "whole"
         }
       },
       "DE": {
         "from": {
-          "of": "LIB",
-          "part": "slice",
-          "split": "plastic",
-          "step": "round"
+          "of": "LIB~plastic",
+          "part": "slice"
         }
       }
     },
@@ -108,8 +107,8 @@
         "round": "2"
       }
     },
-    "expected": "        trajectory  [(A_R1), (A_R2)]\n                    [(B_R1), (B_R2)]\n        partition   []\n        panel       {anchor: LIB, reads: ()}\n                        pan-A-1: [(A_R1)]\n                        pan-B-1: [(B_R1)]\n                        plastic: [(DE)]\n        recurrence  []\n",
-    "expectedLabels": "        trajectory  [(A_R1), (A_R2)]\n                        axis      round: 1, 2\n                        constant  target=A\n                    [(B_R1), (B_R2)]\n                        axis      round: 1, 2\n                        constant  target=B\n        partition   []\n        panel       {anchor: LIB} pan-A-1, pan-B-1, plastic\n                        axis      target: A, B, Control\n                        within    round\n        recurrence  []\n"
+    "expected": "        trajectory  [(A_R1), (A_R2)]\n                    [(B_R1), (B_R2)]\n        partition   []\n        panel       {anchor: LIB, reads: ()}\n                        LIB: [(A_R1)]\n                        LIB~pan-B-1: [(B_R1)]\n                        LIB~plastic: [(DE)]\n        recurrence  []\n",
+    "expectedLabels": "        trajectory  [(A_R1), (A_R2)]\n                        axis      round: 1, 2\n                        constant  target=A\n                    [(B_R1), (B_R2)]\n                        axis      round: 1, 2\n                        constant  target=B\n        partition   []\n        panel       {anchor: LIB} LIB, LIB~pan-B-1, LIB~plastic\n                        axis      target: A, B, Control\n                        within    round\n        recurrence  []\n"
   },
   {
     "slug": "synthetic-03-bins-by-concentration",
@@ -142,113 +141,97 @@
       "s001_b1": {
         "from": {
           "of": "s001",
-          "part": "slice",
-          "split": "sort-001"
+          "part": "slice"
         }
       },
       "s001_b2": {
         "from": {
           "of": "s001",
-          "part": "slice",
-          "split": "sort-001"
+          "part": "slice"
         }
       },
       "s001_b3": {
         "from": {
           "of": "s001",
-          "part": "slice",
-          "split": "sort-001"
+          "part": "slice"
         }
       },
       "s001_b4": {
         "from": {
           "of": "s001",
-          "part": "slice",
-          "split": "sort-001"
+          "part": "slice"
         }
       },
       "s010_b1": {
         "from": {
           "of": "s010",
-          "part": "slice",
-          "split": "sort-010"
+          "part": "slice"
         }
       },
       "s010_b2": {
         "from": {
           "of": "s010",
-          "part": "slice",
-          "split": "sort-010"
+          "part": "slice"
         }
       },
       "s010_b3": {
         "from": {
           "of": "s010",
-          "part": "slice",
-          "split": "sort-010"
+          "part": "slice"
         }
       },
       "s010_b4": {
         "from": {
           "of": "s010",
-          "part": "slice",
-          "split": "sort-010"
+          "part": "slice"
         }
       },
       "s100_b1": {
         "from": {
           "of": "s100",
-          "part": "slice",
-          "split": "sort-100"
+          "part": "slice"
         }
       },
       "s100_b2": {
         "from": {
           "of": "s100",
-          "part": "slice",
-          "split": "sort-100"
+          "part": "slice"
         }
       },
       "s100_b3": {
         "from": {
           "of": "s100",
-          "part": "slice",
-          "split": "sort-100"
+          "part": "slice"
         }
       },
       "s100_b4": {
         "from": {
           "of": "s100",
-          "part": "slice",
-          "split": "sort-100"
+          "part": "slice"
         }
       },
       "s999_b1": {
         "from": {
           "of": "s999",
-          "part": "slice",
-          "split": "sort-999"
+          "part": "slice"
         }
       },
       "s999_b2": {
         "from": {
           "of": "s999",
-          "part": "slice",
-          "split": "sort-999"
+          "part": "slice"
         }
       },
       "s999_b3": {
         "from": {
           "of": "s999",
-          "part": "slice",
-          "split": "sort-999"
+          "part": "slice"
         }
       },
       "s999_b4": {
         "from": {
           "of": "s999",
-          "part": "slice",
-          "split": "sort-999"
+          "part": "slice"
         }
       }
     },
@@ -319,8 +302,8 @@
         "bin": "b4"
       }
     },
-    "expected": "        trajectory  []\n        partition   [(s001_b1), (s001_b2), (s001_b3), (s001_b4)]\n                    [(s010_b1), (s010_b2), (s010_b3), (s010_b4)]\n                    [(s100_b1), (s100_b2), (s100_b3), (s100_b4)]\n                    [(s999_b1), (s999_b2), (s999_b3), (s999_b4)]\n        panel       {anchor: EXPR, reads: ()}\n                        s001/sort-001: [(s001_b1), (s001_b2), (s001_b3), (s001_b4)]\n                        s010/sort-010: [(s010_b1), (s010_b2), (s010_b3), (s010_b4)]\n                        s100/sort-100: [(s100_b1), (s100_b2), (s100_b3), (s100_b4)]\n                        s999/sort-999: [(s999_b1), (s999_b2), (s999_b3), (s999_b4)]\n        recurrence  []",
-    "expectedLabels": "        trajectory  []\n        partition   [(s001_b1), (s001_b2), (s001_b3), (s001_b4)]\n                        axis      bin: b1, b2, b3, b4\n                        constant  conc_nM=0.1\n                    [(s010_b1), (s010_b2), (s010_b3), (s010_b4)]\n                        axis      bin: b1, b2, b3, b4\n                        constant  conc_nM=1\n                    [(s100_b1), (s100_b2), (s100_b3), (s100_b4)]\n                        axis      bin: b1, b2, b3, b4\n                        constant  conc_nM=10\n                    [(s999_b1), (s999_b2), (s999_b3), (s999_b4)]\n                        axis      bin: b1, b2, b3, b4\n                        constant  conc_nM=100\n        panel       {anchor: EXPR} s001/sort-001, s010/sort-010, s100/sort-100, s999/sort-999\n                        axis      conc_nM: 0.1, 1, 10, 100\n                        within    bin\n        recurrence  []\n"
+    "expected": "        trajectory  []\n        partition   [(s001_b1), (s001_b2), (s001_b3), (s001_b4)]\n                    [(s010_b1), (s010_b2), (s010_b3), (s010_b4)]\n                    [(s100_b1), (s100_b2), (s100_b3), (s100_b4)]\n                    [(s999_b1), (s999_b2), (s999_b3), (s999_b4)]\n        panel       {anchor: EXPR, reads: ()}\n                        s001: [(s001_b1), (s001_b2), (s001_b3), (s001_b4)]\n                        s010: [(s010_b1), (s010_b2), (s010_b3), (s010_b4)]\n                        s100: [(s100_b1), (s100_b2), (s100_b3), (s100_b4)]\n                        s999: [(s999_b1), (s999_b2), (s999_b3), (s999_b4)]\n        recurrence  []\n",
+    "expectedLabels": "        trajectory  []\n        partition   [(s001_b1), (s001_b2), (s001_b3), (s001_b4)]\n                        axis      bin: b1, b2, b3, b4\n                        constant  conc_nM=0.1\n                    [(s010_b1), (s010_b2), (s010_b3), (s010_b4)]\n                        axis      bin: b1, b2, b3, b4\n                        constant  conc_nM=1\n                    [(s100_b1), (s100_b2), (s100_b3), (s100_b4)]\n                        axis      bin: b1, b2, b3, b4\n                        constant  conc_nM=10\n                    [(s999_b1), (s999_b2), (s999_b3), (s999_b4)]\n                        axis      bin: b1, b2, b3, b4\n                        constant  conc_nM=100\n        panel       {anchor: EXPR} s001, s010, s100, s999\n                        axis      conc_nM: 0.1, 1, 10, 100\n                        within    bin\n        recurrence  []\n"
   },
   {
     "slug": "synthetic-04-in-vivo-cohorts",
@@ -375,33 +358,25 @@
       "R1": {
         "from": {
           "of": "LIB",
-          "part": "slice",
-          "split": "pan-1",
-          "step": "round"
+          "part": "slice"
         }
       },
       "dep": {
         "from": {
           "of": "R1",
-          "part": "slice",
-          "split": "sort-2",
-          "step": "round"
+          "part": "slice"
         }
       },
       "str": {
         "from": {
           "of": "R1",
-          "part": "slice",
-          "split": "sort-2",
-          "step": "round"
+          "part": "slice"
         }
       },
       "R3": {
         "from": {
           "of": ["dep", "str"],
-          "part": "slice",
-          "split": "pan-3",
-          "step": "round"
+          "part": "slice"
         }
       }
     },
@@ -424,7 +399,7 @@
         "sort": ""
       }
     },
-    "expected": "        trajectory  [(R1), (R3)]\n        partition   [(dep), (str)]\n        panel       []\n        recurrence  []",
+    "expected": "        trajectory  [(R1), (R3)]\n        partition   [(dep), (str)]\n        panel       []\n        recurrence  []\n",
     "expectedLabels": "        trajectory  [(R1), (R3)]\n                        axis      round: 1, 3\n        partition   [(dep), (str)]\n                        axis      sort: depletion, stringent\n                        constant  round=2\n        panel       []\n        recurrence  []\n"
   },
   {
@@ -434,33 +409,31 @@
       "V2_R1": {
         "from": {
           "of": "LIB",
-          "part": "slice",
-          "split": "pan-V2-1",
-          "step": "round"
+          "part": "slice"
         }
       },
       "V2_R2": {
         "from": {
           "of": "V2_R1",
-          "part": "slice",
-          "split": "pan-V2-2",
-          "step": "round"
+          "part": "slice"
+        }
+      },
+      "LIB~pan-V3-1": {
+        "from": {
+          "of": "LIB",
+          "part": "whole"
         }
       },
       "V3_R1": {
         "from": {
-          "of": "LIB",
-          "part": "slice",
-          "split": "pan-V3-1",
-          "step": "round"
+          "of": "LIB~pan-V3-1",
+          "part": "slice"
         }
       },
       "V3_R2": {
         "from": {
           "of": "V3_R1",
-          "part": "slice",
-          "split": "pan-V3-2",
-          "step": "round"
+          "part": "slice"
         }
       }
     },
@@ -487,8 +460,8 @@
         "round": "2"
       }
     },
-    "expected": "        trajectory  [(V2_R1), (V2_R2)]\n                    [(V3_R1), (V3_R2)]\n        partition   []\n        panel       {anchor: LIB, reads: ()}\n                        pan-V2-1: [(V2_R1)]\n                        pan-V3-1: [(V3_R1)]\n        recurrence  []\n",
-    "expectedLabels": "        trajectory  [(V2_R1), (V2_R2)]\n                        axis      round: 1, 2\n                        constant  generation=V2, chemistry=epPCR\n                    [(V3_R1), (V3_R2)]\n                        axis      round: 1, 2\n                        constant  generation=V3, chemistry=NNK\n        partition   []\n        panel       {anchor: LIB} pan-V2-1, pan-V3-1\n                        axis      generation: V2, V3\n                        axis      chemistry: epPCR, NNK\n                        within    round\n        recurrence  []\n"
+    "expected": "        trajectory  [(V2_R1), (V2_R2)]\n                    [(V3_R1), (V3_R2)]\n        partition   []\n        panel       {anchor: LIB, reads: ()}\n                        LIB: [(V2_R1)]\n                        LIB~pan-V3-1: [(V3_R1)]\n        recurrence  []\n",
+    "expectedLabels": "        trajectory  [(V2_R1), (V2_R2)]\n                        axis      round: 1, 2\n                        constant  generation=V2, chemistry=epPCR\n                    [(V3_R1), (V3_R2)]\n                        axis      round: 1, 2\n                        constant  generation=V3, chemistry=NNK\n        partition   []\n        panel       {anchor: LIB} LIB, LIB~pan-V3-1\n                        axis      generation: V2, V3\n                        axis      chemistry: epPCR, NNK\n                        within    round\n        recurrence  []\n"
   },
   {
     "slug": "synthetic-07-arms-with-a-history",
@@ -497,111 +470,103 @@
       "A_R1": {
         "from": {
           "of": "LIB",
-          "part": "slice",
-          "split": "pan-A-1",
-          "step": "round"
+          "part": "slice"
         }
       },
       "A_R2": {
         "from": {
           "of": "A_R1",
-          "part": "slice",
-          "split": "pan-A-2",
-          "step": "round"
+          "part": "slice"
         }
       },
       "A_R3": {
         "from": {
           "of": "A_R2",
-          "part": "slice",
-          "split": "pan-A-3",
-          "step": "round"
+          "part": "slice"
         }
       },
       "A_R4": {
         "from": {
           "of": "A_R3",
-          "part": "slice",
-          "split": "pan-A-4",
-          "step": "round"
+          "part": "slice"
+        }
+      },
+      "LIB~pan-B-1": {
+        "from": {
+          "of": "LIB",
+          "part": "whole"
         }
       },
       "B_R1": {
         "from": {
-          "of": "LIB",
-          "part": "slice",
-          "split": "pan-B-1",
-          "step": "round"
+          "of": "LIB~pan-B-1",
+          "part": "slice"
         }
       },
       "B_R2": {
         "from": {
           "of": "B_R1",
-          "part": "slice",
-          "split": "pan-B-2",
-          "step": "round"
+          "part": "slice"
         }
       },
       "B_R3": {
         "from": {
           "of": "B_R2",
-          "part": "slice",
-          "split": "pan-B-3",
-          "step": "round"
+          "part": "slice"
         }
       },
       "B_R4": {
         "from": {
           "of": "B_R3",
-          "part": "slice",
-          "split": "pan-B-4",
-          "step": "round"
+          "part": "slice"
+        }
+      },
+      "LIB~pan-C-1": {
+        "from": {
+          "of": "LIB",
+          "part": "whole"
         }
       },
       "C_R1": {
         "from": {
-          "of": "LIB",
-          "part": "slice",
-          "split": "pan-C-1",
-          "step": "round"
+          "of": "LIB~pan-C-1",
+          "part": "slice"
         }
       },
       "C_R2": {
         "from": {
           "of": "C_R1",
-          "part": "slice",
-          "split": "pan-C-2",
-          "step": "round"
+          "part": "slice"
         }
       },
       "C_R3": {
         "from": {
           "of": "C_R2",
-          "part": "slice",
-          "split": "pan-C-3",
-          "step": "round"
+          "part": "slice"
         }
       },
       "C_R4": {
         "from": {
           "of": "C_R3",
-          "part": "slice",
-          "split": "pan-C-4",
-          "step": "round"
+          "part": "slice"
         }
       },
       "A_edge": {
         "from": {
           "of": "A_R4",
-          "part": "slice",
-          "split": "gate-edge"
+          "part": "slice"
+        }
+      },
+      "A_R4~gate-generous": {
+        "from": {
+          "of": "A_R4",
+          "part": "whole"
         }
       },
       "A_gen": {
         "from": {
-          "of": "A_R4",
-          "part": "slice",
-          "split": "gate-generous"
+          "of": "A_R4~gate-generous",
+          "part": "slice"
         }
       }
     },
@@ -698,8 +663,8 @@
         "gate": "generous"
       }
     },
-    "expected": "        trajectory  [(LIB), (A_R1), (A_R2), (A_R3), (A_R4), (A_edge)]\n                    [(LIB), (A_R1), (A_R2), (A_R3), (A_R4), (A_gen)]\n                    [(LIB), (B_R1), (B_R2), (B_R3), (B_R4)]\n                    [(LIB), (C_R1), (C_R2), (C_R3), (C_R4)]\n        partition   []\n        panel       {anchor: LIB, reads: (LIB)}\n                        pan-A-1: [(A_R1)]\n                        pan-B-1: [(B_R1)]\n                        pan-C-1: [(C_R1)]\n                    {anchor: A_R4, reads: (A_R4)}\n                        gate-edge: [(A_edge)]\n                        gate-generous: [(A_gen)]\n        recurrence  []\n",
-    "expectedLabels": "        trajectory  [(LIB), (A_R1), (A_R2), (A_R3), (A_R4), (A_edge)]\n                        axis      round: 0, 1, 2, 3, 4, 5\n                        mixed     antigen: -, PSMA, PSMA, PSMA, PSMA, PSMA\n                        mixed     conc_nM: -, 5, 5, 5, 5, 250\n                        mixed     gate: -, -, -, -, -, edge\n                        end       antigen=PSMA, conc_nM=250, gate=edge\n                    [(LIB), (A_R1), (A_R2), (A_R3), (A_R4), (A_gen)]\n                        axis      round: 0, 1, 2, 3, 4, 5\n                        mixed     antigen: -, PSMA, PSMA, PSMA, PSMA, PSMA\n                        mixed     conc_nM: -, 5, 5, 5, 5, 250\n                        mixed     gate: -, -, -, -, -, generous\n                        end       antigen=PSMA, conc_nM=250, gate=generous\n                    [(LIB), (B_R1), (B_R2), (B_R3), (B_R4)]\n                        axis      round: 0, 1, 2, 3, 4\n                        mixed     antigen: -, UCHT1, UCHT1, UCHT1, UCHT1\n                        mixed     conc_nM: -, 250, 250, 250, 250\n                        end       antigen=UCHT1, conc_nM=250\n                    [(LIB), (C_R1), (C_R2), (C_R3), (C_R4)]\n                        axis      round: 0, 1, 2, 3, 4\n                        mixed     antigen: -, UCHT1, UCHT1, UCHT1, UCHT1\n                        mixed     conc_nM: -, 1, 1, 1, 1\n                        end       antigen=UCHT1, conc_nM=1\n        partition   []\n        panel       {anchor: LIB} pan-A-1, pan-B-1, pan-C-1\n                        axis      conc_nM: 5, 250, 1\n                        mixed     antigen: PSMA, UCHT1, UCHT1\n                        constant  round=1\n                    {anchor: A_R4} gate-edge, gate-generous\n                        axis      gate: edge, generous\n                        constant  round=5, antigen=PSMA, conc_nM=250\n        recurrence  []\n"
+    "expected": "        trajectory  [(LIB), (A_R1), (A_R2), (A_R3), (A_R4), (A_edge)]\n                    [(LIB), (A_R1), (A_R2), (A_R3), (A_R4), (A_gen)]\n                    [(LIB), (B_R1), (B_R2), (B_R3), (B_R4)]\n                    [(LIB), (C_R1), (C_R2), (C_R3), (C_R4)]\n        partition   []\n        panel       {anchor: LIB, reads: (LIB)}\n                        LIB: [(A_R1)]\n                        LIB~pan-B-1: [(B_R1)]\n                        LIB~pan-C-1: [(C_R1)]\n                    {anchor: A_R4, reads: (A_R4)}\n                        A_R4: [(A_edge)]\n                        A_R4~gate-generous: [(A_gen)]\n        recurrence  []\n",
+    "expectedLabels": "        trajectory  [(LIB), (A_R1), (A_R2), (A_R3), (A_R4), (A_edge)]\n                        axis      round: 0, 1, 2, 3, 4, 5\n                        mixed     antigen: -, PSMA, PSMA, PSMA, PSMA, PSMA\n                        mixed     conc_nM: -, 5, 5, 5, 5, 250\n                        mixed     gate: -, -, -, -, -, edge\n                        end       antigen=PSMA, conc_nM=250, gate=edge\n                    [(LIB), (A_R1), (A_R2), (A_R3), (A_R4), (A_gen)]\n                        axis      round: 0, 1, 2, 3, 4, 5\n                        mixed     antigen: -, PSMA, PSMA, PSMA, PSMA, PSMA\n                        mixed     conc_nM: -, 5, 5, 5, 5, 250\n                        mixed     gate: -, -, -, -, -, generous\n                        end       antigen=PSMA, conc_nM=250, gate=generous\n                    [(LIB), (B_R1), (B_R2), (B_R3), (B_R4)]\n                        axis      round: 0, 1, 2, 3, 4\n                        mixed     antigen: -, UCHT1, UCHT1, UCHT1, UCHT1\n                        mixed     conc_nM: -, 250, 250, 250, 250\n                        end       antigen=UCHT1, conc_nM=250\n                    [(LIB), (C_R1), (C_R2), (C_R3), (C_R4)]\n                        axis      round: 0, 1, 2, 3, 4\n                        mixed     antigen: -, UCHT1, UCHT1, UCHT1, UCHT1\n                        mixed     conc_nM: -, 1, 1, 1, 1\n                        end       antigen=UCHT1, conc_nM=1\n        partition   []\n        panel       {anchor: LIB} LIB, LIB~pan-B-1, LIB~pan-C-1\n                        axis      conc_nM: 5, 250, 1\n                        mixed     antigen: PSMA, UCHT1, UCHT1\n                        constant  round=1\n                    {anchor: A_R4} A_R4, A_R4~gate-generous\n                        axis      gate: edge, generous\n                        constant  round=5, antigen=PSMA, conc_nM=250\n        recurrence  []\n"
   },
   {
     "slug": "synthetic-08-stringency-ramp",
@@ -708,22 +673,19 @@
       "R1": {
         "from": {
           "of": "R0",
-          "part": "slice",
-          "split": "pan-1"
+          "part": "slice"
         }
       },
       "R2": {
         "from": {
           "of": "R1",
-          "part": "slice",
-          "split": "pan-2"
+          "part": "slice"
         }
       },
       "R3": {
         "from": {
           "of": "R2",
-          "part": "slice",
-          "split": "pan-3"
+          "part": "slice"
         }
       }
     },
@@ -756,155 +718,163 @@
       "c1_B1": {
         "from": {
           "of": "LIB",
-          "part": "slice",
-          "split": "sort-1e-5"
+          "part": "slice"
         }
       },
       "c1_B2": {
         "from": {
           "of": "LIB",
-          "part": "slice",
-          "split": "sort-1e-5"
+          "part": "slice"
         }
       },
       "c1_B3": {
         "from": {
           "of": "LIB",
-          "part": "slice",
-          "split": "sort-1e-5"
+          "part": "slice"
         }
       },
       "c1_B4": {
         "from": {
           "of": "LIB",
-          "part": "slice",
-          "split": "sort-1e-5"
+          "part": "slice"
+        }
+      },
+      "LIB~sort-1e-6": {
+        "from": {
+          "of": "LIB",
+          "part": "whole"
         }
       },
       "c2_B1": {
         "from": {
-          "of": "LIB",
-          "part": "slice",
-          "split": "sort-1e-6"
+          "of": "LIB~sort-1e-6",
+          "part": "slice"
         }
       },
       "c2_B2": {
         "from": {
-          "of": "LIB",
-          "part": "slice",
-          "split": "sort-1e-6"
+          "of": "LIB~sort-1e-6",
+          "part": "slice"
         }
       },
       "c2_B3": {
         "from": {
-          "of": "LIB",
-          "part": "slice",
-          "split": "sort-1e-6"
+          "of": "LIB~sort-1e-6",
+          "part": "slice"
         }
       },
       "c2_B4": {
         "from": {
+          "of": "LIB~sort-1e-6",
+          "part": "slice"
+        }
+      },
+      "LIB~sort-1e-7": {
+        "from": {
           "of": "LIB",
-          "part": "slice",
-          "split": "sort-1e-6"
+          "part": "whole"
         }
       },
       "c3_B1": {
         "from": {
-          "of": "LIB",
-          "part": "slice",
-          "split": "sort-1e-7"
+          "of": "LIB~sort-1e-7",
+          "part": "slice"
         }
       },
       "c3_B2": {
         "from": {
-          "of": "LIB",
-          "part": "slice",
-          "split": "sort-1e-7"
+          "of": "LIB~sort-1e-7",
+          "part": "slice"
         }
       },
       "c3_B3": {
         "from": {
-          "of": "LIB",
-          "part": "slice",
-          "split": "sort-1e-7"
+          "of": "LIB~sort-1e-7",
+          "part": "slice"
         }
       },
       "c3_B4": {
         "from": {
+          "of": "LIB~sort-1e-7",
+          "part": "slice"
+        }
+      },
+      "LIB~sort-1e-8": {
+        "from": {
           "of": "LIB",
-          "part": "slice",
-          "split": "sort-1e-7"
+          "part": "whole"
         }
       },
       "c4_B1": {
         "from": {
-          "of": "LIB",
-          "part": "slice",
-          "split": "sort-1e-8"
+          "of": "LIB~sort-1e-8",
+          "part": "slice"
         }
       },
       "c4_B2": {
         "from": {
-          "of": "LIB",
-          "part": "slice",
-          "split": "sort-1e-8"
+          "of": "LIB~sort-1e-8",
+          "part": "slice"
         }
       },
       "c4_B3": {
         "from": {
-          "of": "LIB",
-          "part": "slice",
-          "split": "sort-1e-8"
+          "of": "LIB~sort-1e-8",
+          "part": "slice"
         }
       },
       "c4_B4": {
         "from": {
+          "of": "LIB~sort-1e-8",
+          "part": "slice"
+        }
+      },
+      "LIB~sort-1e-9": {
+        "from": {
           "of": "LIB",
-          "part": "slice",
-          "split": "sort-1e-8"
+          "part": "whole"
         }
       },
       "c5_B1": {
         "from": {
-          "of": "LIB",
-          "part": "slice",
-          "split": "sort-1e-9"
+          "of": "LIB~sort-1e-9",
+          "part": "slice"
         }
       },
       "c5_B2": {
         "from": {
+          "of": "LIB~sort-1e-9",
+          "part": "slice"
+        }
+      },
+      "LIB~sort-noantigen": {
+        "from": {
           "of": "LIB",
-          "part": "slice",
-          "split": "sort-1e-9"
+          "part": "whole"
         }
       },
       "exp_B1": {
         "from": {
-          "of": "LIB",
-          "part": "slice",
-          "split": "sort-noantigen"
+          "of": "LIB~sort-noantigen",
+          "part": "slice"
         }
       },
       "exp_B2": {
         "from": {
-          "of": "LIB",
-          "part": "slice",
-          "split": "sort-noantigen"
+          "of": "LIB~sort-noantigen",
+          "part": "slice"
         }
       },
       "exp_B3": {
         "from": {
-          "of": "LIB",
-          "part": "slice",
-          "split": "sort-noantigen"
+          "of": "LIB~sort-noantigen",
+          "part": "slice"
         }
       },
       "exp_B4": {
         "from": {
-          "of": "LIB",
-          "part": "slice",
-          "split": "sort-noantigen"
+          "of": "LIB~sort-noantigen",
+          "part": "slice"
         }
       }
     },
@@ -999,8 +969,8 @@
         "bin": "B4"
       }
     },
-    "expected": "        trajectory  []\n        partition   [(c1_B1), (c1_B2), (c1_B3), (c1_B4)]\n                    [(c2_B1), (c2_B2), (c2_B3), (c2_B4)]\n                    [(c3_B1), (c3_B2), (c3_B3), (c3_B4)]\n                    [(c4_B1), (c4_B2), (c4_B3), (c4_B4)]\n                    [(c5_B1), (c5_B2)]\n                    [(exp_B1), (exp_B2), (exp_B3), (exp_B4)]\n        panel       {anchor: LIB, reads: ()}\n                        sort-1e-5: [(c1_B1), (c1_B2), (c1_B3), (c1_B4)]\n                        sort-1e-6: [(c2_B1), (c2_B2), (c2_B3), (c2_B4)]\n                        sort-1e-7: [(c3_B1), (c3_B2), (c3_B3), (c3_B4)]\n                        sort-1e-8: [(c4_B1), (c4_B2), (c4_B3), (c4_B4)]\n                        sort-1e-9: [(c5_B1), (c5_B2)]\n                        sort-noantigen: [(exp_B1), (exp_B2), (exp_B3), (exp_B4)]\n        recurrence  []\n",
-    "expectedLabels": "        trajectory  []\n        partition   [(c1_B1), (c1_B2), (c1_B3), (c1_B4)]\n                        axis      bin: B1, B2, B3, B4\n                        constant  antigen_conc_M=1e-5\n                    [(c2_B1), (c2_B2), (c2_B3), (c2_B4)]\n                        axis      bin: B1, B2, B3, B4\n                        constant  antigen_conc_M=1e-6\n                    [(c3_B1), (c3_B2), (c3_B3), (c3_B4)]\n                        axis      bin: B1, B2, B3, B4\n                        constant  antigen_conc_M=1e-7\n                    [(c4_B1), (c4_B2), (c4_B3), (c4_B4)]\n                        axis      bin: B1, B2, B3, B4\n                        constant  antigen_conc_M=1e-8\n                    [(c5_B1), (c5_B2)]\n                        axis      bin: B1, B2\n                        constant  antigen_conc_M=1e-9\n                    [(exp_B1), (exp_B2), (exp_B3), (exp_B4)]\n                        axis      bin: B1, B2, B3, B4\n                        constant  antigen_conc_M=0\n        panel       {anchor: LIB} sort-1e-5, sort-1e-6, sort-1e-7, sort-1e-8, sort-1e-9, sort-noantigen\n                        axis      antigen_conc_M: 1e-5, 1e-6, 1e-7, 1e-8, 1e-9, 0\n                        within    bin\n        recurrence  []\n"
+    "expected": "        trajectory  []\n        partition   [(c1_B1), (c1_B2), (c1_B3), (c1_B4)]\n                    [(c2_B1), (c2_B2), (c2_B3), (c2_B4)]\n                    [(c3_B1), (c3_B2), (c3_B3), (c3_B4)]\n                    [(c4_B1), (c4_B2), (c4_B3), (c4_B4)]\n                    [(c5_B1), (c5_B2)]\n                    [(exp_B1), (exp_B2), (exp_B3), (exp_B4)]\n        panel       {anchor: LIB, reads: ()}\n                        LIB: [(c1_B1), (c1_B2), (c1_B3), (c1_B4)]\n                        LIB~sort-1e-6: [(c2_B1), (c2_B2), (c2_B3), (c2_B4)]\n                        LIB~sort-1e-7: [(c3_B1), (c3_B2), (c3_B3), (c3_B4)]\n                        LIB~sort-1e-8: [(c4_B1), (c4_B2), (c4_B3), (c4_B4)]\n                        LIB~sort-1e-9: [(c5_B1), (c5_B2)]\n                        LIB~sort-noantigen: [(exp_B1), (exp_B2), (exp_B3), (exp_B4)]\n        recurrence  []\n",
+    "expectedLabels": "        trajectory  []\n        partition   [(c1_B1), (c1_B2), (c1_B3), (c1_B4)]\n                        axis      bin: B1, B2, B3, B4\n                        constant  antigen_conc_M=1e-5\n                    [(c2_B1), (c2_B2), (c2_B3), (c2_B4)]\n                        axis      bin: B1, B2, B3, B4\n                        constant  antigen_conc_M=1e-6\n                    [(c3_B1), (c3_B2), (c3_B3), (c3_B4)]\n                        axis      bin: B1, B2, B3, B4\n                        constant  antigen_conc_M=1e-7\n                    [(c4_B1), (c4_B2), (c4_B3), (c4_B4)]\n                        axis      bin: B1, B2, B3, B4\n                        constant  antigen_conc_M=1e-8\n                    [(c5_B1), (c5_B2)]\n                        axis      bin: B1, B2\n                        constant  antigen_conc_M=1e-9\n                    [(exp_B1), (exp_B2), (exp_B3), (exp_B4)]\n                        axis      bin: B1, B2, B3, B4\n                        constant  antigen_conc_M=0\n        panel       {anchor: LIB} LIB, LIB~sort-1e-6, LIB~sort-1e-7, LIB~sort-1e-8, LIB~sort-1e-9, LIB~sort-noantigen\n                        axis      antigen_conc_M: 1e-5, 1e-6, 1e-7, 1e-8, 1e-9, 0\n                        within    bin\n        recurrence  []\n"
   },
   {
     "slug": "synthetic-10-scan-then-combine",
@@ -1015,8 +985,7 @@
       "S1_OUT": {
         "from": {
           "of": "S1_IN",
-          "part": "slice",
-          "split": "sort-10nM-top1"
+          "part": "slice"
         }
       },
       "COMBO_1024": {
@@ -1028,113 +997,115 @@
       "c1_B1": {
         "from": {
           "of": "COMBO_1024",
-          "part": "slice",
-          "split": "titrate-0"
+          "part": "slice"
         }
       },
       "c1_B2": {
         "from": {
           "of": "COMBO_1024",
-          "part": "slice",
-          "split": "titrate-0"
+          "part": "slice"
         }
       },
       "c1_B3": {
         "from": {
           "of": "COMBO_1024",
-          "part": "slice",
-          "split": "titrate-0"
+          "part": "slice"
         }
       },
       "c1_B4": {
         "from": {
           "of": "COMBO_1024",
-          "part": "slice",
-          "split": "titrate-0"
+          "part": "slice"
+        }
+      },
+      "COMBO_1024~titrate-2p5": {
+        "from": {
+          "of": "COMBO_1024",
+          "part": "whole"
         }
       },
       "c2_B1": {
         "from": {
-          "of": "COMBO_1024",
-          "part": "slice",
-          "split": "titrate-2p5"
+          "of": "COMBO_1024~titrate-2p5",
+          "part": "slice"
         }
       },
       "c2_B2": {
         "from": {
-          "of": "COMBO_1024",
-          "part": "slice",
-          "split": "titrate-2p5"
+          "of": "COMBO_1024~titrate-2p5",
+          "part": "slice"
         }
       },
       "c2_B3": {
         "from": {
-          "of": "COMBO_1024",
-          "part": "slice",
-          "split": "titrate-2p5"
+          "of": "COMBO_1024~titrate-2p5",
+          "part": "slice"
         }
       },
       "c2_B4": {
         "from": {
+          "of": "COMBO_1024~titrate-2p5",
+          "part": "slice"
+        }
+      },
+      "COMBO_1024~titrate-60": {
+        "from": {
           "of": "COMBO_1024",
-          "part": "slice",
-          "split": "titrate-2p5"
+          "part": "whole"
         }
       },
       "c3_B1": {
         "from": {
-          "of": "COMBO_1024",
-          "part": "slice",
-          "split": "titrate-60"
+          "of": "COMBO_1024~titrate-60",
+          "part": "slice"
         }
       },
       "c3_B2": {
         "from": {
-          "of": "COMBO_1024",
-          "part": "slice",
-          "split": "titrate-60"
+          "of": "COMBO_1024~titrate-60",
+          "part": "slice"
         }
       },
       "c3_B3": {
         "from": {
-          "of": "COMBO_1024",
-          "part": "slice",
-          "split": "titrate-60"
+          "of": "COMBO_1024~titrate-60",
+          "part": "slice"
         }
       },
       "c3_B4": {
         "from": {
+          "of": "COMBO_1024~titrate-60",
+          "part": "slice"
+        }
+      },
+      "COMBO_1024~titrate-1500": {
+        "from": {
           "of": "COMBO_1024",
-          "part": "slice",
-          "split": "titrate-60"
+          "part": "whole"
         }
       },
       "c4_B1": {
         "from": {
-          "of": "COMBO_1024",
-          "part": "slice",
-          "split": "titrate-1500"
+          "of": "COMBO_1024~titrate-1500",
+          "part": "slice"
         }
       },
       "c4_B2": {
         "from": {
-          "of": "COMBO_1024",
-          "part": "slice",
-          "split": "titrate-1500"
+          "of": "COMBO_1024~titrate-1500",
+          "part": "slice"
         }
       },
       "c4_B3": {
         "from": {
-          "of": "COMBO_1024",
-          "part": "slice",
-          "split": "titrate-1500"
+          "of": "COMBO_1024~titrate-1500",
+          "part": "slice"
         }
       },
       "c4_B4": {
         "from": {
-          "of": "COMBO_1024",
-          "part": "slice",
-          "split": "titrate-1500"
+          "of": "COMBO_1024~titrate-1500",
+          "part": "slice"
         }
       }
     },
@@ -1267,7 +1238,7 @@
         "bin": "B4"
       }
     },
-    "expected": "        trajectory  [(S1_IN), (S1_OUT)]\n        partition   [(c1_B1), (c1_B2), (c1_B3), (c1_B4)]\n                    [(c2_B1), (c2_B2), (c2_B3), (c2_B4)]\n                    [(c3_B1), (c3_B2), (c3_B3), (c3_B4)]\n                    [(c4_B1), (c4_B2), (c4_B3), (c4_B4)]\n        panel       {anchor: COMBO_1024, reads: ()}\n                        titrate-0: [(c1_B1), (c1_B2), (c1_B3), (c1_B4)]\n                        titrate-2p5: [(c2_B1), (c2_B2), (c2_B3), (c2_B4)]\n                        titrate-60: [(c3_B1), (c3_B2), (c3_B3), (c3_B4)]\n                        titrate-1500: [(c4_B1), (c4_B2), (c4_B3), (c4_B4)]\n        recurrence  []\n",
-    "expectedLabels": "        trajectory  [(S1_IN), (S1_OUT)]\n                        axis      condition: input, bound 10nM top1%\n                        constant  stage=1, library=SSM_1140\n        partition   [(c1_B1), (c1_B2), (c1_B3), (c1_B4)]\n                        axis      bin: B1, B2, B3, B4\n                        constant  stage=2, library=COMBO_1024, antigen_conc_nM=0\n                    [(c2_B1), (c2_B2), (c2_B3), (c2_B4)]\n                        axis      bin: B1, B2, B3, B4\n                        constant  stage=2, library=COMBO_1024, antigen_conc_nM=2.5\n                    [(c3_B1), (c3_B2), (c3_B3), (c3_B4)]\n                        axis      bin: B1, B2, B3, B4\n                        constant  stage=2, library=COMBO_1024, antigen_conc_nM=60\n                    [(c4_B1), (c4_B2), (c4_B3), (c4_B4)]\n                        axis      bin: B1, B2, B3, B4\n                        constant  stage=2, library=COMBO_1024, antigen_conc_nM=1500\n        panel       {anchor: COMBO_1024} titrate-0, titrate-2p5, titrate-60, titrate-1500\n                        axis      antigen_conc_nM: 0, 2.5, 60, 1500\n                        within    bin\n                        constant  stage=2, library=COMBO_1024\n        recurrence  []\n"
+    "expected": "        trajectory  [(S1_IN), (S1_OUT)]\n        partition   [(c1_B1), (c1_B2), (c1_B3), (c1_B4)]\n                    [(c2_B1), (c2_B2), (c2_B3), (c2_B4)]\n                    [(c3_B1), (c3_B2), (c3_B3), (c3_B4)]\n                    [(c4_B1), (c4_B2), (c4_B3), (c4_B4)]\n        panel       {anchor: COMBO_1024, reads: ()}\n                        COMBO_1024: [(c1_B1), (c1_B2), (c1_B3), (c1_B4)]\n                        COMBO_1024~titrate-2p5: [(c2_B1), (c2_B2), (c2_B3), (c2_B4)]\n                        COMBO_1024~titrate-60: [(c3_B1), (c3_B2), (c3_B3), (c3_B4)]\n                        COMBO_1024~titrate-1500: [(c4_B1), (c4_B2), (c4_B3), (c4_B4)]\n        recurrence  []\n",
+    "expectedLabels": "        trajectory  [(S1_IN), (S1_OUT)]\n                        axis      condition: input, bound 10nM top1%\n                        constant  stage=1, library=SSM_1140\n        partition   [(c1_B1), (c1_B2), (c1_B3), (c1_B4)]\n                        axis      bin: B1, B2, B3, B4\n                        constant  stage=2, library=COMBO_1024, antigen_conc_nM=0\n                    [(c2_B1), (c2_B2), (c2_B3), (c2_B4)]\n                        axis      bin: B1, B2, B3, B4\n                        constant  stage=2, library=COMBO_1024, antigen_conc_nM=2.5\n                    [(c3_B1), (c3_B2), (c3_B3), (c3_B4)]\n                        axis      bin: B1, B2, B3, B4\n                        constant  stage=2, library=COMBO_1024, antigen_conc_nM=60\n                    [(c4_B1), (c4_B2), (c4_B3), (c4_B4)]\n                        axis      bin: B1, B2, B3, B4\n                        constant  stage=2, library=COMBO_1024, antigen_conc_nM=1500\n        panel       {anchor: COMBO_1024} COMBO_1024, COMBO_1024~titrate-2p5, COMBO_1024~titrate-60, COMBO_1024~titrate-1500\n                        axis      antigen_conc_nM: 0, 2.5, 60, 1500\n                        within    bin\n                        constant  stage=2, library=COMBO_1024\n        recurrence  []\n"
   }
 ]

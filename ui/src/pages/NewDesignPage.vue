@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { emptyDraft } from "@platforma-open/milaboratories.samples-and-data.model";
 import { uniquePlId } from "@platforma-sdk/model";
 import { PlBlockPage, PlLoaderCircular } from "@platforma-sdk/ui-vue";
 import { onMounted } from "vue";
@@ -11,7 +12,7 @@ onMounted(async () => {
   try {
     await app.updateData((data) => ({
       ...data,
-      designs: [...(data.designs ?? []), { id, label: "", materials: [] }],
+      designs: [...(data.designs ?? []), { id, label: "", draft: emptyDraft() }],
     }));
     await app.allSettled();
     await app.navigateTo(`/design?id=${id}`);

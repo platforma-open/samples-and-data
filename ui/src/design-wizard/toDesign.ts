@@ -1,6 +1,8 @@
 import type { DesignMaterial } from "@platforma-open/milaboratories.samples-and-data.model";
-import type { Sample } from "../design-graph/types";
 import type { StudySpec, Table } from "./table";
+
+/** A sample as the wizard reads it: its id, its label, and its metadata by column name. */
+export type Sample = { id: string; name: string; meta: Record<string, string | number> };
 
 /** The block's samples as the wizard's input table: one row per sample, blanks left out. */
 export function wizardTable(
@@ -25,41 +27,27 @@ export function wizardTable(
   };
 }
 
-/**
- * The wizard's graph as stored design materials. Samples keep their ids; the wizard's unsequenced
- * nodes (`~hint#n`) become shadow materials, named when the hint is a column value (`day 5`).
- * The wizard's split keys hold sample ids, so splits are renamed `split-1`, `split-2` per parent,
- * as the graph editor names them.
- */
+/** The wizard's graph as stored materials: samples keep their ids, other nodes become shadows. */
 export function designMaterials(spec: StudySpec): DesignMaterial[] {
-  const shadows = new Map<string, string>();
-  const idOf = (id: string): string => {
-    if (!id.startsWith("~")) return id;
-    if (!shadows.has(id)) shadows.set(id, `shadow-${shadows.size + 1}`);
-    return shadows.get(id)!;
-  };
-  const splits = new Map<string, Map<string, string>>();
-  const splitOf = (of: string | string[], split: string) => {
-    const parent = JSON.stringify(of);
-    if (!splits.has(parent)) splits.set(parent, new Map());
-    const names = splits.get(parent)!;
-    if (!names.has(split)) names.set(split, `split-${names.size + 1}`);
-    return names.get(split)!;
-  };
+  const shadows = new Map(
+    Object.entries(spec.materials)
+      .filter(([, material]) => material.meta === undefined)
+      .map(([id], at) => [id, `shadow-${at + 1}`]),
+  );
+  const idOf = (id: string) => shadows.get(id) ?? id;
   return Object.entries(spec.materials).map(([id, material]) => {
-    const sequenced = !id.startsWith("~");
-    const hint = sequenced ? "" : id.slice(1, id.lastIndexOf("#"));
+    const hint = id.startsWith("~") ? id.slice(1, id.lastIndexOf("#")) : "";
     const name = /^[^=|]+=[^=|]+$/.test(hint) ? hint.replace("=", " ") : undefined;
     const from = material.from;
     return {
       id: idOf(id),
-      sequenced,
+      sequenced: material.meta !== undefined,
       ...(name !== undefined && { name }),
       ...(from !== undefined && {
         from: {
-          ...from,
           of: Array.isArray(from.of) ? from.of.map(idOf) : idOf(from.of),
-          ...(from.split !== undefined && { split: splitOf(from.of, from.split) }),
+          part: from.part,
+          ...(from.step !== undefined && { step: from.step }),
         },
       }),
     };
