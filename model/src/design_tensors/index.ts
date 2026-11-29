@@ -19,6 +19,9 @@ import { compareLists, naturalCompare } from "./natural";
 import type { Position, TensorSources, Tensors } from "./tensors";
 import { inferTensors } from "./tensors";
 
+/** Natural-order string compare, as the design tensors sort. */
+export { naturalCompare } from "./natural";
+
 export const TENSOR_COLUMN_NAME = "pl7.app/design/tensors";
 
 /** What a step of a trajectory did: `round` and `timecourse` are later portions of a whole. */
@@ -171,9 +174,16 @@ export function draftMaterials(draft: DesignDraft, sampleIds: Set<string>): Desi
     .toSorted((left, right) => naturalCompare(left.id, right.id));
 }
 
+/** The materials behind the orders a user can change, in the order shown: each partition's pieces, and each recurrence part's members. */
+export type DesignOrder = {
+  pieces: Record<string, string[]>;
+  parts: string[][];
+};
+
 /** One design's tensors, labels and published object, derived from its draft. */
 export type DerivedDesign = {
   tensors: Tensors;
+  order: DesignOrder;
   labelled: Labelled;
   json: Record<string, TensorJson>;
   /** The same tensors as one object, which is what the block publishes. */
@@ -209,7 +219,7 @@ export function deriveDesign(draft: DesignDraft, source: DesignSource): DerivedD
       };
       return rank(left) - rank(right) || byLabel(left, right);
     };
-  const { tensors, ids } = orderTensors(inferTensors(graph), {
+  const { tensors, ids, order } = orderTensors(inferTensors(graph), {
     materials: byLabel,
     pieces: listedFirst((piece) => draft.pieceOrder[graph.parents[piece]![0]!] ?? []),
     parts: listedFirst(() => draft.partOrder),
@@ -223,7 +233,7 @@ export function deriveDesign(draft: DesignDraft, source: DesignSource): DerivedD
     label: labels[id]!,
   });
   const json = toJson(graph, tensors, ids, base);
-  return { tensors, labelled, json, design: toDesign(json, names) };
+  return { tensors, order, labelled, json, design: toDesign(json, names) };
 }
 
 /** What Apply stores for a draft: the draft, the samples its tensors name, and the published data. */
@@ -252,7 +262,7 @@ type TensorIds = {
 function orderTensors(
   derived: Tensors & { sources: TensorSources },
   order: { materials: Compare; pieces: Compare; parts: Compare },
-): { tensors: Tensors; ids: TensorIds } {
+): { tensors: Tensors; ids: TensorIds; order: DesignOrder } {
   const sortPosition = (position: Position) => position.toSorted(order.materials);
   const byMaterials = compareLists(order.materials);
   const byParts = compareLists(order.parts);
@@ -310,6 +320,15 @@ function orderTensors(
       recurrences: parts.length > 0 ? [parts.map((part) => part.position)] : [],
     },
     ids,
+    order: {
+      pieces: Object.fromEntries(
+        partitions.map((partition, at) => [
+          ids.partitions[at]!,
+          partition.pieces.map((piece) => piece.piece),
+        ]),
+      ),
+      parts: parts.map((part) => part.members),
+    },
   };
 }
 
