@@ -26,7 +26,16 @@ import {
   PlTooltip,
 } from "@platforma-sdk/ui-vue";
 import { useEventListener } from "@vueuse/core";
-import { computed, nextTick, provide, shallowRef, useCssModule, useTemplateRef, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  provide,
+  shallowRef,
+  useCssModule,
+  useTemplateRef,
+  watch,
+} from "vue";
 import { useApp } from "../app";
 import type { Tool } from "../design-canvas/DesignCanvas.vue";
 import DesignCanvas from "../design-canvas/DesignCanvas.vue";
@@ -55,6 +64,7 @@ const shortcuts = navigator.userAgent.includes("Mac")
   : { undo: "Ctrl+Z", redo: "Ctrl+Shift+Z", find: "Ctrl+F" };
 const fitMargin = 24;
 const canvas = useTemplateRef<InstanceType<typeof DesignCanvas>>("canvas");
+const mainBox = useTemplateRef<HTMLElement>("mainBox");
 const canvasArea = useTemplateRef<HTMLElement>("canvasArea");
 const searchBox = useTemplateRef<HTMLElement>("searchBox");
 const topBar = useTemplateRef<HTMLElement>("topBar");
@@ -157,9 +167,11 @@ provide(
 );
 
 const searchOpen = shallowRef(false);
+const searchFolded = shallowRef(true);
 
 async function openSearch() {
   searchOpen.value = true;
+  searchFolded.value = false;
   await nextTick();
   searchBox.value?.querySelector("input")?.focus();
 }
@@ -321,16 +333,42 @@ function storedSidebarView() {
 
 const sidebarView = shallowRef<"open" | "collapsed">(storedSidebarView());
 
+let centeredWidth: number | undefined;
+
+function followCanvasWidth() {
+  const width = canvasArea.value?.offsetWidth;
+  if (width === undefined || centeredWidth === undefined) {
+    return;
+  }
+  void canvas.value?.panBy((width - centeredWidth) / 2);
+  centeredWidth = width;
+}
+
+const centering = new ResizeObserver(followCanvasWidth);
+onBeforeUnmount(() => centering.disconnect());
+
 async function toggleSidebar() {
-  const before = canvasArea.value?.offsetWidth ?? 0;
+  const area = canvasArea.value;
+  const main = mainBox.value;
   sidebarView.value = sidebarView.value === "open" ? "collapsed" : "open";
   try {
     localStorage.setItem(sidebarStorageKey, sidebarView.value);
   } catch (error) {
     console.warn(error);
   }
+  if (area === null || main === null) {
+    return;
+  }
+  centeredWidth ??= area.offsetWidth;
+  centering.observe(area);
   await nextTick();
-  await canvas.value?.panBy(((canvasArea.value?.offsetWidth ?? 0) - before) / 2);
+  await Promise.allSettled(main.getAnimations().map((transition) => transition.finished));
+  if (main.getAnimations().length > 0) {
+    return;
+  }
+  followCanvasWidth();
+  centering.disconnect();
+  centeredWidth = undefined;
 }
 
 function closeWizard() {
@@ -510,6 +548,7 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
     <PlAlert v-else-if="draft === undefined" type="error">This design no longer exists.</PlAlert>
     <div
       v-else-if="shown !== undefined"
+      ref="mainBox"
       :class="[styles.main, sidebarView === 'collapsed' && styles.sidebarCollapsed]"
     >
       <div ref="canvasArea" :class="styles.canvas">
@@ -551,29 +590,35 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
                 @focusout="closeSearchLater"
               >
                 <PlBtnGhost
-                  v-if="!searchOpen"
+                  v-if="searchFolded"
                   icon="search"
                   size="small"
                   :title="`Search (${shortcuts.find})`"
                   aria-label="Search"
                   @click="openSearch"
                 />
-                <template v-else>
-                  <PlSearchField
-                    v-model="query"
-                    :class="styles.searchField"
-                    placeholder="Search samples and values"
-                    clearable
-                  />
-                  <PlTooltip
-                    v-if="query.trim() !== ''"
-                    position="bottom"
-                    :hide="found.columns.length === 0"
-                  >
-                    <span :class="styles.count">{{ matchText }}</span>
-                    <template #tooltip>Also in columns: {{ found.columns.join(", ") }}</template>
-                  </PlTooltip>
-                </template>
+                <Transition
+                  :enter-from-class="styles.folded"
+                  :leave-to-class="styles.folded"
+                  @after-leave="searchFolded = true"
+                >
+                  <div v-if="searchOpen" :class="styles.reveal">
+                    <PlSearchField
+                      v-model="query"
+                      :class="styles.searchField"
+                      placeholder="Search samples and values"
+                      clearable
+                    />
+                  </div>
+                </Transition>
+                <PlTooltip
+                  v-if="searchOpen && query.trim() !== ''"
+                  position="bottom"
+                  :hide="found.columns.length === 0"
+                >
+                  <span :class="styles.count">{{ matchText }}</span>
+                  <template #tooltip>Also in columns: {{ found.columns.join(", ") }}</template>
+                </PlTooltip>
               </div>
             </div>
             <div v-if="!wizardOpen" ref="toolBox">
@@ -695,16 +740,25 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 }
 
 .main {
+  --motion: 150ms ease-out;
+  --sidebar-width: 320px;
+  --strip-width: 36px;
+
   block-size: 100%;
   display: grid;
-  grid-template-columns: 1fr 320px;
+  grid-template-columns: 1fr var(--sidebar-width);
   border: 1px solid var(--border-color-div-grey);
   border-radius: 6px;
-  overflow: hidden;
+  overflow: clip;
+  transition: grid-template-columns var(--motion);
+
+  @media (prefers-reduced-motion: reduce) {
+    --motion: 0s;
+  }
 }
 
 .sidebarCollapsed {
-  grid-template-columns: 1fr 36px;
+  grid-template-columns: 1fr var(--strip-width);
 }
 
 .canvas {
@@ -799,9 +853,19 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
   min-inline-size: 0;
 }
 
+.reveal {
+  interpolate-size: allow-keywords;
+  min-inline-size: 0;
+  overflow: clip;
+  transition: inline-size var(--motion);
+}
+
+.folded {
+  inline-size: 32px;
+}
+
 .searchField {
   inline-size: 240px;
-  min-inline-size: 0;
 }
 
 .count {
@@ -816,7 +880,7 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
   inset-block: 0;
   inset-inline-start: 0;
   inline-size: var(--wizard-width);
-  transition: transform 150ms ease-out;
+  transition: transform var(--motion);
 }
 
 .hidden {
@@ -824,6 +888,12 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 }
 
 .sidebar {
+  box-sizing: border-box;
+  inline-size: var(--sidebar-width);
   border-inline-start: 1px solid var(--border-color-div-grey);
+}
+
+.sidebarCollapsed .sidebar {
+  inline-size: var(--strip-width);
 }
 </style>
