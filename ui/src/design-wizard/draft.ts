@@ -60,7 +60,6 @@ export function wizardDraft(
         .map((material) => material.id),
       { materials },
     ),
-    anchors: {},
     pieceOrder: {},
     partOrder: [],
     ...(datasetId !== undefined && { datasetId }),

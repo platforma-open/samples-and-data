@@ -234,18 +234,23 @@ export function deriveDesign(draft: DesignDraft, source: DesignSource): DerivedD
   return { tensors, order, labelled, json, design: toDesign(json, names) };
 }
 
-/** What Apply stores for a draft: the draft, the samples its tensors name, and the published data. */
+/** What Apply stores for a draft: the draft, the samples its tensors name with their labels, and the published data. */
 export function applyDesign(draft: DesignDraft, source: DesignSource): DesignApplied {
   const derived = deriveDesign(draft, source);
-  const samples = new Set(
-    Object.values(derived.json).flatMap((tensor) =>
-      (tensor.type === "panel"
-        ? [...tensor.arms.flatMap((arm) => arm.positions), tensor.anchor.reads]
-        : tensor.positions
-      ).flat(),
+  const samples = Array.from(
+    new Set(
+      Object.values(derived.json).flatMap((tensor) =>
+        (tensor.type === "panel"
+          ? [...tensor.arms.flatMap((arm) => arm.positions), tensor.anchor.reads]
+          : tensor.positions
+        ).flat(),
+      ),
     ),
+  ).sort();
+  const labels = Object.fromEntries(
+    samples.map((id) => [id, source.sampleLabels[id as PlId] ?? ""]),
   );
-  return { draft, samples: Array.from(samples).sort(), data: derived.design };
+  return { draft, samples, labels, data: derived.design };
 }
 
 const key = (p: string[]) => JSON.stringify([...p].sort());

@@ -26,7 +26,7 @@ import CanvasEdge from "./CanvasEdge.vue";
 import type { CanvasNodeData } from "./CanvasNode.vue";
 import CanvasNode from "./CanvasNode.vue";
 import type { ArrowKind, Refusal } from "./arrows";
-import { arrowKey, arrowsOf, connectRefusal, endsOf, looseIds } from "./arrows";
+import { arrowKey, arrowsOf, connectRefusal, looseIds } from "./arrows";
 import type { EditResult } from "./edit";
 import {
   addNode,
@@ -133,16 +133,13 @@ const edges = computed<Edge<CanvasEdgeData>[]>(() => {
   const placed = new Set(props.draft.layout.map((place) => place.id));
   return arrowsOf(props.draft)
     .filter((arrow) => placed.has(arrow.parent) && placed.has(arrow.child))
-    .map((arrow) => {
-      const ends = endsOf(props.draft, arrow.parent, arrow.child);
-      return {
-        id: arrowKey(arrow.parent, arrow.child),
-        source: arrow.parent,
-        target: arrow.child,
-        type: "design",
-        data: { kind: arrow.kind, from: ends.from, to: ends.to },
-      };
-    });
+    .map((arrow) => ({
+      id: arrowKey(arrow.parent, arrow.child),
+      source: arrow.parent,
+      target: arrow.child,
+      type: "design",
+      data: { kind: arrow.kind, from: [1, 0.5], to: [0, 0.5] },
+    }));
 });
 
 const notice = shallowRef<{ text: string; at: Point }>();
@@ -248,18 +245,10 @@ function finishDrawing(event: PointerEvent) {
     return;
   }
   const { child } = target(event, current);
-  const box = boxOf(child);
-  if (child === undefined || box === undefined) {
+  if (child === undefined) {
     return;
   }
-  apply(
-    connect(
-      props.draft,
-      { parent: current.parent, child, kind: props.tool },
-      { from: current.from, to: borderFraction(box, flowPoint(event)) },
-    ),
-    event,
-  );
+  apply(connect(props.draft, { parent: current.parent, child, kind: props.tool }), event);
 }
 
 onBeforeUnmount(stopDrawing);

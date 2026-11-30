@@ -2,7 +2,7 @@ import type {
   DesignDraft,
   DesignPlace,
 } from "@platforma-open/milaboratories.samples-and-data.model";
-import { arrowKey, needsEntry, parentsOf } from "./arrows";
+import { needsEntry, parentsOf } from "./arrows";
 
 /** Size of a node box on the canvas, in canvas units. */
 export const nodeSize = { width: 160, height: 44 };
@@ -51,18 +51,10 @@ export function syncSamples(draft: DesignDraft, samples: string[]): DesignDraft 
     1,
     Math.ceil(Math.sqrt(layout.length === 0 ? added.length : added.length * gridAspect)),
   );
-  const keptArrows = new Set(
-    materials.flatMap((material) =>
-      parentsOf({ materials }, material.id).map((parent) => arrowKey(parent, material.id)),
-    ),
-  );
   return {
     ...draft,
     materials,
     layout: [...layout, ...gridPlaces(added, columns, top)],
-    anchors: Object.fromEntries(
-      Object.entries(draft.anchors).filter(([key]) => keptArrows.has(key)),
-    ),
     pieceOrder: Object.fromEntries(
       Object.entries(draft.pieceOrder)
         .filter(([parent]) => alive(parent))

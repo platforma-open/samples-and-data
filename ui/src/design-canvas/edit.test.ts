@@ -1,6 +1,6 @@
 import type { DesignDraft } from "@platforma-open/milaboratories.samples-and-data.model";
 import { describe, expect, test } from "vitest";
-import { arrowsOf, defaultEnds } from "./arrows";
+import { arrowsOf } from "./arrows";
 import type { EditResult } from "./edit";
 import {
   addNode,
@@ -17,11 +17,9 @@ import type { History } from "./history";
 import { historyLimit, record, redo, replace, startHistory, undo } from "./history";
 import { syncSamples } from "./sync";
 
-const ends = { from: [1, 0.5] as [number, number], to: [0, 0.5] as [number, number] };
 const empty: DesignDraft = {
   materials: [],
   layout: [],
-  anchors: {},
   pieceOrder: {},
   partOrder: [],
 };
@@ -38,12 +36,11 @@ describe("syncSamples", () => {
   });
 
   test("places a new sample below the drawing and drops a removed one with its arrows", () => {
-    const linked = drawn(connect(base, { parent: "A", child: "B", kind: "slice" }, ends));
+    const linked = drawn(connect(base, { parent: "A", child: "B", kind: "slice" }));
     const next = syncSamples(linked, ["B", "C", "D"]);
     expect(next.layout.map((place) => place.id)).toEqual(["B", "C", "D"]);
     expect(next.layout.at(-1)!.y).toBeGreaterThan(Math.max(...base.layout.map((place) => place.y)));
     expect(next.materials).toEqual([]);
-    expect(next.anchors).toEqual({});
   });
 
   test("keeps an unsequenced node", () => {
@@ -53,28 +50,23 @@ describe("syncSamples", () => {
 });
 
 describe("edits", () => {
-  const chain = drawn(connect(base, { parent: "A", child: "B", kind: "slice" }, ends));
+  const chain = drawn(connect(base, { parent: "A", child: "B", kind: "slice" }));
 
-  test("connect stores the arrow and its ends", () => {
+  test("connect stores the arrow", () => {
     expect(arrowsOf(chain)).toEqual([{ parent: "A", child: "B", kind: "slice" }]);
-    expect(chain.anchors["A>B"]).toEqual(ends);
   });
 
   test("disconnect forgets a sample with no arrow left", () => {
-    expect(disconnect(chain, "A", "B")).toEqual({ ...base, anchors: {} });
+    expect(disconnect(chain, "A", "B")).toEqual(base);
   });
 
   test("setKind changes the kind and refuses a merge of slices", () => {
     expect(arrowsOf(drawn(setKind(chain, "B", "round")))[0]!.kind).toBe("round");
-    expect(connect(chain, { parent: "C", child: "B", kind: "slice" }, ends)).toEqual({
+    expect(connect(chain, { parent: "C", child: "B", kind: "slice" })).toEqual({
       refused: "mix",
     });
     const pooled = drawn(
-      connect(
-        drawn(setKind(chain, "B", "portion")),
-        { parent: "C", child: "B", kind: "portion" },
-        ends,
-      ),
+      connect(drawn(setKind(chain, "B", "portion")), { parent: "C", child: "B", kind: "portion" }),
     );
     expect(setKind(pooled, "B", "slice")).toEqual({ refused: "mix" });
     expect(arrowsOf(drawn(setKind(pooled, "B", "remade"))).map((arrow) => arrow.kind)).toEqual([
@@ -83,17 +75,10 @@ describe("edits", () => {
     ]);
   });
 
-  test("reverse swaps the direction and the ends", () => {
-    const back = drawn(reverse(chain, "A", "B"));
-    expect(arrowsOf(back)).toEqual([{ parent: "B", child: "A", kind: "slice" }]);
-    expect(back.anchors["B>A"]).toEqual({ from: ends.to, to: ends.from });
-  });
-
-  test("reverse works on an arrow with no stored ends", () => {
-    const bare = { ...chain, anchors: {} };
-    const back = drawn(reverse(bare, "A", "B"));
-    expect(arrowsOf(back)).toEqual([{ parent: "B", child: "A", kind: "slice" }]);
-    expect(back.anchors["B>A"]).toEqual({ from: defaultEnds.to, to: defaultEnds.from });
+  test("reverse swaps the direction and keeps the kind", () => {
+    expect(arrowsOf(drawn(reverse(chain, "A", "B")))).toEqual([
+      { parent: "B", child: "A", kind: "slice" },
+    ]);
   });
 
   test("no-op edits return the same draft", () => {
@@ -106,16 +91,15 @@ describe("edits", () => {
 
   test("remove deletes an unsequenced node and only the arrows of a sample", () => {
     const withNode = drawn(
-      connect(
-        addNode(chain, { id: "n1", x: 5, y: 5 }),
-        { parent: "n1", child: "A", kind: "portion" },
-        ends,
-      ),
+      connect(addNode(chain, { id: "n1", x: 5, y: 5 }), {
+        parent: "n1",
+        child: "A",
+        kind: "portion",
+      }),
     );
     const cleared = remove(withNode, new Set(["n1", "B"]));
     expect(cleared.materials).toEqual([]);
     expect(cleared.layout.map((place) => place.id)).toEqual(["A", "B", "C"]);
-    expect(cleared.anchors).toEqual({});
   });
 
   test("swap exchanges arrows and places", () => {
@@ -123,7 +107,6 @@ describe("edits", () => {
     const swapped = swap(withNode, "A", "n1");
     expect(arrowsOf(swapped)).toEqual([{ parent: "n1", child: "B", kind: "slice" }]);
     expect(swapped.layout.find((place) => place.id === "n1")).toMatchObject({ x: 0, y: 0 });
-    expect(swapped.anchors).toEqual({ "n1>B": ends });
   });
 
   test("rename trims and an empty name clears", () => {
@@ -156,7 +139,7 @@ describe("history", () => {
   test("a z-order change replaces the present without a step", () => {
     const moved = record(
       startHistory(base),
-      drawn(connect(base, { parent: "A", child: "B", kind: "slice" }, ends)),
+      drawn(connect(base, { parent: "A", child: "B", kind: "slice" })),
     );
     const raised = replace(moved, raise(moved.present, new Set(["A"])));
     expect(raised.past).toHaveLength(1);
@@ -165,7 +148,7 @@ describe("history", () => {
   });
 
   test("a step back is synced to the samples in scope", () => {
-    const linked = drawn(connect(base, { parent: "A", child: "C", kind: "slice" }, ends));
+    const linked = drawn(connect(base, { parent: "A", child: "C", kind: "slice" }));
     const settle = (current: History<DesignDraft>) =>
       replace(current, syncSamples(current.present, ["A", "B"]));
     const history = settle(record(startHistory(base), linked));

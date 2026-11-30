@@ -233,6 +233,7 @@ const conflictText = computed(() => {
   return [
     conflict.removed > 0 ? `${countOf(conflict.removed, "sample")} removed.` : "",
     conflict.added > 0 ? `${countOf(conflict.added, "sample")} added.` : "",
+    conflict.relabeled > 0 ? `${countOf(conflict.relabeled, "sample label")} changed.` : "",
     conflict.changed ? "The result changed." : "",
   ].filter((line) => line !== "");
 });
