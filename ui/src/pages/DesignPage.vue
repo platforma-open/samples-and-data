@@ -1,8 +1,15 @@
 <script lang="ts" setup>
-import type { PlId } from "@platforma-open/milaboratories.samples-and-data.model";
+import type {
+  DerivedDesign,
+  DesignDraft,
+  DesignWizardAnswers,
+  PlId,
+} from "@platforma-open/milaboratories.samples-and-data.model";
 import {
   columnNames,
+  deriveDesign,
   designPlaceholder,
+  designScope,
 } from "@platforma-open/milaboratories.samples-and-data.model";
 import {
   PlAlert,
@@ -20,6 +27,7 @@ import {
 } from "@platforma-sdk/ui-vue";
 import {
   computed,
+  nextTick,
   onBeforeUnmount,
   onMounted,
   shallowRef,
@@ -35,6 +43,9 @@ import { looseIds } from "../design-canvas/arrows";
 import { search } from "../design-canvas/search";
 import { tools } from "../design-canvas/tools";
 import { useDesignState } from "../design-canvas/useDesignState";
+import WizardPanel from "../design-wizard/WizardPanel.vue";
+import { suggestedAnswers, wizardDraft } from "../design-wizard/draft";
+import type { Sample } from "../design-wizard/toDesign";
 
 const app = useApp();
 const styles = useCssModule();
@@ -52,12 +63,18 @@ const selected = shallowRef(new Set<string>());
 const hovered = shallowRef<string[]>([]);
 const deleteOpen = shallowRef(false);
 const deleting = shallowRef(false);
+const wizard = shallowRef<DesignWizardAnswers>();
+const preview = shallowRef<DesignDraft>();
+const invalid = shallowRef(false);
+const wizardBox = useTemplateRef<HTMLElement>("wizardBox");
+const wizardOpen = computed(() => wizard.value !== undefined);
 
 const draft = computed(() => design.state.value?.draft);
+const shown = computed(() => preview.value ?? draft.value);
 const names = computed(
   () =>
     new Map(
-      (draft.value?.materials ?? [])
+      (shown.value?.materials ?? [])
         .map((material) =>
           material.name === undefined ? undefined : ([material.id, material.name] as const),
         )
@@ -90,7 +107,86 @@ const marks = computed(() => {
   ]);
 });
 
-const looseCount = computed(() => (draft.value === undefined ? 0 : looseIds(draft.value).size));
+const looseCount = computed(() => (shown.value === undefined ? 0 : looseIds(shown.value).size));
+
+const derived = computed<{ design?: DerivedDesign; error?: string }>(() => {
+  const current = preview.value;
+  if (current === undefined) {
+    return design.derived.value;
+  }
+  try {
+    return { design: deriveDesign(current, app.model.data) };
+  } catch (error) {
+    return { error: (error as Error).message };
+  }
+});
+
+const wizardSamples = computed<Sample[]>(() => {
+  if (draft.value === undefined) {
+    return [];
+  }
+  const scope = designScope(draft.value, app.model.data).sampleIds;
+  return searchSamples.value
+    .filter((sample) => scope.has(sample.id))
+    .map(({ id, label, meta }) => ({ id, name: label, meta }));
+});
+const wizardColumns = computed(() =>
+  columnNames(app.model.data.metadata).filter((column) =>
+    wizardSamples.value.some((sample) => String(sample.meta[column] ?? "").trim() !== ""),
+  ),
+);
+
+async function fitShown() {
+  await nextTick();
+  const covered = wizardOpen.value ? (wizardBox.value?.offsetWidth ?? 0) : 0;
+  await canvas.value?.fit({
+    left: `${covered + 24}px`,
+    right: "24px",
+    top: "24px",
+    bottom: "24px",
+  });
+}
+
+function setAnswers(answers: DesignWizardAnswers) {
+  wizard.value = answers;
+  try {
+    preview.value = wizardDraft(
+      wizardSamples.value,
+      wizardColumns.value,
+      answers,
+      draft.value?.datasetId,
+    );
+    invalid.value = false;
+    void fitShown();
+  } catch {
+    invalid.value = true;
+  }
+}
+
+function openWizard() {
+  const stored = draft.value?.wizard;
+  const offered = new Set(wizardColumns.value);
+  tool.value = "pointer";
+  setAnswers(
+    stored === undefined
+      ? suggestedAnswers(wizardSamples.value, wizardColumns.value)
+      : { ...stored, columns: stored.columns.filter((entry) => offered.has(entry.column)) },
+  );
+}
+
+function closeWizard() {
+  wizard.value = undefined;
+  preview.value = undefined;
+  invalid.value = false;
+  void fitShown();
+}
+
+function takeWizardDraft() {
+  if (preview.value !== undefined && !invalid.value) {
+    design.edit(preview.value);
+  }
+  closeWizard();
+}
 
 const datasetOptions = computed(() =>
   app.model.data.datasets.map((dataset) => ({ value: dataset.id, label: dataset.label })),
@@ -128,14 +224,14 @@ async function deleteDesign() {
 
 function pickDataset(next: PlId | undefined) {
   const current = draft.value;
-  if (current !== undefined && next !== undefined) {
+  if (current !== undefined && next !== undefined && !wizardOpen.value) {
     design.edit({ ...current, datasetId: next });
   }
 }
 
 function orderPieces(partitionId: string, pieces: string[]) {
   const current = draft.value;
-  if (current !== undefined) {
+  if (current !== undefined && !wizardOpen.value) {
     const parent = partitionId.slice("partition:".length);
     design.edit({ ...current, pieceOrder: { ...current.pieceOrder, [parent]: pieces } });
   }
@@ -143,12 +239,15 @@ function orderPieces(partitionId: string, pieces: string[]) {
 
 function orderParts(parts: string[][]) {
   const current = draft.value;
-  if (current !== undefined) {
+  if (current !== undefined && !wizardOpen.value) {
     design.edit({ ...current, partOrder: parts.flat() });
   }
 }
 
 function onKey(event: KeyboardEvent) {
+  if (wizardOpen.value) {
+    return;
+  }
   const typing =
     event.target instanceof HTMLElement &&
     event.target.closest("input, textarea, [contenteditable]") !== null;
@@ -184,7 +283,7 @@ function onKey(event: KeyboardEvent) {
   } else if (event.key === "Escape") {
     tool.value = "pointer";
   } else if (event.key === "0") {
-    void canvas.value?.fit();
+    void fitShown();
   }
 }
 
@@ -214,6 +313,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
       </PlTooltip>
       <PlBtnPrimary
         :disabled="
+          wizardOpen ||
           design.derived.value.error !== undefined ||
           (!design.pending.value && design.conflict.value === undefined)
         "
@@ -221,31 +321,41 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
       >
         Apply
       </PlBtnPrimary>
-      <PlBtnGhost icon="delete-bin" @click="deleteOpen = true">Delete design</PlBtnGhost>
+      <PlBtnGhost icon="delete-bin" :disabled="wizardOpen" @click="deleteOpen = true">
+        Delete design
+      </PlBtnGhost>
     </template>
     <PlLoaderCircular v-if="deleting" />
     <PlAlert v-else-if="draft === undefined" type="error">This design no longer exists.</PlAlert>
-    <div v-else :class="styles.body">
+    <div v-else-if="shown !== undefined" :class="styles.body">
       <div :class="styles.toolbar">
-        <ToolButtons :tool="tool" disabled="none" @pick="(next) => (tool = next)" />
+        <ToolButtons
+          :tool="tool"
+          :disabled="wizardOpen ? 'all' : 'none'"
+          @pick="(next) => (tool = next)"
+        />
         <div :class="styles.divider" />
         <PlBtnGhost
           icon="arrow-left-curved"
-          :disabled="!design.canUndo.value"
+          :disabled="wizardOpen || !design.canUndo.value"
           title="Undo (⌘Z)"
           @click="design.undo"
         />
         <PlBtnGhost
           icon="arrow-left-curved"
           :class="styles.mirrored"
-          :disabled="!design.canRedo.value"
+          :disabled="wizardOpen || !design.canRedo.value"
           title="Redo (⇧⌘Z)"
           @click="design.redo"
         />
         <div :class="styles.divider" />
         <PlBtnGhost icon="zoom-out" title="Zoom out" @click="canvas?.zoomOut()" />
         <PlBtnGhost icon="zoom-in" title="Zoom in" @click="canvas?.zoomIn()" />
-        <PlBtnGhost icon="maximize" title="Fit all (0)" @click="canvas?.fit()" />
+        <PlBtnGhost icon="maximize" title="Fit all (0)" @click="fitShown" />
+        <div :class="styles.divider" />
+        <PlBtnGhost icon="generate" :disabled="wizardOpen" @click="openWizard">
+          Draft from metadata
+        </PlBtnGhost>
         <span v-if="looseCount > 0" :class="styles.loose" title="Unsequenced nodes with no arrow">
           {{ looseCount }} unconnected
         </span>
@@ -256,6 +366,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
           :model-value="datasetId"
           :options="datasetOptions"
           label="Dataset"
+          :disabled="wizardOpen"
           @update:model-value="pickDataset"
         />
       </div>
@@ -263,10 +374,10 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
         <div :class="styles.canvas">
           <DesignCanvas
             ref="canvas"
-            :draft="draft"
+            :draft="shown"
             :labels="labels"
             :tool="tool"
-            mode="edit"
+            :mode="wizardOpen ? 'view' : 'edit'"
             :marks="marks"
             @change="design.edit"
             @select="(ids) => (selected = new Set(ids))"
@@ -277,11 +388,24 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
               Columns: {{ found.columns.join(", ") }}
             </div>
           </div>
+          <Transition :enter-from-class="styles.hidden" :leave-to-class="styles.hidden">
+            <div v-if="wizard !== undefined" ref="wizardBox" :class="styles.wizard">
+              <WizardPanel
+                :samples="wizardSamples"
+                :columns="wizardColumns"
+                :answers="wizard"
+                :invalid="invalid"
+                @change="setAnswers"
+                @apply="takeWizardDraft"
+                @cancel="closeWizard"
+              />
+            </div>
+          </Transition>
         </div>
         <TensorSidebar
           :class="styles.sidebar"
-          :derived="design.derived.value.design"
-          :error="design.derived.value.error"
+          :derived="derived.design"
+          :error="derived.error"
           :sample-labels="app.model.data.sampleLabels"
           :selected="selected"
           @hover="(ids) => (hovered = ids)"
@@ -376,6 +500,19 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
   background: var(--bg-elevated-01);
   color: var(--txt-02);
   font-size: 12px;
+}
+
+.wizard {
+  position: absolute;
+  z-index: 6;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: min(400px, 60%);
+  transition: transform 150ms ease-out;
+}
+
+.hidden {
+  transform: translateX(-100%);
 }
 
 .sidebar {
