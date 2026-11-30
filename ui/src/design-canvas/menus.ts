@@ -27,15 +27,3 @@ export function arrowMenu(
     { items: [{ text: "Delete", run: actions.remove }] },
   ];
 }
-
-/** The flat options the uikit context menu takes: a heading prefixes its items, a check mark follows the current one. */
-export function menuOptions(sections: MenuSection[]): { text: string; cb: () => void }[] {
-  return sections.flatMap((section) =>
-    section.items.map((item) => ({
-      text: [section.title, item.text, item.checked ? "✓" : undefined]
-        .filter((part) => part !== undefined)
-        .join(" "),
-      cb: item.run,
-    })),
-  );
-}

@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { arrowMenu, menuOptions } from "./menus";
+import { arrowMenu } from "./menus";
 
 describe("arrowMenu", () => {
   const actions = { reverse: vi.fn(), setKind: vi.fn(), remove: vi.fn() };
@@ -16,17 +16,5 @@ describe("arrowMenu", () => {
     ]);
     changeTo.items[0]!.run();
     expect(actions.setKind).toHaveBeenCalledWith("portion");
-  });
-
-  test("flattens into uikit options with the heading and a check mark", () => {
-    expect(menuOptions(arrowMenu("remade", actions)).map((option) => option.text)).toEqual([
-      "Reverse",
-      "Change to Portion",
-      "Change to Later, round",
-      "Change to Later, time",
-      "Change to Slice",
-      "Change to Remade ✓",
-      "Delete",
-    ]);
   });
 });
