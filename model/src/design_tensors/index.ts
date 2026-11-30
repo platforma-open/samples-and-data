@@ -23,7 +23,7 @@ import { inferTensors } from "./tensors";
 export { naturalCompare } from "./natural";
 
 type Base = {
-  schemaVersion: 1;
+  schemaVersion: typeof EXPERIMENT_DESIGN_SCHEMA_VERSION;
   /** STEP 3 label, its values in the same group order as the tensor. */
   label: Label;
 };
@@ -38,6 +38,7 @@ export type TensorJson =
 
 // The published shapes belong to the SDK, so every block reads one design the same way.
 // Re-exported because this module is what the block's own UI imports from.
+import { EXPERIMENT_DESIGN_SCHEMA_VERSION } from "@platforma-sdk/model";
 import type {
   DesignLabels,
   DesignPanel,
@@ -195,7 +196,7 @@ export function deriveDesign(draft: DesignDraft, source: DesignSource): DerivedD
   const labelled = labelTensors(tensors, table);
   const labels = labelsById(labelled, table, ids);
   const base = (id: string): Base => ({
-    schemaVersion: 1,
+    schemaVersion: EXPERIMENT_DESIGN_SCHEMA_VERSION,
     label: labels[id]!,
   });
   const json = toJson(graph, tensors, ids, base);
@@ -403,7 +404,7 @@ export function toDesign(
   materials: Map<string, string | undefined>,
 ): ExperimentDesignData {
   const out: ExperimentDesignData = {
-    schemaVersion: 1,
+    schemaVersion: EXPERIMENT_DESIGN_SCHEMA_VERSION,
     trajectories: {},
     partitions: {},
     panels: {},
