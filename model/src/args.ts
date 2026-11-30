@@ -99,14 +99,10 @@ export type DesignWizardAnswers = {
 /** Where a node sits; array order is z-order, last on top. */
 export type DesignPlace = { id: string; x: number; y: number };
 
-/** Where an arrow meets its two nodes, as fractions of each node's box. Keyed `${parent}>${child}`. */
-export type DesignArrowEnds = { from: [number, number]; to: [number, number] };
-
 /** The design as drawn; a sample of its dataset with no `materials` entry is unconnected. */
 export type DesignDraft = {
   materials: DesignMaterial[];
   layout: DesignPlace[];
-  anchors: Record<string, DesignArrowEnds>;
   /** Per parent, the order of its slice children. */
   pieceOrder: Record<string, string[]>;
   /** Order of disconnected parts: material ids; a part ranks by its earliest listed member. */
@@ -118,11 +114,16 @@ export type DesignDraft = {
 
 /** A draft with nothing drawn yet. */
 export function emptyDraft(): DesignDraft {
-  return { materials: [], layout: [], anchors: {}, pieceOrder: {}, partOrder: [] };
+  return { materials: [], layout: [], pieceOrder: {}, partOrder: [] };
 }
 
-/** What Apply stored: the draft, the samples it covered, and the derived data the block publishes. */
-export type DesignApplied = { draft: DesignDraft; samples: string[]; data: ExperimentDesignData };
+/** What Apply stored: the draft, the samples it covered with their labels then, and the derived data the block publishes. */
+export type DesignApplied = {
+  draft: DesignDraft;
+  samples: string[];
+  labels: Record<string, string>;
+  data: ExperimentDesignData;
+};
 
 /** One experiment design, drawn on its own page. An empty label shows a placeholder name. */
 export type ExperimentDesign = {

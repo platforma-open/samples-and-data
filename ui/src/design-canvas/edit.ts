@@ -1,20 +1,10 @@
 import type {
-  DesignArrowEnds,
   DesignDraft,
   DesignMaterial,
   DesignPlace,
 } from "@platforma-open/milaboratories.samples-and-data.model";
 import type { Arrow, ArrowKind, Refusal } from "./arrows";
-import {
-  arrowKey,
-  connectRefusal,
-  endsOf,
-  incomingRefusal,
-  kindOf,
-  needsEntry,
-  parentsOf,
-  stepOf,
-} from "./arrows";
+import { connectRefusal, incomingRefusal, kindOf, needsEntry, parentsOf, stepOf } from "./arrows";
 
 /** An edit's outcome: the new draft, or why it was refused. */
 export type EditResult = { draft: DesignDraft } | { refused: Refusal };
@@ -44,29 +34,26 @@ function kindInto(draft: DesignDraft, child: string): ArrowKind | undefined {
   return kindOf(from);
 }
 
-/** Draws a new arrow with the given ends. */
-export function connect(draft: DesignDraft, arrow: Arrow, ends: DesignArrowEnds): EditResult {
+/** Draws a new arrow. */
+export function connect(draft: DesignDraft, arrow: Arrow): EditResult {
   const refused = connectRefusal(draft, arrow);
   if (refused !== undefined) {
     return { refused };
   }
-  const next = withParents(
-    draft,
-    arrow.child,
-    [...parentsOf(draft, arrow.child), arrow.parent],
-    arrow.kind,
-  );
   return {
-    draft: { ...next, anchors: { ...next.anchors, [arrowKey(arrow.parent, arrow.child)]: ends } },
+    draft: withParents(
+      draft,
+      arrow.child,
+      [...parentsOf(draft, arrow.child), arrow.parent],
+      arrow.kind,
+    ),
   };
 }
 
-/** Removes one arrow and its stored ends. */
+/** Removes one arrow. */
 export function disconnect(draft: DesignDraft, parent: string, child: string): DesignDraft {
   const parents = parentsOf(draft, child).filter((id) => id !== parent);
-  const next = withParents(draft, child, parents, kindInto(draft, child));
-  const { [arrowKey(parent, child)]: _, ...anchors } = next.anchors;
-  return { ...next, anchors };
+  return withParents(draft, child, parents, kindInto(draft, child));
 }
 
 /** Changes the kind of every arrow into `child`; they share one stored step. The same kind changes nothing. */
@@ -82,18 +69,13 @@ export function setKind(draft: DesignDraft, child: string, kind: ArrowKind): Edi
   return { draft: withParents(draft, child, parents, kind) };
 }
 
-/** Points an arrow the other way, keeping its kind and swapping its ends. */
+/** Points an arrow the other way, keeping its kind. */
 export function reverse(draft: DesignDraft, parent: string, child: string): EditResult {
   const kind = kindInto(draft, child);
   if (kind === undefined) {
     return { draft };
   }
-  const ends = endsOf(draft, parent, child);
-  return connect(
-    disconnect(draft, parent, child),
-    { parent: child, child: parent, kind },
-    { from: ends.to, to: ends.from },
-  );
+  return connect(disconnect(draft, parent, child), { parent: child, child: parent, kind });
 }
 
 /** Places a new unnamed unsequenced node on top. */
@@ -189,12 +171,6 @@ export function swap(draft: DesignDraft, first: string, second: string): DesignD
       const target = placeOf.get(other(place.id));
       return target === undefined ? place : { ...place, x: target.x, y: target.y };
     }),
-    anchors: Object.fromEntries(
-      Object.entries(draft.anchors).map(([key, ends]) => {
-        const [parent, child] = key.split(">") as [string, string];
-        return [arrowKey(other(parent), other(child)), ends];
-      }),
-    ),
     pieceOrder: Object.fromEntries(
       Object.entries(draft.pieceOrder).map(([parent, order]) => [other(parent), order.map(other)]),
     ),

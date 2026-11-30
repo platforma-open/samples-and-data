@@ -20,7 +20,9 @@ import { syncSamples } from "./sync";
 export type DesignState = { draft: DesignDraft; applied: DesignApplied | undefined };
 
 /** Why the applied design differs from what the same drawing gives now. */
-export type Conflict = "invalid" | { removed: number; added: number; changed: boolean };
+export type Conflict =
+  | "invalid"
+  | { removed: number; added: number; relabeled: number; changed: boolean };
 
 const same = (left: unknown, right: unknown) => JSON.stringify(left) === JSON.stringify(right);
 const saveDelayMs = 500;
@@ -125,9 +127,12 @@ export function useDesignState(designId: PlId | undefined) {
       const result = {
         removed: before.difference(after).size,
         added: after.difference(before).size,
+        relabeled: Array.from(before.intersection(after)).filter(
+          (id) => current.labels[id] !== again.labels[id],
+        ).length,
         changed: !same(again.data, current.data),
       };
-      if (result.removed === 0 && result.added === 0 && !result.changed) {
+      if (result.removed === 0 && result.added === 0 && result.relabeled === 0 && !result.changed) {
         return undefined;
       }
       return result;
