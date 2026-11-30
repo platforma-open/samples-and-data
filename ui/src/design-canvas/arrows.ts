@@ -1,4 +1,5 @@
 import type {
+  DesignArrowEnds,
   DesignDraft,
   DesignEdge,
   DesignMaterial,
@@ -43,6 +44,13 @@ export type Arrow = { parent: string; child: string; kind: ArrowKind };
 
 /** The key an arrow's ends are stored under. */
 export const arrowKey = (parent: string, child: string) => `${parent}>${child}`;
+
+/** Where an arrow with no stored ends meets its nodes: right side of the parent, left side of the child. */
+export const defaultEnds: DesignArrowEnds = { from: [1, 0.5], to: [0, 0.5] };
+
+/** The stored ends of an arrow, or the default ones. */
+export const endsOf = (draft: Pick<DesignDraft, "anchors">, parent: string, child: string) =>
+  draft.anchors[arrowKey(parent, child)] ?? defaultEnds;
 
 /** Every arrow of the draft. */
 export function arrowsOf(draft: Pick<DesignDraft, "materials">): Arrow[] {

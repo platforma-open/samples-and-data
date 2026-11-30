@@ -50,7 +50,7 @@ const styles = useCssModule();
   cursor: pointer;
 
   &:hover:not(:disabled) {
-    background: var(--color-btn-hover);
+    background: var(--btn-sec-hover-grey);
   }
 
   &:disabled {

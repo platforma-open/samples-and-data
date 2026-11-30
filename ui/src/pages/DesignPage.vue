@@ -25,15 +25,8 @@ import {
   PlSearchField,
   PlTooltip,
 } from "@platforma-sdk/ui-vue";
-import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  shallowRef,
-  useCssModule,
-  useTemplateRef,
-} from "vue";
+import { useEventListener } from "@vueuse/core";
+import { computed, nextTick, shallowRef, useCssModule, useTemplateRef } from "vue";
 import { useApp } from "../app";
 import type { Tool } from "../design-canvas/DesignCanvas.vue";
 import DesignCanvas from "../design-canvas/DesignCanvas.vue";
@@ -46,14 +39,19 @@ import { useDesignState } from "../design-canvas/useDesignState";
 import WizardPanel from "../design-wizard/WizardPanel.vue";
 import { suggestedAnswers, wizardDraft } from "../design-wizard/draft";
 import type { Sample } from "../design-wizard/toDesign";
+import { countOf } from "../string_utils";
 
 const app = useApp();
 const styles = useCssModule();
-const designId = computed(() => app.queryParams.id as PlId | undefined);
+const designId = app.queryParams.id as PlId | undefined;
 const index = computed(() =>
-  (app.model.data.designs ?? []).findIndex((design) => design.id === designId.value),
+  (app.model.data.designs ?? []).findIndex((design) => design.id === designId),
 );
-const design = useDesignState(() => designId.value);
+const design = useDesignState(designId);
+const shortcuts = navigator.userAgent.includes("Mac")
+  ? { undo: "⌘Z", redo: "⇧⌘Z", find: "⌘F" }
+  : { undo: "Ctrl+Z", redo: "Ctrl+Shift+Z", find: "Ctrl+F" };
+const fitMargin = 24;
 const canvas = useTemplateRef<InstanceType<typeof DesignCanvas>>("canvas");
 const searchBox = useTemplateRef<HTMLElement>("searchBox");
 
@@ -85,7 +83,7 @@ const labels = computed(
   () => new Map([...Object.entries(app.model.data.sampleLabels), ...names.value]),
 );
 
-const searchSamples = computed(() => {
+const sampleRows = computed(() => {
   const columns = columnNames(app.model.data.metadata);
   return app.model.data.sampleIds.map((id) => ({
     id,
@@ -97,7 +95,11 @@ const searchSamples = computed(() => {
     ),
   }));
 });
-const found = computed(() => search(query.value, searchSamples.value, names.value));
+const found = computed(() =>
+  query.value.trim() === ""
+    ? { nodes: new Set<string>(), columns: [] }
+    : search(query.value, sampleRows.value, names.value),
+);
 
 const marks = computed(() => {
   const hover = new Map(hovered.value.map((id) => [id, "hover" as const]));
@@ -110,9 +112,9 @@ const marks = computed(() => {
 const looseCount = computed(() => (shown.value === undefined ? 0 : looseIds(shown.value).size));
 
 const derived = computed<{ design?: DerivedDesign; error?: string }>(() => {
-  const current = preview.value;
+  const current = shown.value;
   if (current === undefined) {
-    return design.derived.value;
+    return {};
   }
   try {
     return { design: deriveDesign(current, app.model.data) };
@@ -121,12 +123,21 @@ const derived = computed<{ design?: DerivedDesign; error?: string }>(() => {
   }
 });
 
+const pending = computed(() => {
+  const published = derived.value.design?.design;
+  const applied = design.applied.value;
+  return (
+    published !== undefined &&
+    (applied === undefined || JSON.stringify(published) !== JSON.stringify(applied.data))
+  );
+});
+
 const wizardSamples = computed<Sample[]>(() => {
   if (draft.value === undefined) {
     return [];
   }
   const scope = designScope(draft.value, app.model.data).sampleIds;
-  return searchSamples.value
+  return sampleRows.value
     .filter((sample) => scope.has(sample.id))
     .map(({ id, label, meta }) => ({ id, name: label, meta }));
 });
@@ -138,12 +149,14 @@ const wizardColumns = computed(() =>
 
 async function fitShown() {
   await nextTick();
-  const covered = wizardOpen.value ? (wizardBox.value?.offsetWidth ?? 0) : 0;
+  const search = searchBox.value;
+  const left = wizardOpen.value ? (wizardBox.value?.offsetWidth ?? 0) : 0;
+  const top = wizardOpen.value || search === null ? 0 : search.offsetTop + search.offsetHeight;
   await canvas.value?.fit({
-    left: `${covered + 24}px`,
-    right: "24px",
-    top: "24px",
-    bottom: "24px",
+    left: `${left + fitMargin}px`,
+    right: `${fitMargin}px`,
+    top: `${top + fitMargin}px`,
+    bottom: `${fitMargin}px`,
   });
 }
 
@@ -184,8 +197,15 @@ function closeWizard() {
 function takeWizardDraft() {
   if (preview.value !== undefined && !invalid.value) {
     design.edit(preview.value);
+    void design.save();
   }
   closeWizard();
+}
+
+function apply() {
+  if (derived.value.error === undefined) {
+    design.apply();
+  }
 }
 
 const datasetOptions = computed(() =>
@@ -198,10 +218,13 @@ const conflictText = computed(() => {
   if (conflict === undefined) {
     return [];
   }
+  if (conflict === "invalid") {
+    return ["The applied drawing is no longer valid."];
+  }
   return [
-    conflict.removed > 0 ? `${conflict.removed} applied samples are gone.` : "",
-    conflict.added > 0 ? `${conflict.added} new samples.` : "",
-    conflict.changed ? "Labels or tensors changed." : "",
+    conflict.removed > 0 ? `${countOf(conflict.removed, "sample")} removed.` : "",
+    conflict.added > 0 ? `${countOf(conflict.added, "sample")} added.` : "",
+    conflict.changed ? "The result changed." : "",
   ].filter((line) => line !== "");
 });
 
@@ -211,13 +234,13 @@ const updateDesigns = (
 
 const rename = (label: string) =>
   void updateDesigns((designs) =>
-    designs.map((item) => (item.id === designId.value ? { ...item, label } : item)),
+    designs.map((item) => (item.id === designId ? { ...item, label } : item)),
   );
 
 async function deleteDesign() {
   deleteOpen.value = false;
   deleting.value = true;
-  await updateDesigns((designs) => designs.filter((item) => item.id !== designId.value));
+  await updateDesigns((designs) => designs.filter((item) => item.id !== designId));
   await app.allSettled();
   await app.navigateTo("/");
 }
@@ -243,8 +266,8 @@ function orderParts(parts: string[][]) {
   }
 }
 
-function onKey(event: KeyboardEvent) {
-  if (wizardOpen.value) {
+useEventListener(window, "keydown", (event: KeyboardEvent) => {
+  if (wizardOpen.value || document.querySelector(".pl-dialog-modal, .context-menu") !== null) {
     return;
   }
   const typing =
@@ -279,15 +302,12 @@ function onKey(event: KeyboardEvent) {
     tool.value = picked.tool;
   } else if (event.key === "Delete" || event.key === "Backspace") {
     canvas.value?.removeSelected();
-  } else if (event.key === "Escape") {
+  } else if (event.key === "Escape" && !canvas.value?.cancelDrawing()) {
     tool.value = "pointer";
   } else if (event.key === "0") {
     void fitShown();
   }
-}
-
-onMounted(() => window.addEventListener("keydown", onKey));
-onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
+});
 </script>
 
 <template>
@@ -307,16 +327,16 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
         <PlIcon24 name="warning" :class="styles.warning" />
         <template #tooltip>
           <div v-for="line in conflictText" :key="line">{{ line }}</div>
-          <div>Fix the drawing and apply again.</div>
+          <div>Apply again to publish the change.</div>
         </template>
       </PlTooltip>
       <PlBtnPrimary
         :disabled="
           wizardOpen ||
-          design.derived.value.error !== undefined ||
-          (!design.pending.value && design.conflict.value === undefined)
+          derived.error !== undefined ||
+          (!pending && design.conflict.value === undefined)
         "
-        @click="design.apply"
+        @click="apply"
       >
         Apply
       </PlBtnPrimary>
@@ -337,14 +357,14 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
         <PlBtnGhost
           icon="arrow-left-curved"
           :disabled="wizardOpen || !design.canUndo.value"
-          title="Undo (⌘Z)"
+          :title="`Undo (${shortcuts.undo})`"
           @click="design.undo"
         />
         <PlBtnGhost
           icon="arrow-left-curved"
           :class="styles.mirrored"
           :disabled="wizardOpen || !design.canRedo.value"
-          title="Redo (⇧⌘Z)"
+          :title="`Redo (${shortcuts.redo})`"
           @click="design.redo"
         />
         <div :class="styles.divider" />
@@ -355,8 +375,12 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
         <PlBtnGhost icon="generate" :disabled="wizardOpen" @click="openWizard">
           Draft from metadata
         </PlBtnGhost>
-        <span v-if="looseCount > 0" :class="styles.loose" title="Unsequenced nodes with no arrow">
-          {{ looseCount }} unconnected
+        <span
+          v-if="looseCount > 0"
+          :class="styles.loose"
+          title="Nodes without a sample and without arrows"
+        >
+          {{ countOf(looseCount, "empty node") }}
         </span>
         <div :class="styles.spacer" />
         <PlDropdown
@@ -379,10 +403,16 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
             :mode="wizardOpen ? 'view' : 'edit'"
             :marks="marks"
             @change="design.edit"
+            @arrange="design.arrange"
             @select="(ids) => (selected = new Set(ids))"
+            @measured.once="fitShown"
           />
           <div ref="searchBox" :class="styles.search">
-            <PlSearchField v-model="query" placeholder="Search samples and values (⌘F)" clearable />
+            <PlSearchField
+              v-model="query"
+              :placeholder="`Search samples and values (${shortcuts.find})`"
+              clearable
+            />
             <div v-if="found.columns.length > 0" :class="styles.columns">
               Columns: {{ found.columns.join(", ") }}
             </div>
@@ -466,7 +496,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
 }
 
 .warning {
-  color: var(--txt-error);
+  color: var(--txt-03);
 }
 
 .main {

@@ -8,6 +8,7 @@ import {
   naturalCompare,
 } from "@platforma-open/milaboratories.samples-and-data.model";
 import { computed, shallowRef, useCssModule } from "vue";
+import { countOf } from "../string_utils";
 
 const props = defineProps<{
   derived: DerivedDesign | undefined;
@@ -47,8 +48,12 @@ const items = computed<Item[]>(() => {
     const pieces = cut === undefined ? undefined : derived.order.pieces[cut];
     const order = row.type === "recurrence" ? derived.order.parts : pieces?.map((piece) => [piece]);
     const names = row.groups.map((group) => group.name);
-    const title =
-      row.type === "trajectory" ? `${names[0] ?? ""} → ${names.at(-1) ?? ""}` : names.join(" · ");
+    let title = names.join(" · ");
+    if (row.type === "trajectory") {
+      title = `${names[0] ?? ""} → ${names.at(-1) ?? ""}`;
+    } else if (row.type === "recurrence") {
+      title = countOf(names.length, "part");
+    }
     return { row, title, members: [...row.members, ...(order?.flat() ?? [])], cut, order };
   });
 });
@@ -71,7 +76,12 @@ const dragging = shallowRef<{ tensor: string; from: number }>();
 function drop(item: Item, to: number) {
   const current = dragging.value;
   dragging.value = undefined;
-  if (current === undefined || current.tensor !== item.row.id || item.order === undefined) {
+  if (
+    current === undefined ||
+    current.tensor !== item.row.id ||
+    current.from === to ||
+    item.order === undefined
+  ) {
     return;
   }
   const moved = item.order.toSpliced(current.from, 1);
@@ -89,7 +99,7 @@ function drop(item: Item, to: number) {
     <p v-if="props.error !== undefined" :class="styles.error" :data-error="props.error">
       This drawing is not a valid design.
     </p>
-    <p v-else-if="grouped.length === 0" :class="styles.empty">Draw arrows to see tensors.</p>
+    <p v-else-if="grouped.length === 0" :class="styles.empty">No samples in this dataset.</p>
     <section v-for="section in grouped" :key="section.type" :class="styles.section">
       <h3 :class="styles.heading">{{ section.title }} ({{ section.items.length }})</h3>
       <div

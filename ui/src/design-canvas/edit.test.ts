@@ -1,6 +1,6 @@
 import type { DesignDraft } from "@platforma-open/milaboratories.samples-and-data.model";
 import { describe, expect, test } from "vitest";
-import { arrowsOf } from "./arrows";
+import { arrowsOf, defaultEnds } from "./arrows";
 import type { EditResult } from "./edit";
 import {
   addNode,
@@ -13,7 +13,8 @@ import {
   setKind,
   swap,
 } from "./edit";
-import { record, redo, startHistory, undo } from "./history";
+import type { History } from "./history";
+import { historyLimit, record, redo, replace, startHistory, undo } from "./history";
 import { syncSamples } from "./sync";
 
 const ends = { from: [1, 0.5] as [number, number], to: [0, 0.5] as [number, number] };
@@ -46,7 +47,7 @@ describe("syncSamples", () => {
   });
 
   test("keeps an unsequenced node", () => {
-    const withNode = addNode(base, { id: "n1", x: 0, y: 0 }, "pool");
+    const withNode = addNode(base, { id: "n1", x: 0, y: 0 });
     expect(syncSamples(withNode, ["A"]).materials.map((material) => material.id)).toEqual(["n1"]);
   });
 });
@@ -88,6 +89,21 @@ describe("edits", () => {
     expect(back.anchors["B>A"]).toEqual({ from: ends.to, to: ends.from });
   });
 
+  test("reverse works on an arrow with no stored ends", () => {
+    const bare = { ...chain, anchors: {} };
+    const back = drawn(reverse(bare, "A", "B"));
+    expect(arrowsOf(back)).toEqual([{ parent: "B", child: "A", kind: "slice" }]);
+    expect(back.anchors["B>A"]).toEqual({ from: defaultEnds.to, to: defaultEnds.from });
+  });
+
+  test("no-op edits return the same draft", () => {
+    const named = rename(addNode(chain, { id: "n1", x: 0, y: 0 }), "n1", "pool");
+    expect(rename(named, "n1", " pool ")).toBe(named);
+    expect(rename(chain, "A", "")).toBe(chain);
+    expect(drawn(setKind(chain, "B", "slice"))).toBe(chain);
+    expect(remove(chain, new Set(["C"]))).toBe(chain);
+  });
+
   test("remove deletes an unsequenced node and only the arrows of a sample", () => {
     const withNode = drawn(
       connect(
@@ -103,7 +119,7 @@ describe("edits", () => {
   });
 
   test("swap exchanges arrows and places", () => {
-    const withNode = addNode(chain, { id: "n1", x: 900, y: 900 }, "pool");
+    const withNode = addNode(chain, { id: "n1", x: 900, y: 900 });
     const swapped = swap(withNode, "A", "n1");
     expect(arrowsOf(swapped)).toEqual([{ parent: "n1", child: "B", kind: "slice" }]);
     expect(swapped.layout.find((place) => place.id === "n1")).toMatchObject({ x: 0, y: 0 });
@@ -127,5 +143,36 @@ describe("history", () => {
     expect(undo(undo(history)).present).toBe(1);
     expect(redo(undo(history)).present).toBe(3);
     expect(record(undo(history), 4).future).toEqual([]);
+  });
+
+  test("keeps at most the step limit", () => {
+    const long = Array.from({ length: historyLimit + 10 }, (_, step) => step).reduce(
+      (current, next) => record(current, next + 1),
+      startHistory(0),
+    );
+    expect(long.past).toHaveLength(historyLimit);
+  });
+
+  test("a z-order change replaces the present without a step", () => {
+    const moved = record(
+      startHistory(base),
+      drawn(connect(base, { parent: "A", child: "B", kind: "slice" }, ends)),
+    );
+    const raised = replace(moved, raise(moved.present, new Set(["A"])));
+    expect(raised.past).toHaveLength(1);
+    expect(raised.present.layout.at(-1)!.id).toBe("A");
+    expect(undo(raised).present).toBe(base);
+  });
+
+  test("a step back is synced to the samples in scope", () => {
+    const linked = drawn(connect(base, { parent: "A", child: "C", kind: "slice" }, ends));
+    const settle = (current: History<DesignDraft>) =>
+      replace(current, syncSamples(current.present, ["A", "B"]));
+    const history = settle(record(startHistory(base), linked));
+    expect(history.past).toHaveLength(1);
+    const back = settle(undo(history));
+    expect(back.present.layout.map((place) => place.id)).toEqual(["A", "B"]);
+    expect(back.future[0]!.layout.map((place) => place.id)).toEqual(["A", "B"]);
+    expect(settle(redo(back)).present.materials).toEqual([]);
   });
 });

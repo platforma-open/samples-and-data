@@ -7,6 +7,7 @@ import { arrowKey, needsEntry, parentsOf } from "./arrows";
 /** Size of a node box on the canvas, in canvas units. */
 export const nodeSize = { width: 160, height: 44 };
 const step = { x: nodeSize.width + 40, y: nodeSize.height + 40 };
+const gridAspect = 2;
 
 /** Grid places for `ids` in order, in rows below `top`. */
 export function gridPlaces(ids: string[], columns: number, top: number): DesignPlace[] {
@@ -48,7 +49,7 @@ export function syncSamples(draft: DesignDraft, samples: string[]): DesignDraft 
   const top = layout.length === 0 ? 0 : Math.max(...layout.map((place) => place.y)) + step.y;
   const columns = Math.max(
     1,
-    Math.ceil(Math.sqrt(layout.length === 0 ? added.length : added.length * 2)),
+    Math.ceil(Math.sqrt(layout.length === 0 ? added.length : added.length * gridAspect)),
   );
   const keptArrows = new Set(
     materials.flatMap((material) =>

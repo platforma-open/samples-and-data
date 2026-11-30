@@ -16,6 +16,7 @@
     "@platforma-open/milaboratories.samples-and-data.model": "workspace:*",
     "@platforma-sdk/ui-vue": "catalog:",
     "@vue-flow/core": "catalog:",
+    "@vueuse/core": "catalog:",
     "vue": "catalog:"
   },
   "devDependencies": {
@@ -25,7 +26,6 @@
     "@milaboratories/ts-configs": "catalog:",
     "@platforma-sdk/model": "catalog:",
     "@types/node": "*",
-    "@vueuse/core": "catalog:",
     "ag-grid-enterprise": "catalog:",
     "ag-grid-vue3": "catalog:",
     "radashi": "catalog:",

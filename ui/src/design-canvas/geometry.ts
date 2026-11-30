@@ -44,9 +44,14 @@ export function endOf(box: Box, [fx, fy]: [number, number]): End {
   };
 }
 
+const curvePull = { least: 30, shareOfLength: 1 / 3 };
+
 /** The control points of the smooth curve from `start` to `end`. */
 export function curve(start: End, end: End): [Point, Point, Point, Point] {
-  const pull = Math.max(30, Math.hypot(end.x - start.x, end.y - start.y) / 3);
+  const pull = Math.max(
+    curvePull.least,
+    Math.hypot(end.x - start.x, end.y - start.y) * curvePull.shareOfLength,
+  );
   return [
     start,
     { x: start.x + start.normal.x * pull, y: start.y + start.normal.y * pull },

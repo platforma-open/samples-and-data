@@ -4,7 +4,7 @@ import type {
   DesignWizardColumn,
   PlId,
 } from "@platforma-open/milaboratories.samples-and-data.model";
-import { needsEntry } from "../design-canvas/arrows";
+import { arrowsOf, needsEntry } from "../design-canvas/arrows";
 import { layered } from "../design-canvas/layered";
 import { syncSamples } from "../design-canvas/sync";
 import type { ColumnB, ConfigB } from "./lineage";
@@ -35,7 +35,7 @@ export function suggestedAnswers(samples: Sample[], columns: string[]): DesignWi
   };
 }
 
-/** The drawing the answers describe: laid out in layers, every sample placed. Throws when they make no design. */
+/** The drawing the answers describe: connected nodes in layers, unconnected samples in a grid below. Throws when they make no design. */
 export function wizardDraft(
   samples: Sample[],
   columns: string[],
@@ -49,10 +49,15 @@ export function wizardDraft(
   };
   const all = designMaterials(buildDesign(answersTable(samples, columns, answers), config));
   const materials = all.filter(needsEntry);
+  const connected = new Set(
+    arrowsOf({ materials }).flatMap((arrow) => [arrow.parent, arrow.child]),
+  );
   const draft: DesignDraft = {
     materials,
     layout: layered(
-      all.map((material) => material.id),
+      all
+        .filter((material) => !material.sequenced || connected.has(material.id))
+        .map((material) => material.id),
       { materials },
     ),
     anchors: {},

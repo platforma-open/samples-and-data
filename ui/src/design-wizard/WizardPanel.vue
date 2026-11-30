@@ -99,10 +99,8 @@ const seriesKinds = [
   { value: "selected", label: "A selected part went on" },
   { value: "collected", label: "Sampled again from the same subject" },
 ];
-const seriesKind = (column: string) => {
-  const answer = columnOf(column);
-  return answer.part === "whole" && answer.spine === true ? "collected" : "selected";
-};
+const seriesKind = (column: string) =>
+  columnOf(column).part === "whole" ? "collected" : "selected";
 function setSeriesKind(column: string, kind: string | undefined) {
   const collected = kind === "collected";
   setColumn(column, {

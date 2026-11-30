@@ -1,19 +1,21 @@
 <script lang="ts" setup>
 import { Handle, Position } from "@vue-flow/core";
-import { nextTick, shallowRef, useCssModule, useTemplateRef } from "vue";
+import { computed, inject, nextTick, shallowRef, useCssModule, useTemplateRef } from "vue";
+import { marksKey } from "./marks";
 
 /** What a canvas node shows. */
 export type CanvasNodeData = {
   label: string;
   sequenced: boolean;
   loose: boolean;
-  mark: "none" | "match" | "hover";
   editable: boolean;
 };
 
-const props = defineProps<{ data: CanvasNodeData; selected: boolean }>();
+const props = defineProps<{ id: string; data: CanvasNodeData; selected: boolean }>();
 const emit = defineEmits<{ rename: [name: string] }>();
 const styles = useCssModule();
+const marks = inject(marksKey);
+const mark = computed(() => marks?.value.get(props.id));
 const editing = shallowRef(false);
 const input = useTemplateRef<HTMLInputElement>("input");
 
@@ -41,8 +43,8 @@ function finish(event: Event) {
       styles.root,
       !props.data.sequenced && styles.unsequenced,
       props.selected && styles.selected,
-      props.data.mark === 'match' && styles.match,
-      props.data.mark === 'hover' && styles.hover,
+      mark === 'match' && styles.match,
+      mark === 'hover' && styles.hover,
     ]"
     :title="props.data.label"
     @dblclick.stop="startEdit"
@@ -52,11 +54,15 @@ function finish(event: Event) {
       ref="input"
       :class="styles.input"
       :value="props.data.label"
+      placeholder="Unnamed"
       class="nodrag"
       @keydown.enter="finish"
       @keydown.esc="editing = false"
       @blur="finish"
     />
+    <span v-else-if="props.data.label === ''" :class="[styles.label, styles.placeholder]">
+      Unnamed
+    </span>
     <span v-else :class="styles.label">{{ props.data.label }}</span>
     <span v-if="props.data.loose" :class="styles.loose" />
     <Handle type="source" :position="Position.Right" :connectable="false" :class="styles.handle" />
@@ -103,6 +109,10 @@ function finish(event: Event) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.placeholder {
+  color: var(--txt-03);
 }
 
 .input {

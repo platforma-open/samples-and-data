@@ -8,6 +8,7 @@ import type { Arrow, ArrowKind, Refusal } from "./arrows";
 import {
   arrowKey,
   connectRefusal,
+  endsOf,
   incomingRefusal,
   kindOf,
   needsEntry,
@@ -68,8 +69,11 @@ export function disconnect(draft: DesignDraft, parent: string, child: string): D
   return { ...next, anchors };
 }
 
-/** Changes the kind of every arrow into `child`; they share one stored step. */
+/** Changes the kind of every arrow into `child`; they share one stored step. The same kind changes nothing. */
 export function setKind(draft: DesignDraft, child: string, kind: ArrowKind): EditResult {
+  if (kindInto(draft, child) === kind) {
+    return { draft };
+  }
   const parents = parentsOf(draft, child);
   const refused = incomingRefusal(parents, kind);
   if (refused !== undefined) {
@@ -81,10 +85,10 @@ export function setKind(draft: DesignDraft, child: string, kind: ArrowKind): Edi
 /** Points an arrow the other way, keeping its kind and swapping its ends. */
 export function reverse(draft: DesignDraft, parent: string, child: string): EditResult {
   const kind = kindInto(draft, child);
-  const ends = draft.anchors[arrowKey(parent, child)];
-  if (kind === undefined || ends === undefined) {
+  if (kind === undefined) {
     return { draft };
   }
+  const ends = endsOf(draft, parent, child);
   return connect(
     disconnect(draft, parent, child),
     { parent: child, child: parent, kind },
@@ -92,19 +96,19 @@ export function reverse(draft: DesignDraft, parent: string, child: string): Edit
   );
 }
 
-/** Places a new unsequenced node on top. */
-export function addNode(draft: DesignDraft, place: DesignPlace, name?: string): DesignDraft {
-  const material: DesignMaterial = {
-    id: place.id,
-    sequenced: false,
-    ...(name !== undefined && { name }),
-  };
+/** Places a new unnamed unsequenced node on top. */
+export function addNode(draft: DesignDraft, place: DesignPlace): DesignDraft {
+  const material: DesignMaterial = { id: place.id, sequenced: false };
   return { ...draft, materials: [...draft.materials, material], layout: [...draft.layout, place] };
 }
 
-/** Names an unsequenced node; an empty name removes it. */
+/** Names an unsequenced node; an empty name removes it. The same name changes nothing. */
 export function rename(draft: DesignDraft, id: string, name: string): DesignDraft {
   const trimmed = name.trim();
+  const current = draft.materials.find((material) => material.id === id)?.name ?? "";
+  if (current === trimmed) {
+    return draft;
+  }
   return {
     ...draft,
     materials: draft.materials.map((material) => {
@@ -122,6 +126,9 @@ export function remove(draft: DesignDraft, ids: Set<string>): DesignDraft {
   const touched = draft.materials.filter(
     (material) => ids.has(material.id) || parentsOf(draft, material.id).some((id) => ids.has(id)),
   );
+  if (touched.length === 0) {
+    return draft;
+  }
   const cut = touched.reduce(
     (current, material) =>
       parentsOf(current, material.id)
