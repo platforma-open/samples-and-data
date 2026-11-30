@@ -357,7 +357,11 @@ function orderParts(parts: string[][]) {
 }
 
 useEventListener(window, "keydown", (event: KeyboardEvent) => {
-  if (wizardOpen.value || document.querySelector(".pl-dialog-modal, .context-menu") !== null) {
+  if (
+    wizardOpen.value ||
+    canvas.value?.menuOpen() ||
+    document.querySelector(".pl-dialog-modal") !== null
+  ) {
     return;
   }
   const typing =

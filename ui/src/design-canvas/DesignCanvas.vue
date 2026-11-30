@@ -1,6 +1,5 @@
 <script lang="ts" setup>
 import type { DesignDraft } from "@platforma-open/milaboratories.samples-and-data.model";
-import { showContextMenu } from "@platforma-sdk/ui-vue";
 import type {
   Edge,
   EdgeMouseEvent,
@@ -22,6 +21,7 @@ import {
 } from "vue";
 import type { CanvasEdgeData } from "./CanvasEdge.vue";
 import CanvasEdge from "./CanvasEdge.vue";
+import CanvasMenu from "./CanvasMenu.vue";
 import type { CanvasNodeData } from "./CanvasNode.vue";
 import CanvasNode from "./CanvasNode.vue";
 import type { Arrow, ArrowKind, Refusal } from "./arrows";
@@ -57,7 +57,7 @@ import {
 import type { Mark } from "./marks";
 import { marksKey } from "./marks";
 import type { MenuSection } from "./menus";
-import { arrowMenu, menuOptions } from "./menus";
+import { arrowMenu } from "./menus";
 import { nodeSize } from "./sync";
 
 /** The pointer, or an arrow kind to draw. */
@@ -268,7 +268,13 @@ function grabbedEnd(event: PointerEvent): Drawing | undefined {
 }
 
 function startDrawing(event: PointerEvent) {
-  if (!editing.value || swapping.value !== undefined || event.button !== 0) {
+  if (
+    !editing.value ||
+    swapping.value !== undefined ||
+    event.button !== 0 ||
+    !(event.target instanceof Element) ||
+    event.target.closest(".vue-flow") === null
+  ) {
     return;
   }
   const parent = nodeIdAt(event);
@@ -358,10 +364,6 @@ const refusal = computed(() => {
 });
 
 const swapping = shallowRef<string>();
-provide(
-  busyKey,
-  computed(() => drawing.value !== undefined || swapping.value !== undefined),
-);
 
 function cancelSwap() {
   const active = swapping.value !== undefined;
@@ -402,12 +404,34 @@ function onEdgeClick({ event, edge }: EdgeMouseEvent) {
   }
 }
 
+const menu = shallowRef<{ id: number; sections: MenuSection[]; at: Point; bounds: DOMRect }>();
+
 function showMenu(event: MouseEvent, sections: MenuSection[]) {
-  const options = menuOptions(sections);
-  if (options.length > 0) {
-    showContextMenu(event, options);
+  const shown = sections.filter((section) => section.items.length > 0);
+  const bounds = root.value?.getBoundingClientRect();
+  if (shown.length === 0 || bounds === undefined) {
+    return;
   }
+  menu.value = {
+    id: (menu.value?.id ?? 0) + 1,
+    sections: shown,
+    at: { x: event.clientX, y: event.clientY },
+    bounds,
+  };
 }
+
+function closeMenu() {
+  const open = menu.value !== undefined;
+  menu.value = undefined;
+  return open;
+}
+
+provide(
+  busyKey,
+  computed(
+    () => drawing.value !== undefined || swapping.value !== undefined || menu.value !== undefined,
+  ),
+);
 
 function onPaneMenu(event: MouseEvent) {
   event.preventDefault();
@@ -493,8 +517,9 @@ defineExpose({
   cancel: () => {
     const active = drawing.value !== undefined;
     stopDrawing();
-    return cancelSwap() || active;
+    return [closeMenu(), cancelSwap(), active].includes(true);
   },
+  menuOpen: () => menu.value !== undefined,
 });
 </script>
 
@@ -533,6 +558,7 @@ defineExpose({
       @pane-context-menu="onPaneMenu"
       @node-context-menu="onNodeMenu"
       @edge-context-menu="onEdgeMenu"
+      @move-start="closeMenu"
     >
       <template #node-design="nodeProps">
         <CanvasNode
@@ -567,6 +593,14 @@ defineExpose({
     <div v-if="swapping !== undefined" :class="styles.hint">
       Click a node to swap with. Esc to cancel.
     </div>
+    <CanvasMenu
+      v-if="menu !== undefined"
+      :key="menu.id"
+      :sections="menu.sections"
+      :at="menu.at"
+      :bounds="menu.bounds"
+      @close="closeMenu"
+    />
   </div>
 </template>
 
