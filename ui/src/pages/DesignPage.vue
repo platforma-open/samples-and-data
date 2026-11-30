@@ -55,9 +55,10 @@ const shortcuts = navigator.userAgent.includes("Mac")
   : { undo: "Ctrl+Z", redo: "Ctrl+Shift+Z", find: "Ctrl+F" };
 const fitMargin = 24;
 const canvas = useTemplateRef<InstanceType<typeof DesignCanvas>>("canvas");
+const canvasArea = useTemplateRef<HTMLElement>("canvasArea");
 const searchBox = useTemplateRef<HTMLElement>("searchBox");
 const topBar = useTemplateRef<HTMLElement>("topBar");
-const toolPanel = useTemplateRef<InstanceType<typeof ToolButtons>>("toolPanel");
+const toolBox = useTemplateRef<HTMLElement>("toolBox");
 
 const tool = shallowRef<Tool>("pointer");
 const query = shallowRef("");
@@ -226,14 +227,16 @@ const wizardColumns = computed(() =>
 
 async function fitShown() {
   await nextTick();
+  const area = canvasArea.value?.getBoundingClientRect();
+  if (area === undefined) {
+    return;
+  }
   const wizardWidth = wizardOpen.value ? (wizardBox.value?.offsetWidth ?? 0) : 0;
-  const tools = toolPanel.value?.$el as HTMLElement | undefined;
   const left = Math.max(
     wizardWidth,
-    tools === undefined ? 0 : tools.offsetLeft + tools.offsetWidth,
+    (toolBox.value?.getBoundingClientRect().right ?? area.left) - area.left,
   );
-  const bar = topBar.value;
-  const top = bar === null ? 0 : bar.offsetTop + bar.offsetHeight;
+  const top = (topBar.value?.getBoundingClientRect().bottom ?? area.top) - area.top;
   await canvas.value?.fit({
     left: `${left + fitMargin}px`,
     right: `${fitMargin}px`,
@@ -279,7 +282,6 @@ function openWizard() {
 }
 
 const sidebarStorageKey = "design-tensor-panel";
-const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
 function storedSidebarView() {
   try {
@@ -292,6 +294,7 @@ function storedSidebarView() {
 const sidebarView = shallowRef<"open" | "collapsed">(storedSidebarView());
 
 async function toggleSidebar() {
+  const before = canvasArea.value?.offsetWidth ?? 0;
   sidebarView.value = sidebarView.value === "open" ? "collapsed" : "open";
   try {
     localStorage.setItem(sidebarStorageKey, sidebarView.value);
@@ -299,9 +302,7 @@ async function toggleSidebar() {
     console.warn(error);
   }
   await nextTick();
-  await nextFrame();
-  await nextFrame();
-  await fitShown();
+  await canvas.value?.panBy(((canvasArea.value?.offsetWidth ?? 0) - before) / 2);
 }
 
 function closeWizard() {
@@ -385,17 +386,25 @@ function orderParts(parts: string[][]) {
 }
 
 useEventListener(window, "keydown", (event: KeyboardEvent) => {
-  if (
-    wizardOpen.value ||
-    canvas.value?.menuOpen() ||
-    document.querySelector(".pl-dialog-modal") !== null
-  ) {
+  if (deleteOpen.value) {
+    return;
+  }
+  if (canvas.value?.menuOpen()) {
+    if (event.key === "Escape") {
+      canvas.value.cancel();
+    }
     return;
   }
   const typing =
     event.target instanceof HTMLElement &&
     event.target.closest("input, textarea, [contenteditable]") !== null;
   const command = event.metaKey || event.ctrlKey;
+  if (wizardOpen.value) {
+    if (!typing && !command && event.key === "0") {
+      void fitShown();
+    }
+    return;
+  }
   if (command && event.key.toLowerCase() === "f") {
     event.preventDefault();
     void openSearch();
@@ -475,7 +484,7 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
       v-else-if="shown !== undefined"
       :class="[styles.main, sidebarView === 'collapsed' && styles.sidebarCollapsed]"
     >
-      <div :class="styles.canvas">
+      <div ref="canvasArea" :class="styles.canvas">
         <DesignCanvas
           ref="canvas"
           :draft="shown"
@@ -489,54 +498,61 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
           @measured="onMeasured"
         />
         <div :class="[styles.chrome, wizardOpen && styles.besideWizard]">
-          <div ref="topBar" :class="[styles.panel, styles.topBar]">
-            <PlDropdown
-              v-if="datasetOptions.length > 1"
-              :class="styles.dataset"
-              :model-value="datasetId"
-              :options="datasetOptions"
-              label="Dataset"
-              :disabled="wizardOpen"
-              @update:model-value="pickDataset"
-            />
-            <span
-              v-if="looseCount > 0"
-              :class="styles.loose"
-              title="Nodes without a sample and without arrows"
-            >
-              {{ countOf(looseCount, "empty node") }}
-            </span>
-            <div
-              ref="searchBox"
-              :class="[styles.search, searchOpen && styles.searchOpen]"
-              @keydown="onSearchKey"
-              @focusout="closeSearchLater"
-            >
-              <PlBtnGhost
-                v-if="!searchOpen"
-                icon="search"
-                size="small"
-                :title="`Search (${shortcuts.find})`"
-                aria-label="Search"
-                @click="openSearch"
+          <div :class="styles.stack">
+            <div ref="topBar" :class="[styles.panel, styles.topBar]">
+              <PlDropdown
+                v-if="datasetOptions.length > 1"
+                :class="styles.dataset"
+                :model-value="datasetId"
+                :options="datasetOptions"
+                label="Dataset"
+                :disabled="wizardOpen"
+                @update:model-value="pickDataset"
               />
-              <template v-else>
-                <PlSearchField v-model="query" placeholder="Search samples and values" clearable />
-                <span v-if="query.trim() !== ''" :class="styles.count">{{ matchText }}</span>
-                <div v-if="found.columns.length > 0" :class="[styles.panel, styles.columns]">
-                  Columns: {{ found.columns.join(", ") }}
-                </div>
-              </template>
+              <span
+                v-if="looseCount > 0"
+                :class="styles.loose"
+                title="Nodes without a sample and without arrows"
+              >
+                {{ countOf(looseCount, "empty node") }}
+              </span>
+              <div
+                ref="searchBox"
+                :class="styles.search"
+                @keydown="onSearchKey"
+                @focusout="closeSearchLater"
+              >
+                <PlBtnGhost
+                  v-if="!searchOpen"
+                  icon="search"
+                  size="small"
+                  :title="`Search (${shortcuts.find})`"
+                  aria-label="Search"
+                  @click="openSearch"
+                />
+                <template v-else>
+                  <PlSearchField
+                    v-model="query"
+                    :class="styles.searchField"
+                    placeholder="Search samples and values"
+                    clearable
+                  />
+                  <PlTooltip
+                    v-if="query.trim() !== ''"
+                    position="bottom"
+                    :hide="found.columns.length === 0"
+                  >
+                    <span :class="styles.count">{{ matchText }}</span>
+                    <template #tooltip>Also in columns: {{ found.columns.join(", ") }}</template>
+                  </PlTooltip>
+                </template>
+              </div>
+            </div>
+            <div v-if="!wizardOpen" ref="toolBox">
+              <ToolButtons :class="styles.panel" :tool="tool" @pick="(next) => (tool = next)" />
             </div>
           </div>
-          <ToolButtons
-            v-if="!wizardOpen"
-            ref="toolPanel"
-            :class="[styles.panel, styles.tools]"
-            :tool="tool"
-            @pick="(next) => (tool = next)"
-          />
-          <div :class="[styles.panel, styles.controls]" role="toolbar" aria-label="View">
+          <div :class="[styles.panel, styles.controls]" role="toolbar" aria-label="Canvas">
             <PlBtnGhost
               icon="zoom-out"
               size="small"
@@ -626,13 +642,13 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
   background: var(--border-color-div-grey);
 }
 
-.mirrored :global(svg),
 .mirrored :global(.mask-24) {
   transform: scaleX(-1);
 }
 
 .dataset {
   inline-size: 220px;
+  min-inline-size: 0;
 }
 
 .loose {
@@ -642,12 +658,10 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 }
 
 .warning {
-  color: var(--txt-03);
+  --icon-color: var(--txt-03);
 }
 
 .main {
-  --mask-icon-bg-color: var(--ic-01);
-
   block-size: 100%;
   display: grid;
   grid-template-columns: 1fr 320px;
@@ -661,8 +675,11 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 }
 
 .canvas {
+  --wizard-width: min(400px, 60%);
+
   position: relative;
   min-inline-size: 0;
+  overflow: clip;
 }
 
 .chrome {
@@ -673,12 +690,13 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 
   & > * {
     position: absolute;
+    max-inline-size: calc(100% - 16px);
     pointer-events: auto;
   }
 }
 
 .besideWizard {
-  inset-inline-start: min(400px, 60%);
+  inset-inline-start: var(--wizard-width);
 }
 
 .panel {
@@ -688,18 +706,27 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
   box-shadow: var(--shadow-m);
 }
 
-.topBar {
+.stack {
   inset-block-start: 8px;
   inset-inline-start: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+
+  & > * {
+    max-inline-size: 100%;
+    pointer-events: auto;
+  }
+}
+
+.topBar {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 4px 8px;
-}
-
-.tools {
-  inset-block-start: 72px;
-  inset-inline-start: 8px;
 }
 
 .controls {
@@ -711,31 +738,18 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 }
 
 .search {
-  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
+  min-inline-size: 0;
 }
 
-.search :global(input) {
-  color: var(--txt-01);
-}
-
-.searchOpen > :first-child {
+.searchField {
   inline-size: 240px;
+  min-inline-size: 0;
 }
 
 .count {
-  color: var(--txt-02);
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.columns {
-  position: absolute;
-  inset-block-start: calc(100% + 8px);
-  inset-inline-start: 0;
-  padding: 4px 8px;
   color: var(--txt-02);
   font-size: 12px;
   white-space: nowrap;
@@ -746,7 +760,7 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
   z-index: 6;
   inset-block: 0;
   inset-inline-start: 0;
-  inline-size: min(400px, 60%);
+  inline-size: var(--wizard-width);
   transition: transform 150ms ease-out;
 }
 

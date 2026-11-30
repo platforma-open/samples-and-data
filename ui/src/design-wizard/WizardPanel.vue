@@ -286,7 +286,7 @@ const reset = () => emit("change", suggestedAnswers(props.samples, props.columns
 }
 
 .warning {
-  color: var(--txt-error);
+  --icon-color: var(--txt-error);
 }
 
 .body {

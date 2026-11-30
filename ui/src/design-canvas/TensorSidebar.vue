@@ -104,6 +104,7 @@ function drop(item: Item, to: number) {
       size="small"
       title="Show tensors"
       aria-label="Show tensors"
+      aria-expanded="false"
       @click="emit('toggle')"
     />
     <span :title="countOf(items.length, 'tensor')">{{ items.length }}</span>
@@ -118,6 +119,7 @@ function drop(item: Item, to: number) {
         size="small"
         title="Hide tensors"
         aria-label="Hide tensors"
+        aria-expanded="true"
         @click="emit('toggle')"
       />
     </header>
