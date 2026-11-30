@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
-import type { DesignDraft, DesignMaterial, ExperimentDesign } from "../args";
+import type { DesignDraft, DesignMaterial, DesignMaterialFrom, ExperimentDesign } from "../args";
 import { emptyDraft } from "../args";
 import type { DesignSource } from "./index";
-import { applyDesign, deriveDesign, designObjects, designTensorRows } from "./index";
+import { applyDesign, deriveDesign, designObjects } from "./index";
 
 type Sample = { id: string; label: string };
 
@@ -56,8 +56,13 @@ describe("a cut", () => {
       sample("b2", { of: "P", part: "slice" }),
       sample("b10", { of: "P", part: "slice" }),
     ];
-    const design = derived(materials, samplesOf(materials), { pieceOrder: { P: ["b10", "b1"] } });
+    const { design, order } = deriveDesign(
+      draftOf(materials, { pieceOrder: { P: ["b10", "b1"] } }),
+      sourceOf(samplesOf(materials)),
+    );
     expect(design.partitions["partition:P"]!.positions).toEqual([["b10"], ["b1"], ["b2"]]);
+    expect(order.pieces).toEqual({ P: ["b10", "b1", "b2"] });
+    expect(order.cuts).toEqual({ "partition:P": "P" });
   });
 });
 
@@ -81,25 +86,11 @@ describe("a panel", () => {
     const panel = design.panels["panel:LIB"]!;
     expect(panel.anchor.material).toBe("LIB");
     expect(panel.arms.map((arm) => [arm.cut, arm.positions])).toEqual([
-      ["ALQ2", [["D"]]],
       ["LIB", [["A"]]],
       ["ALQ", [["B"], ["C"]]],
+      ["ALQ2", [["D"]]],
     ]);
     expect(design.labels.materials).toEqual({ LIB: "Library", ALQ: "Second sort" });
-  });
-
-  test("names an arm by its aliquot's name, else its id, where no column does", () => {
-    const rows = designTensorRows(
-      deriveDesign(draftOf(materials), sourceOf(samplesOf(materials))),
-      {},
-    );
-    expect(
-      rows.filter((row) => row.type === "trajectory").map((row) => [row.id, row.arms]),
-    ).toEqual([
-      ["trajectory:A2", ["Library"]],
-      ["trajectory:B2", ["Second sort"]],
-      ["trajectory:D2", ["ALQ2"]],
-    ]);
   });
 });
 
@@ -174,8 +165,155 @@ describe("the kind of a step", () => {
     expect(steps({ of: "A", part: "whole" })).toEqual([["portion"]]);
   });
 
-  test("is a selection for a slice, whatever its step", () => {
-    expect(steps({ of: "A", part: "slice", step: "round" })).toEqual([["selection"]]);
+  test.each(["round", "timecourse"])("is a selection for a slice, even with a %s step", (step) => {
+    const slice = { of: "A", part: "slice", step } as DesignMaterialFrom;
+    expect(steps(slice)).toEqual([["selection"]]);
+  });
+
+  test("does not depend on the order of a merge's parents", () => {
+    const merged = (of: string[]) => {
+      const materials = [
+        sample("S"),
+        node("X", { of: "S", part: "slice" }),
+        node("Y", { of: "S", part: "whole", step: "round" }),
+        sample("M", { of, part: "whole" }),
+      ];
+      return derived(materials, samplesOf(materials)).trajectories;
+    };
+    expect(merged(["X", "Y"])).toEqual({
+      "trajectory:M": { positions: [["S"], ["M"]], steps: ["round"], pieceOf: [null, null] },
+    });
+    expect(merged(["Y", "X"])).toEqual(merged(["X", "Y"]));
+  });
+
+  test("is a portion through a merge only when every path is a plain portion", () => {
+    const merged = (second: DesignMaterialFrom) => {
+      const materials = [
+        sample("S"),
+        node("X", { of: "S", part: "whole" }),
+        node("Y", second),
+        sample("M", { of: ["X", "Y"], part: "whole" }),
+      ];
+      return Object.values(derived(materials, samplesOf(materials)).trajectories).map(
+        (trajectory) => trajectory.steps,
+      );
+    };
+    expect(merged({ of: "S", part: "whole" })).toEqual([["portion"]]);
+    expect(merged({ of: "S", part: "slice" })).toEqual([["selection"]]);
+    expect(merged({ of: "S", part: "whole", step: "timecourse" })).toEqual([["timecourse"]]);
+  });
+});
+
+describe("a cycle", () => {
+  test("is not a design", () => {
+    const materials = [
+      node("A", { of: "B", part: "whole" }),
+      node("B", { of: "A", part: "whole" }),
+      sample("C", { of: "A", part: "slice" }),
+    ];
+    expect(() => derived(materials, samplesOf(materials))).toThrow(/cycle/);
+  });
+});
+
+describe("an aliquot with its own cut", () => {
+  const materials = [
+    node("P"),
+    sample("IN1", { of: "P", part: "whole" }),
+    sample("IN2", { of: "P", part: "whole" }),
+    sample("A1", { of: "P", part: "slice" }),
+    sample("A2", { of: "A1", part: "slice" }),
+    node("ALQ", { of: "P", part: "whole" }),
+    sample("B1", { of: "ALQ", part: "slice" }),
+    sample("B2", { of: "B1", part: "slice" }),
+  ];
+
+  test("stays apart from the sequenced copies of its parent", () => {
+    const design = derived(materials, samplesOf(materials));
+    expect(Object.values(design.trajectories).map((trajectory) => trajectory.positions)).toEqual([
+      [["A1"], ["A2"]],
+      [["B1"], ["B2"]],
+    ]);
+    expect(design.panels["panel:P"]!.anchor.reads).toEqual(["IN1", "IN2"]);
+    expect(design.panels["panel:P"]!.arms.map((arm) => [arm.cut, arm.positions])).toEqual([
+      ["P", [["A1"]]],
+      ["ALQ", [["B1"]]],
+    ]);
+  });
+});
+
+describe("the published design of two drawings that differ only in generated ids", () => {
+  const drawing = (ids: Record<string, string>) => {
+    const id = (name: string) => ids[name] ?? name;
+    return [
+      node(id("lib")),
+      sample("IN", { of: id("lib"), part: "whole" }),
+      node(id("u-in"), { of: id("lib"), part: "whole" }),
+      node(id("sort"), { of: "IN", part: "slice" }),
+      sample("HI", { of: id("sort"), part: "slice" }),
+      sample("LO", { of: id("sort"), part: "slice" }),
+      node(id("mid"), { of: id("sort"), part: "slice" }),
+      sample("MID2", { of: id("mid"), part: "slice" }),
+      node(id("alq1"), { of: "IN", part: "whole" }),
+      sample("CTRL", { of: id("alq1"), part: "slice" }),
+      node(id("alq2"), { of: "IN", part: "whole" }),
+      sample("OTHER", { of: id("alq2"), part: "slice" }),
+      node(id("bins"), { of: "OTHER", part: "slice" }),
+      sample("b1", { of: id("bins"), part: "slice" }),
+      sample("b2", { of: id("bins"), part: "slice" }),
+      node(id("bins2"), { of: "CTRL", part: "slice" }),
+      sample("c1", { of: id("bins2"), part: "slice" }),
+      sample("c2", { of: id("bins2"), part: "slice" }),
+      sample("END", { of: "IN", part: "whole", step: "round" }),
+      node(id("end-copy"), { of: "IN", part: "whole", step: "round" }),
+      node(id("lone")),
+      sample("SOLO", { of: id("lone"), part: "whole" }),
+      sample("R"),
+      node(id("v"), { of: "R", part: "slice" }),
+      sample("W", { of: id("v"), part: "whole" }),
+      node(id("w-copy"), { of: id("v"), part: "whole" }),
+    ];
+  };
+  const names = [
+    "lib",
+    "u-in",
+    "sort",
+    "mid",
+    "alq1",
+    "alq2",
+    "bins",
+    "bins2",
+    "end-copy",
+    "lone",
+    "v",
+    "w-copy",
+  ];
+  const ascending = Object.fromEntries(names.map((name, at) => [name, `n${at + 1}`]));
+  const descending = Object.fromEntries(names.map((name, at) => [name, `n${names.length - at}`]));
+  const publish = (ids: Record<string, string>) => {
+    const materials = drawing(ids);
+    const json = JSON.stringify(derived(materials, samplesOf(materials)));
+    return Object.entries(ids).reduce(
+      (text, [name, id]) =>
+        text.replaceAll(`"${id}"`, `"${name}"`).replaceAll(`:${id}"`, `:${name}"`),
+      json,
+    );
+  };
+
+  test("publish the same JSON apart from those ids", () => {
+    expect(publish(descending)).toBe(publish(ascending));
+  });
+
+  test("name a trajectory by the samples it ends in", () => {
+    const materials = drawing(ascending);
+    expect(Object.keys(derived(materials, samplesOf(materials)).trajectories)).toEqual([
+      "trajectory:END",
+      "trajectory:MID2",
+      "trajectory:W",
+      "trajectory:b1",
+      "trajectory:b2",
+      "trajectory:c1",
+      "trajectory:c2",
+    ]);
   });
 });
 
@@ -213,6 +351,9 @@ describe("the published design", () => {
     sample("arm-x", { of: "POOL", part: "slice" }),
     sample("arm-y", { of: "ALIQ", part: "slice" }),
     sample("x2", { of: "arm-x", part: "whole", step: "round" }),
+    node("X", { of: "x2", part: "slice" }),
+    node("Y", { of: "x2", part: "whole", step: "round" }),
+    sample("M", { of: ["X", "Y"], part: "whole" }),
     sample("solo"),
     sample("solo-2"),
   ];
@@ -226,9 +367,16 @@ describe("the published design", () => {
     ]);
   });
 
-  test("is the same whatever order the materials are stored in", () => {
+  test("is the same whatever order the materials and a merge's parents are stored in", () => {
     const expected = JSON.stringify(derived(materials, samples));
-    const rotations = materials.map((_, at) => [...materials.slice(at), ...materials.slice(0, at)]);
+    const reversedOf = materials.map((material) =>
+      material.from !== undefined && Array.isArray(material.from.of)
+        ? { ...material, from: { ...material.from, of: material.from.of.toReversed() } }
+        : material,
+    );
+    const rotations = [materials, reversedOf].flatMap((stored) =>
+      stored.map((_, at) => [...stored.slice(at), ...stored.slice(0, at)]),
+    );
     for (const order of [...rotations, materials.toReversed()])
       expect(JSON.stringify(derived(order, samples.toReversed()))).toBe(expected);
   });

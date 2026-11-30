@@ -165,7 +165,10 @@ export function draftMaterials(draft: DesignDraft, sampleIds: Set<string>): Desi
   const known = new Set(materials.map((material) => material.id));
   return materials
     .map(({ from, ...material }) => {
-      const parents = [from?.of ?? []].flat().filter((parent) => known.has(parent));
+      const parents = [from?.of ?? []]
+        .flat()
+        .filter((parent) => known.has(parent))
+        .toSorted(naturalCompare);
       if (from === undefined || parents.length === 0) {
         return material;
       }
@@ -174,9 +177,10 @@ export function draftMaterials(draft: DesignDraft, sampleIds: Set<string>): Desi
     .toSorted((left, right) => naturalCompare(left.id, right.id));
 }
 
-/** The materials behind the orders a user can change, in the order shown: each partition's pieces, and each recurrence part's members. */
+/** The materials behind the orders a user can change, in the order shown: pieces by the material cut, the material cut by partition id, and each recurrence part's members. */
 export type DesignOrder = {
   pieces: Record<string, string[]>;
+  cuts: Record<string, string>;
   parts: string[][];
 };
 
@@ -209,20 +213,14 @@ export function deriveDesign(draft: DesignDraft, source: DesignSource): DerivedD
   const labelOf = (id: string) => source.sampleLabels[id as PlId] ?? names.get(id) ?? id;
   const byLabel: Compare = (left, right) =>
     naturalCompare(labelOf(left), labelOf(right)) || naturalCompare(left, right);
-  const listedFirst =
-    (order: (id: string) => string[]): Compare =>
-    (left, right) => {
-      const rank = (id: string) => {
-        const listed = order(id);
-        const at = listed.indexOf(id);
-        return at < 0 ? listed.length : at;
-      };
-      return rank(left) - rank(right) || byLabel(left, right);
-    };
+  const rankIn = (listed: string[]): Rank => {
+    const at = new Map(listed.map((id, index) => [id, index]));
+    return (id) => at.get(id) ?? listed.length;
+  };
   const { tensors, ids, order } = orderTensors(inferTensors(graph), {
     materials: byLabel,
-    pieces: listedFirst((piece) => draft.pieceOrder[graph.parents[piece]![0]!] ?? []),
-    parts: listedFirst(() => draft.partOrder),
+    pieces: (parent) => rankIn(draft.pieceOrder[parent] ?? []),
+    parts: rankIn(draft.partOrder),
   });
   const table = metadataTable(source);
   const labelled = labelTensors(tensors, table);
@@ -259,48 +257,74 @@ type TensorIds = {
   recurrences: string[];
 };
 
+type Rank = (id: string) => number;
+
 function orderTensors(
   derived: Tensors & { sources: TensorSources },
-  order: { materials: Compare; pieces: Compare; parts: Compare },
+  order: { materials: Compare; pieces: (parent: string) => Rank; parts: Rank },
 ): { tensors: Tensors; ids: TensorIds; order: DesignOrder } {
   const sortPosition = (position: Position) => position.toSorted(order.materials);
   const byMaterials = compareLists(order.materials);
-  const byParts = compareLists(order.parts);
+  const holding = (positions: Position[]) => sortPosition(positions.flat());
   const trajectories = derived.trajectories
-    .map((positions, at) => ({
-      positions: positions.map(sortPosition),
-      end: derived.sources.trajectoryEnds[at]!.toSorted(order.materials),
-    }))
-    .sort((left, right) => byMaterials(left.end, right.end));
+    .map((positions) => positions.map(sortPosition))
+    .sort((left, right) => byMaterials(left.at(-1)!, right.at(-1)!));
   const partitions = derived.sources.partitions
-    .map((source, at) => ({
-      ...source,
-      pieces: source.pieces
+    .map((source, at) => {
+      const rank = order.pieces(source.parent);
+      const pieces = source.pieces
         .map((piece, slot) => ({ piece, position: sortPosition(derived.partitions[at]![slot]!) }))
-        .sort((left, right) => order.pieces(left.piece, right.piece)),
-    }))
-    .sort((left, right) => order.materials(left.parent, right.parent));
+        .sort(
+          (left, right) =>
+            rank(left.piece) - rank(right.piece) ||
+            byMaterials(left.position, right.position) ||
+            order.materials(left.piece, right.piece),
+        );
+      return {
+        parent: source.parent,
+        pieces,
+        holding: holding(pieces.map((piece) => piece.position)),
+      };
+    })
+    .sort(
+      (left, right) =>
+        byMaterials(left.holding, right.holding) || order.materials(left.parent, right.parent),
+    );
   const panels = derived.panels
-    .map((panel) => ({
-      anchor: panel.anchor,
-      reads: sortPosition(panel.reads),
-      arms: Object.fromEntries(
-        Object.entries(panel.arms)
-          .sort(([left], [right]) => order.materials(left, right))
-          .map(([cut, positions]) => [cut, positions.map(sortPosition)]),
-      ),
-    }))
-    .sort((left, right) => order.materials(left.anchor, right.anchor));
+    .map((panel) => {
+      const arms = Object.entries(panel.arms)
+        .map(([cut, positions]) => ({
+          cut,
+          positions: positions.map(sortPosition),
+          holding: holding(positions),
+        }))
+        .sort(
+          (left, right) =>
+            byMaterials(left.holding, right.holding) || order.materials(left.cut, right.cut),
+        );
+      return {
+        anchor: panel.anchor,
+        reads: sortPosition(panel.reads),
+        arms,
+        holding: holding([panel.reads, ...arms.map((arm) => arm.holding)]),
+      };
+    })
+    .sort(
+      (left, right) =>
+        byMaterials(left.holding, right.holding) || order.materials(left.anchor, right.anchor),
+    );
   const parts = (derived.recurrences[0] ?? [])
-    .map((position, at) => ({
-      position: sortPosition(position),
-      members: derived.sources.recurrenceParts[at]!.toSorted(order.parts),
-    }))
-    .sort((left, right) => byParts(left.members, right.members));
+    .map((position, at) => {
+      const members = derived.sources.recurrenceParts[at]!.toSorted(
+        (left, right) => order.parts(left) - order.parts(right) || order.materials(left, right),
+      );
+      return { position: sortPosition(position), members, rank: order.parts(members[0]!) };
+    })
+    .sort((left, right) => left.rank - right.rank || byMaterials(left.position, right.position));
 
   const ids: TensorIds = {
     trajectories: trajectories.map(
-      (trajectory) => `trajectory:${trajectory.end.toSorted(naturalCompare).join("+")}`,
+      (positions) => `trajectory:${positions.at(-1)!.toSorted(naturalCompare).join("+")}`,
     ),
     partitions: partitions.map((partition) => `partition:${partition.parent}`),
     panels: panels.map((panel) => `panel:${panel.anchor}`),
@@ -314,18 +338,25 @@ function orderTensors(
 
   return {
     tensors: {
-      trajectories: trajectories.map((trajectory) => trajectory.positions),
+      trajectories,
       partitions: partitions.map((partition) => partition.pieces.map((piece) => piece.position)),
-      panels,
+      panels: panels.map((panel) => ({
+        anchor: panel.anchor,
+        reads: panel.reads,
+        arms: Object.fromEntries(panel.arms.map((arm) => [arm.cut, arm.positions])),
+      })),
       recurrences: parts.length > 0 ? [parts.map((part) => part.position)] : [],
     },
     ids,
     order: {
       pieces: Object.fromEntries(
-        partitions.map((partition, at) => [
-          ids.partitions[at]!,
+        partitions.map((partition) => [
+          partition.parent,
           partition.pieces.map((piece) => piece.piece),
         ]),
+      ),
+      cuts: Object.fromEntries(
+        partitions.map((partition, at) => [ids.partitions[at]!, partition.parent]),
       ),
       parts: parts.map((part) => part.members),
     },
@@ -464,28 +495,45 @@ function labelsById(labelled: Labelled, table: Table, ids: TensorIds): Record<st
   return Object.fromEntries([...partitions, ...trajectories, ...panels, ...recurrences]);
 }
 
+type PathsUp = { timecourse: boolean; round: boolean; portion: boolean };
+
 function stepKind(graph: Graph, from: string[], to: string[], toPieceOf: string | null): StepKind {
   const target = new Set(from.flatMap((material) => graph.class_of[material] ?? [material]));
-  const edges: { part: string; step?: string }[] = [];
-  let current = to[0]!;
-  for (let guard = 0; guard < 1000 && !target.has(current); guard++) {
-    const parents = graph.parents[current];
-    if (parents === undefined || parents.length === 0) {
-      break;
+  const seen = new Map<string, PathsUp | undefined>();
+  const pathsUp = (material: string): PathsUp | undefined => {
+    if (target.has(material)) {
+      return { timecourse: false, round: false, portion: true };
     }
-    edges.push(graph.edge(parents[0]!, current));
-    current = parents[0]!;
-  }
-  if (edges.some((edge) => edge.step === "timecourse")) {
+    if (!seen.has(material)) {
+      seen.set(material, pathsThroughParents(material));
+    }
+    return seen.get(material);
+  };
+  const pathsThroughParents = (material: string): PathsUp | undefined => {
+    const parents = graph.parents[material] ?? [];
+    const above = parents.map(pathsUp).filter((paths) => paths !== undefined);
+    if (above.length === 0) {
+      return undefined;
+    }
+    const edge = graph.edge(parents[0]!, material);
+    const whole = edge.part === "whole";
+    return {
+      timecourse: (whole && edge.step === "timecourse") || above.some((paths) => paths.timecourse),
+      round: (whole && edge.step === "round") || above.some((paths) => paths.round),
+      portion: whole && edge.step === undefined && above.every((paths) => paths.portion),
+    };
+  };
+  const paths = pathsUp(to[0]!);
+  if (paths?.timecourse) {
     return "timecourse";
   }
-  if (edges.some((edge) => edge.part === "whole" && edge.step === "round")) {
+  if (paths?.round) {
     return "round";
   }
   if (toPieceOf !== null) {
     return "piece";
   }
-  if (edges.length > 0 && edges.every((edge) => edge.part === "whole" && edge.step === undefined)) {
+  if (paths?.portion) {
     return "portion";
   }
   return "selection";
@@ -526,16 +574,6 @@ export type TensorRow = {
   by: string;
   /** Per group (position, or panel arm): its name and the sample labels in it. */
   groups: { name: string; samples: string[] }[];
-  /** Columns with one value across the whole tensor, `Antigen = A1`. */
-  constant: string[];
-  /** Columns that change inside the tensor without telling its groups apart, `Antigen = FP8v1`. */
-  varies: string[];
-  /** Trajectories only: what names the last position, `Replicate = 1`. */
-  endpoint: string[];
-  /** Trajectories only: the panel arms it runs through, named as the panel names them. */
-  arms: string[];
-  /** The same arms with their panel, since two panels can name an arm alike (VH and VL). */
-  armKeys: string[];
   /** Sample ids in the tensor, a panel's anchor included, for highlighting it in the graph. */
   members: string[];
 };
@@ -548,39 +586,11 @@ function groupName(label: Label, k: number): string {
     .join(" · ");
 }
 
-/** The arms each trajectory runs through, so comparisons of one arm list together. */
-function armsByTrajectory(
-  json: Record<string, TensorJson>,
-  materialNames: Record<string, string>,
-): Map<string, { trajectory: string; name: string; key: string }[]> {
-  const found = Object.entries(json)
-    .map(([panelId, tensor]) => {
-      if (tensor.type !== "panel") {
-        return undefined;
-      }
-      return { panelId, tensor };
-    })
-    .filter((panel) => panel !== undefined)
-    .flatMap(({ panelId, tensor }) =>
-      tensor.arms.flatMap((arm, slot) => {
-        const labelled = groupName(tensor.label, slot);
-        const name = labelled !== "" ? labelled : (materialNames[arm.cut] ?? arm.cut);
-        return arm.trajectories.map((trajectory) => ({
-          trajectory,
-          name,
-          key: `${panelId}/${arm.cut}`,
-        }));
-      }),
-    );
-  return Map.groupBy(found, (arm) => arm.trajectory);
-}
-
 /** The design's tensors for the viewer, with sample labels for sample ids. */
 export function designTensorRows(
   derived: DerivedDesign,
   sampleLabels: Record<string, string>,
 ): TensorRow[] {
-  const arms = armsByTrajectory(derived.json, derived.design.labels.materials);
   return Object.entries(derived.json).map(([id, tensor]) => {
     const label = tensor.label;
     const members =
@@ -597,17 +607,6 @@ export function designTensorRows(
       type: tensor.type,
       by: label.axes.map((axis) => axis.cols.join("+")).join(", "),
       groups,
-      constant: label.constant.map(([column, value]) => `${column} = ${value}`),
-      // what sets sibling tensors of the same shape apart, once the axis is one set of columns
-      varies: label.mixed.map((axis) => {
-        const values = Array.from(
-          new Set(axis.values.flatMap((cells) => cells ?? []).filter((cell) => cell !== "")),
-        );
-        return `${axis.cols.join("+")} = ${values.join(" · ")}`;
-      }),
-      endpoint: label.end.map(([column, value]) => `${column} = ${value}`),
-      arms: (arms.get(id) ?? []).map((arm) => arm.name),
-      armKeys: (arms.get(id) ?? []).map((arm) => arm.key),
       members: [...(tensor.type === "panel" ? tensor.anchor.reads : []), ...members.flat()],
     };
   });

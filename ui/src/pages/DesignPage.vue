@@ -229,10 +229,9 @@ function pickDataset(next: PlId | undefined) {
   }
 }
 
-function orderPieces(partitionId: string, pieces: string[]) {
+function orderPieces(parent: string, pieces: string[]) {
   const current = draft.value;
   if (current !== undefined && !wizardOpen.value) {
-    const parent = partitionId.slice("partition:".length);
     design.edit({ ...current, pieceOrder: { ...current.pieceOrder, [parent]: pieces } });
   }
 }

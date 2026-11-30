@@ -37,6 +37,19 @@ export function derive(materials: Record<string, Material>, sequenced: Set<strin
   );
   const edge = (_parent: string, child: string): From => materials[child]!.from!;
 
+  const settled = new Set<string>();
+  const settle = (id: string, path: Set<string>): void => {
+    if (path.has(id)) {
+      throw new Error(`The design has a cycle through ${id}.`);
+    }
+    if (settled.has(id)) {
+      return;
+    }
+    for (const parent of parents[id]!) settle(parent, path.union(new Set([id])));
+    settled.add(id);
+  };
+  for (const id of ids) settle(id, new Set());
+
   const cut_of: Record<string, string[]> = Object.fromEntries(
     ids.map((id) => [id, children[id]!.filter((child) => edge(id, child).part === "slice")]),
   );
@@ -78,7 +91,8 @@ export function derive(materials: Record<string, Material>, sequenced: Set<strin
     parents[child]!.length === 1 &&
     parents[child]![0]! === parent &&
     edge(parent, child).part === "whole" &&
-    edge(parent, child).step === undefined;
+    edge(parent, child).step === undefined &&
+    (cut_of[child]!.length === 0 || sequenced.has(child));
   for (const id of ids) {
     if (class_of[id] !== undefined) continue;
     let members = [id];

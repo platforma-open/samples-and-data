@@ -57,12 +57,13 @@ export type BlockDataV20260427 = {
   suggestedImport: boolean;
 };
 
+/** The kind of an arrow into a material; only a `whole` one can be a later step. */
+export type DesignEdge =
+  | { part: "whole"; step?: "round" | "timecourse" }
+  | { part: "slice" | "remade" };
+
 /** How a design material was made; all `slice` children of one parent are one cut. */
-export type DesignMaterialFrom = {
-  of: string | string[];
-  part: "whole" | "slice" | "remade";
-  step?: "round" | "timecourse";
-};
+export type DesignMaterialFrom = DesignEdge & { of: string | string[] };
 
 /** One material of the experiment design. A sequenced one references a sample by its id; labels come from the metadata table. */
 export type DesignMaterial = {

@@ -1,5 +1,8 @@
-import type { DesignMaterial } from "@platforma-open/milaboratories.samples-and-data.model";
-import type { StudySpec, Table } from "./table";
+import type {
+  DesignEdge,
+  DesignMaterial,
+} from "@platforma-open/milaboratories.samples-and-data.model";
+import type { FromSpec, StudySpec, Table } from "./table";
 
 /** A sample as the wizard reads it: its id, its label, and its metadata by column name. */
 export type Sample = { id: string; name: string; meta: Record<string, string | number> };
@@ -27,6 +30,11 @@ export function wizardTable(
   };
 }
 
+const edge = (from: FromSpec): DesignEdge =>
+  from.part === "whole"
+    ? { part: "whole", ...(from.step !== undefined && { step: from.step }) }
+    : { part: from.part };
+
 /** The wizard's graph as stored materials: samples keep their ids, other nodes become shadows. */
 export function designMaterials(spec: StudySpec): DesignMaterial[] {
   const shadows = new Map(
@@ -44,11 +52,7 @@ export function designMaterials(spec: StudySpec): DesignMaterial[] {
       sequenced: material.meta !== undefined,
       ...(name !== undefined && { name }),
       ...(from !== undefined && {
-        from: {
-          of: Array.isArray(from.of) ? from.of.map(idOf) : idOf(from.of),
-          part: from.part,
-          ...(from.step !== undefined && { step: from.step }),
-        },
+        from: { of: Array.isArray(from.of) ? from.of.map(idOf) : idOf(from.of), ...edge(from) },
       }),
     };
   });

@@ -267,19 +267,6 @@ describe("a trajectory named by where it ends", () => {
   });
 });
 
-test("a trajectory carries the panel arm it runs through", () => {
-  const study = studies.find(
-    (candidate) => candidate.slug === "synthetic-02-two-targets-one-control",
-  )!;
-  const { draft, source } = asBlock(study);
-  const rows = designTensorRows(deriveDesign(draft, source), source.sampleLabels);
-  expect(rows.filter((row) => row.type === "trajectory").map((row) => row.arms)).toEqual([
-    ["A"],
-    ["B"],
-  ]);
-  expect(rows.find((row) => row.type === "panel")!.arms).toEqual([]);
-});
-
 describe("a design limited to one dataset", () => {
   const { draft, source } = asBlock(
     studies.find((study) => study.slug === "synthetic-01-panning-chain")!,
