@@ -741,7 +741,8 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 
 .main {
   --motion: 150ms ease-out;
-  --sidebar-width: 320px;
+  /* the comparisons list is a four-column table; it needs the room */
+  --sidebar-width: 460px;
   --strip-width: 36px;
 
   block-size: 100%;
