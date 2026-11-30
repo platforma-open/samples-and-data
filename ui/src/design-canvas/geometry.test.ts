@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Box } from "./geometry";
-import { curve, facingSides, linkEnds, pointAt, pointBox, sideEnd } from "./geometry";
+import { arrowRoom, curve, facingSides, linkEnds, pointAt, pointBox, sideEnd } from "./geometry";
 
 const box = (x: number, y: number): Box => ({ x, y, width: 160, height: 40 });
 
@@ -15,6 +15,12 @@ describe("facingSides", () => {
   test("weighs the distance by the box size, so a wide box needs more room across", () => {
     expect(facingSides(box(0, 0), box(200, 100))).toEqual(["bottom", "top"]);
     expect(facingSides(box(0, 0), box(400, 100))).toEqual(["right", "left"]);
+  });
+
+  test("joins left and right sides when an arrow has room between the boxes", () => {
+    expect(facingSides(box(0, 0), box(160 + arrowRoom, 600))).toEqual(["right", "left"]);
+    expect(facingSides(box(0, 600), box(-160 - arrowRoom, 0))).toEqual(["left", "right"]);
+    expect(facingSides(box(0, 0), box(160 + arrowRoom - 1, 600))).toEqual(["bottom", "top"]);
   });
 
   test("works for a pointer with no size", () => {
@@ -32,6 +38,11 @@ describe("sideEnd", () => {
     const points = curve(sideEnd(box(100, 100), "right"), sideEnd(box(400, 100), "left"));
     expect(pointAt(points, 0)).toEqual({ x: 260, y: 120 });
     expect(pointAt(points, 1)).toEqual({ x: 400, y: 120 });
+  });
+
+  test("a long, steep curve bulges no further out than the gap between its ends", () => {
+    const points = curve(sideEnd(box(0, 0), "right"), sideEnd(box(280, 3000), "left"));
+    expect(points.map((point) => point.x)).toEqual([160, 280, 160, 280]);
   });
 });
 

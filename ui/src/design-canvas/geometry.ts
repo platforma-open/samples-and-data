@@ -38,14 +38,18 @@ const opposite: Record<Side, Side> = {
 
 const center = (box: Box): Point => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
 
-/** The sides of two boxes that face each other, along the axis where their centers lie further apart for the boxes' size. */
+/** The free width between two boxes, in canvas pixels, that always takes an arrow side to side. */
+export const arrowRoom = 80;
+
+/** The sides of two boxes that face each other: left and right when an arrow has room between them, else along the axis where their centers lie further apart for the boxes' size. */
 export function facingSides(from: Box, to: Box): [Side, Side] {
   const start = center(from);
   const end = center(to);
   const across = (end.x - start.x) / Math.max(1, from.width + to.width);
   const down = (end.y - start.y) / Math.max(1, from.height + to.height);
+  const gapAcross = Math.abs(end.x - start.x) - (from.width + to.width) / 2;
   let side: Side = down >= 0 ? "bottom" : "top";
-  if (Math.abs(across) >= Math.abs(down)) {
+  if (gapAcross >= arrowRoom || Math.abs(across) >= Math.abs(down)) {
     side = across >= 0 ? "right" : "left";
   }
   return [side, opposite[side]];
@@ -129,11 +133,16 @@ export function linkEnds(boxes: Map<string, Box>, links: Link[]): Map<string, Li
 
 const curvePull = { least: 30, shareOfLength: 1 / 3 };
 
-/** The control points of the smooth curve from `start` to `end`. */
+/** The control points of the smooth curve from `start` to `end`; it bulges no further out than the gap between the ends. */
 export function curve(start: End, end: End): [Point, Point, Point, Point] {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
   const pull = Math.max(
     curvePull.least,
-    Math.hypot(end.x - start.x, end.y - start.y) * curvePull.shareOfLength,
+    Math.min(
+      Math.hypot(dx, dy) * curvePull.shareOfLength,
+      Math.abs(dx * start.normal.x + dy * start.normal.y),
+    ),
   );
   return [
     start,
