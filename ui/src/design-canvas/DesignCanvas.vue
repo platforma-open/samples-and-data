@@ -9,7 +9,7 @@ import type {
   NodeMouseEvent,
   Padding,
 } from "@vue-flow/core";
-import { VueFlow, useVueFlow } from "@vue-flow/core";
+import { SelectionMode, VueFlow, useVueFlow } from "@vue-flow/core";
 import { useTimeoutFn } from "@vueuse/core";
 import {
   computed,
@@ -610,6 +610,7 @@ defineExpose({
       :elements-selectable="editing"
       :elevate-nodes-on-select="false"
       :selection-key-code="editing ? true : null"
+      :selection-mode="SelectionMode.Partial"
       multi-selection-key-code="Shift"
       :pan-on-drag="editing ? [1] : true"
       pan-on-scroll
