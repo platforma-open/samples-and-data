@@ -26,6 +26,7 @@ import type { CanvasNodeData } from "./CanvasNode.vue";
 import CanvasNode from "./CanvasNode.vue";
 import type { Arrow, ArrowKind, Refusal } from "./arrows";
 import { arrowKey, arrowsOf, looseIds } from "./arrows";
+import { busyKey } from "./details";
 import type { EditResult } from "./edit";
 import {
   addNode,
@@ -357,6 +358,10 @@ const refusal = computed(() => {
 });
 
 const swapping = shallowRef<string>();
+provide(
+  busyKey,
+  computed(() => drawing.value !== undefined || swapping.value !== undefined),
+);
 
 function cancelSwap() {
   const active = swapping.value !== undefined;
@@ -534,6 +539,7 @@ defineExpose({
           :id="nodeProps.id"
           :data="nodeProps.data"
           :selected="nodeProps.selected"
+          :dragging="nodeProps.dragging"
           @rename="(name) => onRename(nodeProps.id, name)"
         />
       </template>
