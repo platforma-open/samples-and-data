@@ -21,7 +21,7 @@ describe.each(studies as unknown as Study[])("$slug", (study) => {
       expect(material.sequenced).toBe(sampleIds.includes(material.id));
       if (!material.sequenced) expect(material.id).toMatch(/^shadow-\d+$/);
       for (const parent of [material.from?.of ?? []].flat()) expect(ids.has(parent)).toBe(true);
-      if (material.from?.part === "slice") expect(material.from).not.toHaveProperty("step");
+      expect(material.from ?? {}).not.toHaveProperty("step");
     }
     const source: DesignSource = {
       sampleIds: sampleIds as DesignSource["sampleIds"],
@@ -72,10 +72,12 @@ describe("two arms off technical replicates of their input", () => {
   };
 
   test("are symmetric", () => {
+    // the unsequenced start fuses with its sequenced replicates, so both arms
+    // begin at the input pool they were taken from
     expect(shape(rows)).toEqual({
       trajectories: [
-        [["A1"], ["A2"]],
-        [["B1"], ["B2"]],
+        [["IN1", "IN2"], ["A1"], ["A2"]],
+        [["IN1", "IN2"], ["B1"], ["B2"]],
       ],
       panels: [{ reads: ["IN1", "IN2"], arms: [[["A1"]], [["B1"]]] }],
     });
@@ -86,7 +88,7 @@ describe("two arms off technical replicates of their input", () => {
   });
 });
 
-test("a pre-filled day column makes time course steps", () => {
+test("a pre-filled day column makes later steps", () => {
   const rows: Row[] = ["m1", "m2"].flatMap((mouse) =>
     ["0", "7", "14"].map((day) => ({ id: `${mouse}-d${day}`, meta: { mouse, day } })),
   );
@@ -94,7 +96,7 @@ test("a pre-filled day column makes time course steps", () => {
   expect(Object.values(design.trajectories)).toEqual(
     ["m1", "m2"].map((mouse) => ({
       positions: [[`${mouse}-d0`], [`${mouse}-d7`], [`${mouse}-d14`]],
-      steps: ["timecourse", "timecourse"],
+      steps: ["later", "later"],
       pieceOf: [null, null, null],
     })),
   );

@@ -33,20 +33,20 @@ describe("connectRefusal", () => {
   });
 
   test("allows a merge only of portions or of remade arrows", () => {
-    const pooled = draft([sample("A"), sample("C"), sample("M", { of: "A", part: "whole" })]);
+    const pooled = draft([sample("A"), sample("C"), sample("M", { of: "A", part: "portion" })]);
     expect(connectRefusal(pooled, { parent: "C", child: "M", kind: "portion" })).toBeUndefined();
     const remade = draft([sample("A"), sample("C"), sample("M", { of: "A", part: "remade" })]);
     expect(connectRefusal(remade, { parent: "C", child: "M", kind: "remade" })).toBeUndefined();
     expect(connectRefusal(chain, { parent: "C", child: "B", kind: "slice" })).toBe("mix");
-    const later = draft([sample("A"), sample("M", { of: "A", part: "whole", step: "round" })]);
-    expect(connectRefusal(later, { parent: "C", child: "M", kind: "round" })).toBe("mix");
+    const later = draft([sample("A"), sample("M", { of: "A", part: "later" })]);
+    expect(connectRefusal(later, { parent: "C", child: "M", kind: "later" })).toBe("mix");
   });
 
   test("finds a cycle through a merge", () => {
     const merged = draft([
       sample("A"),
       sample("B"),
-      sample("M", { of: ["A", "B"], part: "whole" }),
+      sample("M", { of: ["A", "B"], part: "portion" }),
       sample("N", { of: "M", part: "slice" }),
     ]);
     expect(connectRefusal(merged, { parent: "N", child: "B", kind: "slice" })).toBe("cycle");

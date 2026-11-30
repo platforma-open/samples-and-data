@@ -195,7 +195,7 @@
         "~START#1~~START#1|round=1|target=B": {
           "from": {
             "of": "~START#1",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "B_R1": {
@@ -221,7 +221,7 @@
         "~START#1~~START#1|round=2|target=Control": {
           "from": {
             "of": "~START#1",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "DE": {
@@ -260,7 +260,7 @@
         "~START#1~~START#1|round=1|target=B": {
           "from": {
             "of": "~START#1",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "B_R1": {
@@ -286,7 +286,7 @@
         "~START#1~~START#1|round=2|target=Control": {
           "from": {
             "of": "~START#1",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "DE": {
@@ -492,7 +492,7 @@
         "~START#1~~START#1||conc_nM=1": {
           "from": {
             "of": "~START#1",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "s010_b1": {
@@ -538,7 +538,7 @@
         "~START#1~~START#1||conc_nM=10": {
           "from": {
             "of": "~START#1",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "s100_b1": {
@@ -584,7 +584,7 @@
         "~START#1~~START#1||conc_nM=100": {
           "from": {
             "of": "~START#1",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "s999_b1": {
@@ -673,7 +673,7 @@
         "~START#1~~START#1||conc_nM=1": {
           "from": {
             "of": "~START#1",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "s010_b1": {
@@ -719,7 +719,7 @@
         "~START#1~~START#1||conc_nM=10": {
           "from": {
             "of": "~START#1",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "s100_b1": {
@@ -765,7 +765,7 @@
         "~START#1~~START#1||conc_nM=100": {
           "from": {
             "of": "~START#1",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "s999_b1": {
@@ -1000,7 +1000,7 @@
         "dep": {
           "from": {
             "of": "~copies-of-dep#2",
-            "part": "whole"
+            "part": "portion"
           },
           "meta": {
             "round": "2",
@@ -1010,7 +1010,7 @@
         "str": {
           "from": {
             "of": "~copies-of-dep#2",
-            "part": "whole"
+            "part": "portion"
           },
           "meta": {
             "round": "2",
@@ -1061,7 +1061,7 @@
         "R1~R1|round=3|": {
           "from": {
             "of": "R1",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "R3": {
@@ -1169,7 +1169,7 @@
         "~START#1~selected@~START#1": {
           "from": {
             "of": "~START#1",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "~generation-selected#2": {
@@ -1234,7 +1234,7 @@
         "~START#1~~START#1|round=1|generation=V3,chemistry=NNK": {
           "from": {
             "of": "~START#1",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "V3_R1": {
@@ -1480,7 +1480,7 @@
         "LIB~LIB|round=1|antigen=UCHT1,conc_nM=250": {
           "from": {
             "of": "LIB",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "B_R1": {
@@ -1530,7 +1530,7 @@
         "LIB~LIB|round=1|antigen=UCHT1,conc_nM=1": {
           "from": {
             "of": "LIB",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "C_R1": {
@@ -1655,7 +1655,7 @@
         "LIB~LIB|round=1|antigen=UCHT1,conc_nM=250": {
           "from": {
             "of": "LIB",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "B_R1": {
@@ -1705,7 +1705,7 @@
         "LIB~LIB|round=1|antigen=UCHT1,conc_nM=1": {
           "from": {
             "of": "LIB",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "C_R1": {
@@ -1767,7 +1767,7 @@
         "A_R4~A_R4|round=5|conc_nM=250,gate=generous": {
           "from": {
             "of": "A_R4",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "A_gen": {
@@ -2194,7 +2194,7 @@
         "exp_B1~exp_B1||antigen_conc_M=1e-6": {
           "from": {
             "of": "exp_B1",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "c2_B1": {
@@ -2210,7 +2210,7 @@
         "exp_B2~exp_B2||antigen_conc_M=1e-6": {
           "from": {
             "of": "exp_B2",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "c2_B2": {
@@ -2226,7 +2226,7 @@
         "exp_B3~exp_B3||antigen_conc_M=1e-6": {
           "from": {
             "of": "exp_B3",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "c2_B3": {
@@ -2242,7 +2242,7 @@
         "exp_B4~exp_B4||antigen_conc_M=1e-6": {
           "from": {
             "of": "exp_B4",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "c2_B4": {
@@ -2258,7 +2258,7 @@
         "exp_B1~exp_B1||antigen_conc_M=1e-7": {
           "from": {
             "of": "exp_B1",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "c3_B1": {
@@ -2274,7 +2274,7 @@
         "exp_B2~exp_B2||antigen_conc_M=1e-7": {
           "from": {
             "of": "exp_B2",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "c3_B2": {
@@ -2290,7 +2290,7 @@
         "exp_B3~exp_B3||antigen_conc_M=1e-7": {
           "from": {
             "of": "exp_B3",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "c3_B3": {
@@ -2306,7 +2306,7 @@
         "exp_B4~exp_B4||antigen_conc_M=1e-7": {
           "from": {
             "of": "exp_B4",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "c3_B4": {
@@ -2322,7 +2322,7 @@
         "exp_B1~exp_B1||antigen_conc_M=1e-8": {
           "from": {
             "of": "exp_B1",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "c4_B1": {
@@ -2338,7 +2338,7 @@
         "exp_B2~exp_B2||antigen_conc_M=1e-8": {
           "from": {
             "of": "exp_B2",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "c4_B2": {
@@ -2354,7 +2354,7 @@
         "exp_B3~exp_B3||antigen_conc_M=1e-8": {
           "from": {
             "of": "exp_B3",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "c4_B3": {
@@ -2370,7 +2370,7 @@
         "exp_B4~exp_B4||antigen_conc_M=1e-8": {
           "from": {
             "of": "exp_B4",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "c4_B4": {
@@ -2386,7 +2386,7 @@
         "exp_B1~exp_B1||antigen_conc_M=1e-9": {
           "from": {
             "of": "exp_B1",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "c5_B1": {
@@ -2402,7 +2402,7 @@
         "exp_B2~exp_B2||antigen_conc_M=1e-9": {
           "from": {
             "of": "exp_B2",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "c5_B2": {
@@ -2461,7 +2461,7 @@
         "~START#1~~START#1||antigen_conc_M=1e-6": {
           "from": {
             "of": "~START#1",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "c2_B1": {
@@ -2507,7 +2507,7 @@
         "~START#1~~START#1||antigen_conc_M=1e-7": {
           "from": {
             "of": "~START#1",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "c3_B1": {
@@ -2553,7 +2553,7 @@
         "~START#1~~START#1||antigen_conc_M=1e-8": {
           "from": {
             "of": "~START#1",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "c4_B1": {
@@ -2599,7 +2599,7 @@
         "~START#1~~START#1||antigen_conc_M=1e-9": {
           "from": {
             "of": "~START#1",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "c5_B1": {
@@ -2625,7 +2625,7 @@
         "~START#1~~START#1||antigen_conc_M=0": {
           "from": {
             "of": "~START#1",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "exp_B1": {
@@ -3008,7 +3008,7 @@
         "c1_B1~c1_B1||antigen_conc_nM=60": {
           "from": {
             "of": "c1_B1",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "c3_B1": {
@@ -3026,7 +3026,7 @@
         "c1_B2~c1_B2||antigen_conc_nM=60": {
           "from": {
             "of": "c1_B2",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "c3_B2": {
@@ -3044,7 +3044,7 @@
         "c1_B3~c1_B3||antigen_conc_nM=60": {
           "from": {
             "of": "c1_B3",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "c3_B3": {
@@ -3062,7 +3062,7 @@
         "c1_B4~c1_B4||antigen_conc_nM=60": {
           "from": {
             "of": "c1_B4",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "c3_B4": {
@@ -3080,7 +3080,7 @@
         "c1_B1~c1_B1||antigen_conc_nM=1500": {
           "from": {
             "of": "c1_B1",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "c4_B1": {
@@ -3098,7 +3098,7 @@
         "c1_B2~c1_B2||antigen_conc_nM=1500": {
           "from": {
             "of": "c1_B2",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "c4_B2": {
@@ -3116,7 +3116,7 @@
         "c1_B3~c1_B3||antigen_conc_nM=1500": {
           "from": {
             "of": "c1_B3",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "c4_B3": {
@@ -3134,7 +3134,7 @@
         "c1_B4~c1_B4||antigen_conc_nM=1500": {
           "from": {
             "of": "c1_B4",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "c4_B4": {
@@ -3155,7 +3155,7 @@
         "S1_IN": {
           "from": {
             "of": "~START#1",
-            "part": "whole"
+            "part": "portion"
           },
           "meta": {
             "stage": "1",
@@ -3231,7 +3231,7 @@
         "~stage=2#2~~stage=2#2||antigen_conc_nM=2.5": {
           "from": {
             "of": "~stage=2#2",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "c2_B1": {
@@ -3285,7 +3285,7 @@
         "~stage=2#2~~stage=2#2||antigen_conc_nM=60": {
           "from": {
             "of": "~stage=2#2",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "c3_B1": {
@@ -3339,7 +3339,7 @@
         "~stage=2#2~~stage=2#2||antigen_conc_nM=1500": {
           "from": {
             "of": "~stage=2#2",
-            "part": "whole"
+            "part": "portion"
           }
         },
         "c4_B1": {

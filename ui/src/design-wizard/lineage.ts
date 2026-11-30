@@ -130,9 +130,9 @@ function oneCutPerParent(materials: Materials): Materials {
       if (material.from === undefined) {
         return [[id, material]];
       }
-      const { split, step, ...from } = material.from;
+      const { split, ...from } = material.from;
       if (from.part !== "slice") {
-        return [[id, { ...material, from: { ...from, ...(step !== undefined && { step }) } }]];
+        return [[id, { ...material, from }]];
       }
       if (Array.isArray(from.of)) {
         return [[id, { ...material, from }]];
@@ -151,7 +151,7 @@ function oneCutPerParent(materials: Materials): Materials {
         return [piece];
       }
       aliquots.add(aliquot);
-      return [[aliquot, { from: { of: parent, part: "whole" } }], piece];
+      return [[aliquot, { from: { of: parent, part: "portion" } }], piece];
     }),
   );
 }
@@ -243,7 +243,7 @@ export function buildB(table: Table, cfg: ConfigB, trace?: Trace): StudySpec {
     if (own.length) {
       root = own[0]!;
       sample(root, null);
-      for (const extra of own.slice(1)) sample(extra, { of: root, part: "whole" });
+      for (const extra of own.slice(1)) sample(extra, { of: root, part: "portion" });
     } else {
       root = virtual(`root:${gkey}`, null, sources.length ? `start.${gkey}` : "START");
     }
@@ -438,10 +438,11 @@ export function buildB(table: Table, cfg: ConfigB, trace?: Trace): StudySpec {
 
       const stepEdge = (of: string, split: string): From => {
         const col = cfg.columns[step!.col]!;
-        const s = col.step ?? "round";
+        // a collected column moves the whole material on; `none` means nothing happened
+        // between the values, so the child is a portion rather than a later state
         if ((col.part ?? "slice") === "whole")
-          return { of, part: "whole", ...(s !== "none" ? { step: s } : {}) };
-        return { of, part: "slice", split, ...(s !== "none" ? { step: s } : {}) };
+          return { of, part: (col.step ?? "round") === "none" ? "portion" : "later" };
+        return { of, part: "slice", split };
       };
 
       // a line that was never sequenced: walk it, and take the sample off it
@@ -451,8 +452,11 @@ export function buildB(table: Table, cfg: ConfigB, trace?: Trace): StudySpec {
         for (let i = step.from === undefined ? 0 : pos(c, step.from) + 1; i <= upto; i += 1) {
           const at = orders.get(c)![i]!;
           const kk = `${cur}|spine:${c}=${at}`;
-          // the subject only aged; it is not a step of a series (no `step`), as the true graphs write it
-          const { step: _, ...edge } = stepEdge(cur, kk);
+          // the subject only aged; it is not a step of a series, as the true graphs
+          // write it, so a `later` edge drops back to a plain portion
+          const stepped = stepEdge(cur, kk);
+          const edge =
+            stepped.part === "later" ? { ...stepped, part: "portion" as const } : stepped;
           cur = virtual(kk, edge, `${c}=${at}`);
         }
         step = null;
@@ -522,7 +526,7 @@ export function buildB(table: Table, cfg: ConfigB, trace?: Trace): StudySpec {
         let e: From;
         const splitHere = splitName();
         if (op.kind === "pre" || (op.kind === "copy" && !(key.length || step))) {
-          e = { of: cur, part: "whole" };
+          e = { of: cur, part: "portion" };
         } else if (op.kind === "copy") {
           // something must be cut before a copy can be taken of it
           const split = splitName();
@@ -530,12 +534,12 @@ export function buildB(table: Table, cfg: ConfigB, trace?: Trace): StudySpec {
           cur = virtual(`${cur}|cut:${split}`, e, "cut");
           key = [];
           step = null;
-          e = { of: cur, part: "whole" };
+          e = { of: cur, part: "portion" };
         } else {
           const split = splitName();
           e = step ? stepEdge(cur, split) : { of: cur, part: "slice", split };
-          if (e.part === "whole")
-            e = { of: cur, part: "slice", split, ...(e.step ? { step: e.step } : {}) };
+          // this op is a cut, so a collected column's edge becomes the cut itself
+          if (e.part !== "slice") e = { of: cur, part: "slice", split };
           key = [];
           step = null;
         }
@@ -549,7 +553,7 @@ export function buildB(table: Table, cfg: ConfigB, trace?: Trace): StudySpec {
       }
       if (step) return stepEdge(cur, splitName());
       if (key.length) return { of: cur, part: "slice", split: splitName() };
-      return { of: cur, part: "whole" }; // nothing changed: a copy
+      return { of: cur, part: "portion" }; // nothing changed: a copy
     };
 
     const done = new Set<string>();
@@ -563,7 +567,7 @@ export function buildB(table: Table, cfg: ConfigB, trace?: Trace): StudySpec {
         sample(node.id, from);
       } else {
         materials[node.id] = { from };
-        for (const m of node.members) sample(m, { of: node.id, part: "whole" });
+        for (const m of node.members) sample(m, { of: node.id, part: "portion" });
       }
     };
     for (const node of nodes) build(node);

@@ -51,11 +51,12 @@ export function inferTensors(graph: Graph): Tensors & { sources: TensorSources }
 
       const cut = cut_of[current]!;
       if (cut.length > 1) partitions.push({ parent: current, pieces: cut });
+      // a `portion` or `later` child still holds material from current, so its cut is
+      // an arm here too, with current as the shared reference
       const aliquotCuts = children[current]!.filter(
         (portion) =>
           parents[portion]!.length === 1 &&
-          edge(current, portion).part === "whole" &&
-          edge(current, portion).step === undefined &&
+          (edge(current, portion).part === "portion" || edge(current, portion).part === "later") &&
           cut_of[portion]!.length > 0,
       );
       const arms = new Map(
@@ -130,7 +131,8 @@ export function inferTensors(graph: Graph): Tensors & { sources: TensorSources }
       if (parent === null) {
         return null;
       }
-      if (sequenced_in(class_of[parent]!).length > 0) {
+      // a portion edge stays inside start's own class, so keep walking until we leave it
+      if (class_of[parent]! !== class_of[start]! && sequenced_in(class_of[parent]!).length > 0) {
         return { above: class_of[parent]!, piece: is_piece(start) };
       }
       current = parent;
@@ -168,17 +170,15 @@ export function inferTensors(graph: Graph): Tensors & { sources: TensorSources }
   }
   for (const members of live) if (position_above.get(members) === null) walk(members, [members]);
 
-  // a material with no reads of its own is read through its unmarked whole
-  // children: portions of it at the same moment (lanes, captures, aliquots)
+  // a material with no reads of its own is still read through its portions (lanes,
+  // captures, aliquots), which its class already holds, except for a portion child
+  // that anchors a cut of its own and so stays a material in its own right
   function reads_of(material: string): string[] {
     const own = sequenced_in(class_of[material]!);
     if (own.length > 0) return own;
     return sequenced_in(
       children[material]!.filter(
-        (child) =>
-          parents[child]!.length === 1 &&
-          edge(material, child).part === "whole" &&
-          !edge(material, child).step,
+        (child) => parents[child]!.length === 1 && edge(material, child).part === "portion",
       ),
     );
   }

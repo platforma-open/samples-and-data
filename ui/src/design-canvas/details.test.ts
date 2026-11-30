@@ -17,7 +17,7 @@ const draft = {
     {
       id: "a2",
       sequenced: true,
-      from: { of: "a1", part: "whole" as const, step: "round" as const },
+      from: { of: "a1", part: "later" as const },
     },
   ],
 };
@@ -60,10 +60,10 @@ describe("distinctPairs", () => {
           level(at + 1).map((id) => ({
             id,
             sequenced: false,
-            from: { of: level(at), part: "whole" as const },
+            from: { of: level(at), part: "portion" as const },
           })),
         ).flat(),
-        { id: "a2", sequenced: true, from: { of: level(depth), part: "whole" as const } },
+        { id: "a2", sequenced: true, from: { of: level(depth), part: "portion" as const } },
       ],
     };
     const latticeIds = ["a1", "left0", "right0", ...lattice.materials.map((item) => item.id)];
@@ -73,7 +73,7 @@ describe("distinctPairs", () => {
         ...level(0).map((id) => ({
           id,
           sequenced: false,
-          from: { of: "a1", part: "whole" as const },
+          from: { of: "a1", part: "portion" as const },
         })),
       ],
     };
@@ -98,7 +98,7 @@ describe("distinctPairs", () => {
       materials: chainIds.slice(1).map((id, at) => ({
         id,
         sequenced: true,
-        from: { of: chainIds[at]!, part: "whole" as const },
+        from: { of: chainIds[at]!, part: "portion" as const },
       })),
     };
     for (const [shape, shapeIds] of [
@@ -114,7 +114,7 @@ describe("distinctPairs", () => {
   test("compares roots of one part with each other", () => {
     const merged = {
       materials: [
-        { id: "pool", sequenced: false, from: { of: ["a1", "b1"], part: "whole" as const } },
+        { id: "pool", sequenced: false, from: { of: ["a1", "b1"], part: "portion" as const } },
       ],
     };
     const pairs = distinctPairs(merged, ["a1", "b1", "pool"], meta, columns);
@@ -129,7 +129,7 @@ describe("distinctPairs", () => {
     const through = {
       materials: [
         { id: "gate", sequenced: false, from: { of: "lib", part: "slice" as const } },
-        { id: "a1", sequenced: true, from: { of: "gate", part: "whole" as const } },
+        { id: "a1", sequenced: true, from: { of: "gate", part: "portion" as const } },
         { id: "a2", sequenced: true, from: { of: ["a1", "b1"], part: "remade" as const } },
       ],
     };

@@ -30,10 +30,7 @@ export function wizardTable(
   };
 }
 
-const edge = (from: FromSpec): DesignEdge =>
-  from.part === "whole"
-    ? { part: "whole", ...(from.step !== undefined && { step: from.step }) }
-    : { part: from.part };
+const edge = (from: FromSpec): DesignEdge => ({ part: from.part });
 
 /** The wizard's graph as stored materials: samples keep their ids, other nodes become shadows. */
 export function designMaterials(spec: StudySpec): DesignMaterial[] {
