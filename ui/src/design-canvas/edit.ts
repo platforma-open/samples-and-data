@@ -64,16 +64,16 @@ export function disconnect(draft: DesignDraft, parent: string, child: string): D
   if (!current.includes(parent)) {
     return draft;
   }
-  const cut = withParents(
+  const trimmed = withParents(
     draft,
     child,
     current.filter((id) => id !== parent),
     kindInto(draft, child),
   );
-  const pieces = (cut.pieceOrder[parent] ?? []).filter((id) => id !== child);
-  const { [parent]: _, ...otherPieces } = cut.pieceOrder;
+  const pieces = (trimmed.pieceOrder[parent] ?? []).filter((id) => id !== child);
+  const { [parent]: _, ...otherPieces } = trimmed.pieceOrder;
   return {
-    ...cut,
+    ...trimmed,
     pieceOrder: pieces.length === 0 ? otherPieces : { ...otherPieces, [parent]: pieces },
   };
 }
@@ -161,20 +161,20 @@ export function remove(draft: DesignDraft, ids: Set<string>): DesignDraft {
   if (gone.size === 0) {
     return draft;
   }
-  const cut = removeArrows(
+  const trimmed = removeArrows(
     draft,
     arrowsOf(draft).filter((arrow) => gone.has(arrow.parent) || gone.has(arrow.child)),
   );
   return {
-    ...cut,
-    materials: cut.materials.filter((material) => !gone.has(material.id)),
-    layout: cut.layout.filter((place) => !gone.has(place.id)),
+    ...trimmed,
+    materials: trimmed.materials.filter((material) => !gone.has(material.id)),
+    layout: trimmed.layout.filter((place) => !gone.has(place.id)),
     pieceOrder: Object.fromEntries(
-      Object.entries(cut.pieceOrder)
+      Object.entries(trimmed.pieceOrder)
         .filter(([parent]) => !gone.has(parent))
         .map(([parent, order]) => [parent, order.filter((id) => !gone.has(id))]),
     ),
-    partOrder: cut.partOrder.filter((id) => !gone.has(id)),
+    partOrder: trimmed.partOrder.filter((id) => !gone.has(id)),
   };
 }
 

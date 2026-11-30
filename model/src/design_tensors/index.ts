@@ -46,8 +46,8 @@ export type TensorJson =
       type: "panel";
       /** `material` is the anchor's material id. */
       anchor: { material: string; reads: string[] };
-      /** One arm per cut, `cut` the material cut; `trajectories` are the trajectories through it. */
-      arms: { cut: string; positions: string[][]; trajectories: string[] }[];
+      /** One arm per separation; `material` is the one that was cut, as `anchor.material` is. */
+      arms: { material: string; positions: string[][]; trajectories: string[] }[];
     });
 
 export type DesignPosition = string[];
@@ -62,8 +62,8 @@ export type DesignPartition = { positions: DesignPosition[] };
 export type DesignPanel = {
   /** `material` is the anchor's material id; its name is in `labels.materials`. */
   anchor: { material: string; reads: DesignPosition };
-  /** One arm per cut, `cut` the material cut; `trajectories` are ids in `trajectories`. */
-  arms: { cut: string; positions: DesignPosition[]; trajectories: string[] }[];
+  /** One arm per separation; `material` is the one that was cut. `trajectories` are ids in `trajectories`. */
+  arms: { material: string; positions: DesignPosition[]; trajectories: string[] }[];
 };
 export type DesignRecurrence = { positions: DesignPosition[] };
 /** Everything meant for a reader. Nothing here changes a number, so a rename stops at this section. */
@@ -177,10 +177,10 @@ export function draftMaterials(draft: DesignDraft, sampleIds: Set<string>): Desi
     .toSorted((left, right) => naturalCompare(left.id, right.id));
 }
 
-/** The materials behind the orders a user can change, in the order shown: pieces by the material cut, the material cut by partition id, and each recurrence part's members. */
+/** The materials behind the orders a user can change, in the order shown: a cut material's pieces, the material each partition cut, and each recurrence part's members. */
 export type DesignOrder = {
   pieces: Record<string, string[]>;
-  cuts: Record<string, string>;
+  cutMaterial: Record<string, string>;
   parts: string[][];
 };
 
@@ -298,14 +298,15 @@ function orderTensors(
   const panels = derived.panels
     .map((panel) => {
       const arms = Object.entries(panel.arms)
-        .map(([cut, positions]) => ({
-          cut,
+        .map(([material, positions]) => ({
+          material,
           positions: positions.map(sortPosition),
           holding: holding(positions),
         }))
         .sort(
           (left, right) =>
-            byMaterials(left.holding, right.holding) || order.materials(left.cut, right.cut),
+            byMaterials(left.holding, right.holding) ||
+            order.materials(left.material, right.material),
         );
       return {
         anchor: panel.anchor,
@@ -348,7 +349,7 @@ function orderTensors(
       panels: panels.map((panel) => ({
         anchor: panel.anchor,
         reads: panel.reads,
-        arms: Object.fromEntries(panel.arms.map((arm) => [arm.cut, arm.positions])),
+        arms: Object.fromEntries(panel.arms.map((arm) => [arm.material, arm.positions])),
       })),
       recurrences: parts.length > 0 ? [parts.map((part) => part.position)] : [],
     },
@@ -360,7 +361,7 @@ function orderTensors(
           partition.pieces.map((piece) => piece.piece),
         ]),
       ),
-      cuts: Object.fromEntries(
+      cutMaterial: Object.fromEntries(
         partitions.map((partition, at) => [ids.partitions[at]!, partition.parent]),
       ),
       parts: parts.map((part) => part.members),
@@ -398,7 +399,7 @@ function toJson(
 
   const panels = tensors.panels.map((panel, at) => {
     const id = ids.panels[at]!;
-    const arms = Object.entries(panel.arms).map(([cut, positions]) => {
+    const arms = Object.entries(panel.arms).map(([material, positions]) => {
       const keys = new Set(
         positions.filter((position) => position.length > 0).map((position) => key(position)),
       );
@@ -407,7 +408,7 @@ function toJson(
           trajectory.positions.some((position) => keys.has(key(position))),
         )
         .map(([trajectoryId]) => trajectoryId);
-      return { cut, positions, trajectories: through };
+      return { material, positions, trajectories: through };
     });
     return [
       id,

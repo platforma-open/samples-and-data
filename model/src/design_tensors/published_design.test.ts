@@ -62,7 +62,7 @@ describe("a cut", () => {
     );
     expect(design.partitions["partition:P"]!.positions).toEqual([["b10"], ["b1"], ["b2"]]);
     expect(order.pieces).toEqual({ P: ["b10", "b1", "b2"] });
-    expect(order.cuts).toEqual({ "partition:P": "P" });
+    expect(order.cutMaterial).toEqual({ "partition:P": "P" });
   });
 });
 
@@ -85,7 +85,7 @@ describe("a panel", () => {
     expect(Object.keys(design.panels)).toEqual(["panel:LIB"]);
     const panel = design.panels["panel:LIB"]!;
     expect(panel.anchor.material).toBe("LIB");
-    expect(panel.arms.map((arm) => [arm.cut, arm.positions])).toEqual([
+    expect(panel.arms.map((arm) => [arm.material, arm.positions])).toEqual([
       ["LIB", [["A"]]],
       ["ALQ", [["B"], ["C"]]],
       ["ALQ2", [["D"]]],
@@ -231,7 +231,7 @@ describe("an aliquot with its own cut", () => {
       [["IN1", "IN2"], ["B1"], ["B2"]],
     ]);
     expect(design.panels["panel:P"]!.anchor.reads).toEqual(["IN1", "IN2"]);
-    expect(design.panels["panel:P"]!.arms.map((arm) => [arm.cut, arm.positions])).toEqual([
+    expect(design.panels["panel:P"]!.arms.map((arm) => [arm.material, arm.positions])).toEqual([
       ["P", [["A1"]]],
       ["ALQ", [["B1"]]],
     ]);

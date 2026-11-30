@@ -124,14 +124,14 @@ describe.each(studies)("$slug", (study) => {
     for (const [at, panel] of derived.labelled.panels.entries()) {
       const json = derived.json[panelIds[at]!]!;
       if (json.type !== "panel") throw new Error("not a panel");
-      const cuts = Object.keys(panel.panel.arms);
+      const armMaterials = Object.keys(panel.panel.arms);
       for (const [slot, arm] of json.arms.entries())
         for (const axis of json.label.axes) {
           // the published label keeps one of the axes STEP 3 found, so match it by its columns
           const raw = panel.label.axes.find(
             (column) => column.cols.join("\u0000") === axis.cols.join("\u0000"),
           );
-          expect(axis.values[slot]).toEqual(raw!.values[cuts.indexOf(arm.cut)]);
+          expect(axis.values[slot]).toEqual(raw!.values[armMaterials.indexOf(arm.material)]);
         }
     }
 

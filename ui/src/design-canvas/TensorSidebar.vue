@@ -37,7 +37,7 @@ type Item = {
   row: TensorRow;
   title: string;
   members: string[];
-  cut: string | undefined;
+  cutMaterial: string | undefined;
   order: string[][] | undefined;
 };
 
@@ -47,8 +47,8 @@ const items = computed<Item[]>(() => {
     return [];
   }
   return designTensorRows(derived, props.sampleLabels).map((row) => {
-    const cut = derived.order.cuts[row.id];
-    const pieces = cut === undefined ? undefined : derived.order.pieces[cut];
+    const cutMaterial = derived.order.cutMaterial[row.id];
+    const pieces = cutMaterial === undefined ? undefined : derived.order.pieces[cutMaterial];
     const order = row.type === "recurrence" ? derived.order.parts : pieces?.map((piece) => [piece]);
     const names = row.groups.map((group) => group.name);
     let title = names.join(" · ");
@@ -57,7 +57,7 @@ const items = computed<Item[]>(() => {
     } else if (row.type === "recurrence") {
       title = countOf(names.length, "part");
     }
-    return { row, title, members: [...row.members, ...(order?.flat() ?? [])], cut, order };
+    return { row, title, members: [...row.members, ...(order?.flat() ?? [])], cutMaterial, order };
   });
 });
 
@@ -91,8 +91,8 @@ function drop(item: Item, to: number) {
   const next = moved.toSpliced(to, 0, item.order[current.from]!);
   if (item.row.type === "recurrence") {
     emit("orderParts", next);
-  } else if (item.cut !== undefined) {
-    emit("orderPieces", item.cut, next.flat());
+  } else if (item.cutMaterial !== undefined) {
+    emit("orderPieces", item.cutMaterial, next.flat());
   }
 }
 </script>
