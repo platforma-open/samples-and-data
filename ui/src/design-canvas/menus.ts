@@ -1,4 +1,5 @@
 import type { ArrowKind } from "./arrows";
+import { arrowKinds } from "./arrows";
 import { tools } from "./tools";
 
 /** One action of a canvas context menu; `checked` marks the current choice. */
@@ -15,14 +16,11 @@ export function arrowMenu(
     { items: [{ text: "Reverse", run: actions.reverse }] },
     {
       title: "Change to",
-      items: tools
-        .map((item) => (item.tool === "pointer" ? undefined : { ...item, tool: item.tool }))
-        .filter((item) => item !== undefined)
-        .map((item) => ({
-          text: item.name,
-          checked: item.tool === kind,
-          run: () => actions.setKind(item.tool),
-        })),
+      items: arrowKinds.map((option) => ({
+        text: tools.find((item) => item.tool === option)!.name,
+        checked: option === kind,
+        run: () => actions.setKind(option),
+      })),
     },
     { items: [{ text: "Delete", run: actions.remove }] },
   ];

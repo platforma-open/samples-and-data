@@ -102,7 +102,6 @@ export function linkEnds(boxes: Map<string, Box>, links: Link[]): Map<string, Li
     .flat();
   const placed = Map.groupBy(slots, (slot) => `${slot.node}\n${slot.side}`)
     .values()
-    .toArray()
     .flatMap((shared) => {
       const along = (slot: (typeof shared)[number]) =>
         slot.side === "left" || slot.side === "right" ? slot.toward.y : slot.toward.x;

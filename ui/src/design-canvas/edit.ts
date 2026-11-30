@@ -58,10 +58,24 @@ export function connect(draft: DesignDraft, arrow: Arrow): EditResult {
   };
 }
 
-/** Removes one arrow. */
+/** Removes one arrow, and the child from the parent's piece order; a missing arrow changes nothing. */
 export function disconnect(draft: DesignDraft, parent: string, child: string): DesignDraft {
-  const parents = parentsOf(draft, child).filter((id) => id !== parent);
-  return withParents(draft, child, parents, kindInto(draft, child));
+  const current = parentsOf(draft, child);
+  if (!current.includes(parent)) {
+    return draft;
+  }
+  const cut = withParents(
+    draft,
+    child,
+    current.filter((id) => id !== parent),
+    kindInto(draft, child),
+  );
+  const pieces = (cut.pieceOrder[parent] ?? []).filter((id) => id !== child);
+  const { [parent]: _, ...otherPieces } = cut.pieceOrder;
+  return {
+    ...cut,
+    pieceOrder: pieces.length === 0 ? otherPieces : { ...otherPieces, [parent]: pieces },
+  };
 }
 
 /** Changes the kind of every arrow into `child`; they share one stored step. The same kind changes nothing. */
@@ -164,8 +178,11 @@ export function remove(draft: DesignDraft, ids: Set<string>): DesignDraft {
   };
 }
 
-/** Swaps two nodes: each takes the other's arrows and place. */
+/** Swaps two nodes: each takes the other's arrows and place. A node swapped with itself changes nothing. */
 export function swap(draft: DesignDraft, first: string, second: string): DesignDraft {
+  if (first === second) {
+    return draft;
+  }
   const other = (id: string) => (id === first ? second : id === second ? first : id);
   const fromOf = new Map(draft.materials.map((material) => [material.id, material.from]));
   const materialOf = (id: string): DesignMaterial =>

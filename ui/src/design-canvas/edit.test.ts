@@ -148,6 +148,18 @@ describe("edits", () => {
     expect(rename(chain, "A", "")).toBe(chain);
     expect(drawn(setKind(chain, "B", "slice"))).toBe(chain);
     expect(remove(chain, new Set(["C"]))).toBe(chain);
+    expect(swap(chain, "A", "A")).toBe(chain);
+    expect(disconnect(chain, "C", "B")).toBe(chain);
+    expect(disconnect(chain, "B", "A")).toBe(chain);
+  });
+
+  test("disconnect and reattach take the child out of its old parent's piece order", () => {
+    const fan = drawn(connect(chain, { parent: "A", child: "C", kind: "slice" }));
+    const ordered = { ...fan, pieceOrder: { A: ["C", "B"] } };
+    expect(disconnect(ordered, "A", "B").pieceOrder).toEqual({ A: ["C"] });
+    expect(disconnect(disconnect(ordered, "A", "B"), "A", "C").pieceOrder).toEqual({});
+    const moved = drawn(reattach(ordered, { parent: "A", child: "B" }, "parent", "C"));
+    expect(moved.pieceOrder).toEqual({ A: ["C"] });
   });
 
   test("remove deletes an unsequenced node with its arrows and keeps a sample", () => {
