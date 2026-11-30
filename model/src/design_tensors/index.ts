@@ -46,41 +46,29 @@ export type TensorJson =
       arms: { material: string; positions: string[][]; trajectories: string[] }[];
     });
 
-export type DesignPosition = string[];
-export type DesignTrajectory = {
-  positions: DesignPosition[];
-  /** Per position, the id in `partitions` it is a piece of. */
-  pieceOf: (string | null)[];
-};
-export type DesignPartition = { positions: DesignPosition[] };
-export type DesignPanel = {
-  /** `material` is the anchor's material id; its name is in `labels.materials`. */
-  anchor: { material: string; reads: DesignPosition };
-  /** One arm per separation; `material` is the one that was cut. `trajectories` are ids in `trajectories`. */
-  arms: { material: string; positions: DesignPosition[]; trajectories: string[] }[];
-};
-export type DesignRecurrence = { positions: DesignPosition[] };
-/** Everything meant for a reader. Nothing here changes a number, so a rename stops at this section. */
-export type DesignLabels = {
-  /** Material id -> the name the design gives it, where it has one. */
-  materials: Record<string, string>;
-  trajectories: Record<string, Label>;
-  partitions: Record<string, Label>;
-  panels: Record<string, Label>;
-  recurrence?: Label;
-};
-/** One experiment design, the whole of it, as it lives in the result pool. */
-export type ExperimentDesignData = {
-  schemaVersion: 1;
-  trajectories: Record<string, DesignTrajectory>;
-  partitions: Record<string, DesignPartition>;
-  panels: Record<string, DesignPanel>;
-  recurrence: DesignRecurrence | null;
-  labels: DesignLabels;
+// The published shapes belong to the SDK, so every block reads one design the same way.
+// Re-exported because this module is what the block's own UI imports from.
+import type {
+  DesignLabels,
+  DesignPanel,
+  DesignPartition,
+  DesignPosition,
+  DesignRecurrence,
+  DesignTrajectory,
+  ExperimentDesignData,
+} from "@platforma-sdk/model";
+export type {
+  DesignLabels,
+  DesignPanel,
+  DesignPartition,
+  DesignPosition,
+  DesignRecurrence,
+  DesignTrajectory,
+  ExperimentDesignData,
 };
 
 /** The spec the design is published under. */
-export const DESIGN_OBJECT_NAME = "pl7.app/design";
+export { EXPERIMENT_DESIGN_NAME as DESIGN_OBJECT_NAME } from "@platforma-sdk/model";
 
 /** The block data the derivation reads. */
 export type DesignSource = {
