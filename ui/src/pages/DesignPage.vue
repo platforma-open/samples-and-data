@@ -160,6 +160,15 @@ async function fitShown() {
   });
 }
 
+let fittedOnce = false;
+
+function onMeasured() {
+  if (!fittedOnce || wizardOpen.value) {
+    fittedOnce = true;
+    void fitShown();
+  }
+}
+
 function setAnswers(answers: DesignWizardAnswers) {
   wizard.value = answers;
   try {
@@ -405,7 +414,7 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
             @change="design.edit"
             @arrange="design.arrange"
             @select="(ids) => (selected = new Set(ids))"
-            @measured.once="fitShown"
+            @measured="onMeasured"
           />
           <div ref="searchBox" :class="styles.search">
             <PlSearchField
@@ -491,7 +500,7 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 
 .loose {
   margin-inline-start: 8px;
-  color: var(--txt-03);
+  color: var(--txt-02);
   font-size: 12px;
 }
 
