@@ -25,8 +25,8 @@ import type { CanvasEdgeData } from "./CanvasEdge.vue";
 import CanvasEdge from "./CanvasEdge.vue";
 import type { CanvasNodeData } from "./CanvasNode.vue";
 import CanvasNode from "./CanvasNode.vue";
-import type { ArrowKind, Refusal } from "./arrows";
-import { arrowKey, arrowsOf, connectRefusal, looseIds } from "./arrows";
+import type { Arrow, ArrowKind, Refusal } from "./arrows";
+import { arrowKey, arrowsOf, looseIds } from "./arrows";
 import type { EditResult } from "./edit";
 import {
   addNode,
@@ -34,6 +34,7 @@ import {
   disconnect,
   move,
   raise,
+  reattach,
   remove,
   rename,
   reverse,
@@ -41,7 +42,17 @@ import {
   swap,
 } from "./edit";
 import type { Point } from "./geometry";
-import { borderFraction, curve, curvePath, endOf, nodeBox } from "./geometry";
+import {
+  arrowhead,
+  curve,
+  curvePath,
+  endsKey,
+  facingSides,
+  linkEnds,
+  nodeBox,
+  pointBox,
+  sideEnd,
+} from "./geometry";
 import type { Mark } from "./marks";
 import { marksKey } from "./marks";
 import { nodeSize } from "./sync";
@@ -129,18 +140,41 @@ const nodes = computed<Node<CanvasNodeData>[]>(() => {
   }));
 });
 
-const edges = computed<Edge<CanvasEdgeData>[]>(() => {
+type Drawing = {
+  fixed: string;
+  moving: "parent" | "child";
+  kind: ArrowKind;
+  arrow?: Pick<Arrow, "parent" | "child">;
+  pointer: Point;
+  node?: string;
+  refused?: Refusal;
+};
+const drawing = shallowRef<Drawing>();
+const reattaching = computed(() => {
+  const arrow = drawing.value?.arrow;
+  return arrow === undefined ? "" : arrowKey(arrow.parent, arrow.child);
+});
+
+const shownArrows = computed(() => {
   const placed = new Set(props.draft.layout.map((place) => place.id));
-  return arrowsOf(props.draft)
-    .filter((arrow) => placed.has(arrow.parent) && placed.has(arrow.child))
-    .map((arrow) => ({
-      id: arrowKey(arrow.parent, arrow.child),
+  return new Map(
+    arrowsOf(props.draft)
+      .filter((arrow) => placed.has(arrow.parent) && placed.has(arrow.child))
+      .map((arrow) => [arrowKey(arrow.parent, arrow.child), arrow]),
+  );
+});
+
+const edges = computed<Edge<CanvasEdgeData>[]>(() =>
+  Array.from(shownArrows.value)
+    .filter(([id]) => id !== reattaching.value)
+    .map(([id, arrow]) => ({
+      id,
       source: arrow.parent,
       target: arrow.child,
       type: "design",
-      data: { kind: arrow.kind, from: [1, 0.5], to: [0, 0.5] },
-    }));
-});
+      data: { kind: arrow.kind },
+    })),
+);
 
 const notice = shallowRef<{ text: string; at: Point }>();
 const hideNotice = useTimeoutFn(() => (notice.value = undefined), noticeMs, { immediate: false });
@@ -181,14 +215,23 @@ function nodeIdAt(event: MouseEvent) {
   })?.id;
 }
 
-type Drawing = {
-  parent: string;
-  from: [number, number];
-  pointer: Point;
-  child?: string;
-  refused?: Refusal;
-};
-const drawing = shallowRef<Drawing>();
+const ends = computed(() =>
+  linkEnds(
+    new Map(
+      props.draft.layout
+        .map((place) => {
+          const box = boxOf(place.id);
+          if (box === undefined) {
+            return undefined;
+          }
+          return [place.id, box] as const;
+        })
+        .filter((entry) => entry !== undefined),
+    ),
+    edges.value,
+  ),
+);
+provide(endsKey, ends);
 
 function stopDrawing() {
   drawing.value = undefined;
@@ -197,84 +240,102 @@ function stopDrawing() {
   window.removeEventListener("pointercancel", stopDrawing);
 }
 
+function grabbedEnd(event: PointerEvent): Drawing | undefined {
+  const handle =
+    event.target instanceof Element ? event.target.closest<SVGElement>("[data-arrow-end]") : null;
+  const arrow = shownArrows.value.get(handle?.dataset.arrow ?? "");
+  if (handle === null || arrow === undefined) {
+    return undefined;
+  }
+  const moving = handle.dataset.arrowEnd === "parent" ? "parent" : "child";
+  return {
+    fixed: moving === "parent" ? arrow.child : arrow.parent,
+    moving,
+    kind: arrow.kind,
+    arrow,
+    pointer: flowPoint(event),
+  };
+}
+
 function startDrawing(event: PointerEvent) {
+  if (!editing.value || event.button !== 0) {
+    return;
+  }
   const parent = nodeIdAt(event);
-  const box = boxOf(parent);
-  if (
-    !editing.value ||
-    props.tool === "pointer" ||
-    parent === undefined ||
-    box === undefined ||
-    event.button !== 0
-  ) {
+  let next = grabbedEnd(event);
+  if (next === undefined && props.tool !== "pointer" && parent !== undefined) {
+    next = { fixed: parent, moving: "child", kind: props.tool, pointer: flowPoint(event) };
+  }
+  if (next === undefined) {
     return;
   }
   event.stopPropagation();
   event.preventDefault();
-  drawing.value = {
-    parent,
-    from: borderFraction(box, flowPoint(event)),
-    pointer: flowPoint(event),
-  };
+  drawing.value = next;
   window.addEventListener("pointermove", continueDrawing);
   window.addEventListener("pointerup", finishDrawing);
   window.addEventListener("pointercancel", stopDrawing);
 }
 
-function target(event: PointerEvent, current: Drawing): Pick<Drawing, "child" | "refused"> {
-  const child = nodeIdAt(event);
-  if (child === undefined || child === current.parent || props.tool === "pointer") {
+function attempt(current: Drawing, node: string): EditResult {
+  if (current.arrow === undefined) {
+    return connect(props.draft, { parent: current.fixed, child: node, kind: current.kind });
+  }
+  return reattach(props.draft, current.arrow, current.moving, node);
+}
+
+function target(event: PointerEvent, current: Drawing): Pick<Drawing, "node" | "refused"> {
+  const node = nodeIdAt(event);
+  if (node === undefined || node === current.fixed) {
     return {};
   }
-  const refused = connectRefusal(props.draft, { parent: current.parent, child, kind: props.tool });
-  return { child, ...(refused !== undefined && { refused }) };
+  const result = attempt(current, node);
+  return { node, ...("refused" in result && { refused: result.refused }) };
 }
 
 function continueDrawing(event: PointerEvent) {
   if (drawing.value === undefined) {
     return;
   }
-  const { child: _, refused: __, ...rest } = drawing.value;
+  const { node: _, refused: __, ...rest } = drawing.value;
   drawing.value = { ...rest, pointer: flowPoint(event), ...target(event, drawing.value) };
 }
 
 function finishDrawing(event: PointerEvent) {
   const current = drawing.value;
   stopDrawing();
-  if (current === undefined || props.tool === "pointer") {
+  if (current === undefined) {
     return;
   }
-  const { child } = target(event, current);
-  if (child === undefined) {
-    return;
+  const { node } = target(event, current);
+  if (node !== undefined) {
+    apply(attempt(current, node), event);
   }
-  apply(connect(props.draft, { parent: current.parent, child, kind: props.tool }), event);
 }
 
 onBeforeUnmount(stopDrawing);
 
 const ghost = computed(() => {
   const current = drawing.value;
-  const source = boxOf(current?.parent);
-  if (current === undefined || source === undefined) {
+  const fixed = boxOf(current?.fixed);
+  if (current === undefined || fixed === undefined) {
     return undefined;
   }
-  const targetBox = boxOf(current.refused === undefined ? current.child : undefined);
-  const start = endOf(source, current.from);
-  const end =
-    targetBox === undefined
-      ? { ...current.pointer, normal: { x: 0, y: 0 } }
-      : endOf(targetBox, borderFraction(targetBox, current.pointer));
+  const free =
+    (current.refused === undefined ? boxOf(current.node) : undefined) ?? pointBox(current.pointer);
+  const [parentBox, childBox] = current.moving === "child" ? [fixed, free] : [free, fixed];
+  const [parentSide, childSide] = facingSides(parentBox, childBox);
   const { x: offsetX, y: offsetY, zoom } = viewport.value;
   const toScreen = (point: Point) => ({
     x: point.x * zoom + offsetX,
     y: point.y * zoom + offsetY,
   });
-  const points = curve(start, end).map(toScreen);
+  const points = curve(sideEnd(parentBox, parentSide), sideEnd(childBox, childSide)).map(toScreen);
   return {
     path: curvePath(points),
+    head: arrowhead(points),
     refused: current.refused,
-    tip: points.at(-1)!,
+    tip: current.moving === "child" ? points.at(-1)! : points[0]!,
   };
 });
 
@@ -437,6 +498,7 @@ defineExpose({
       </template>
       <template #edge-design="edgeProps">
         <CanvasEdge
+          :id="edgeProps.id"
           :source="edgeProps.source"
           :target="edgeProps.target"
           :data="edgeProps.data"
@@ -444,8 +506,9 @@ defineExpose({
         />
       </template>
     </VueFlow>
-    <svg v-if="ghost" :class="styles.ghost">
-      <path :d="ghost.path" :class="[styles.ghostLine, ghost.refused && styles.refused]" />
+    <svg v-if="ghost" :class="[styles.ghost, ghost.refused && styles.refused]">
+      <path :d="ghost.path" :class="styles.ghostLine" />
+      <path :d="ghost.head" :class="styles.ghostHead" />
     </svg>
     <div
       v-if="refusal !== undefined && refusal.text !== ''"
@@ -473,6 +536,7 @@ defineExpose({
 }
 
 .ghost {
+  --ghost-color: var(--border-color-focus);
   position: absolute;
   z-index: 4;
   inset: 0;
@@ -483,13 +547,20 @@ defineExpose({
 
 .ghostLine {
   fill: none;
-  stroke: var(--border-color-focus);
+  stroke: var(--ghost-color);
   stroke-width: 1.5;
 }
 
+.ghostHead {
+  fill: var(--ghost-color);
+}
+
 .refused {
-  stroke: var(--txt-error);
-  stroke-dasharray: 4 4;
+  --ghost-color: var(--txt-error);
+
+  & .ghostLine {
+    stroke-dasharray: 4 4;
+  }
 }
 
 .refusal {

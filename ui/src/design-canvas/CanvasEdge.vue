@@ -1,40 +1,42 @@
 <script lang="ts" setup>
-import { useVueFlow } from "@vue-flow/core";
 import { computed, inject, useCssModule } from "vue";
 import type { ArrowKind } from "./arrows";
-import { arrowhead, curve, curvePath, endOf, nodeBox, pointAt } from "./geometry";
+import type { End } from "./geometry";
+import { arrowhead, curve, curvePath, endsKey, pointAt } from "./geometry";
 import { marksKey } from "./marks";
 
 /** What a canvas arrow carries. */
-export type CanvasEdgeData = {
-  kind: ArrowKind;
-  from: [number, number];
-  to: [number, number];
-};
+export type CanvasEdgeData = { kind: ArrowKind };
 
 const tickAt = { start: 0.12, along: 0.14, halfLength: 7 };
+const handleOffset = 6;
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{
+  id: string;
   source: string;
   target: string;
   data: CanvasEdgeData;
   selected?: boolean;
 }>();
 const styles = useCssModule();
-const { findNode } = useVueFlow();
 const marks = inject(marksKey);
+const ends = inject(endsKey);
 const hovered = computed(
   () => marks?.value.get(props.source) === "hover" && marks.value.get(props.target) === "hover",
 );
 
+const handleAt = (end: End) => ({
+  x: end.x + end.normal.x * handleOffset,
+  y: end.y + end.normal.y * handleOffset,
+});
+
 const shape = computed(() => {
-  const source = nodeBox(findNode(props.source));
-  const target = nodeBox(findNode(props.target));
-  if (source === undefined || target === undefined) {
+  const placed = ends?.value.get(props.id);
+  if (placed === undefined) {
     return undefined;
   }
-  const points = curve(endOf(source, props.data.from), endOf(target, props.data.to));
+  const points = curve(placed.from, placed.to);
   const middle = pointAt(points, 0.5);
   const start = pointAt(points, tickAt.start);
   const along = pointAt(points, tickAt.along);
@@ -48,6 +50,10 @@ const shape = computed(() => {
     head: arrowhead(points),
     middle,
     tick: `M ${start.x - tick.x} ${start.y - tick.y} L ${start.x + tick.x} ${start.y + tick.y}`,
+    handles: [
+      { end: "parent", at: handleAt(placed.from) },
+      { end: "child", at: handleAt(placed.to) },
+    ],
   };
 });
 
@@ -68,6 +74,20 @@ const caption = computed(() => captions[props.data.kind]);
     <text v-if="caption" :x="shape.middle.x" :y="shape.middle.y - 6" :class="styles.caption">
       {{ caption }}
     </text>
+    <template v-if="props.selected">
+      <circle
+        v-for="handle in shape.handles"
+        :key="handle.end"
+        :cx="handle.at.x"
+        :cy="handle.at.y"
+        r="4.5"
+        :class="styles.handle"
+        :data-arrow="props.id"
+        :data-arrow-end="handle.end"
+      >
+        <title>Drag to another node</title>
+      </circle>
+    </template>
   </g>
 </template>
 
@@ -114,6 +134,14 @@ const caption = computed(() => captions[props.data.kind]);
 .remade .line {
   stroke: var(--bg-elevated-01);
   stroke-width: 2;
+}
+
+.handle {
+  fill: var(--bg-elevated-01);
+  stroke: var(--border-color-focus);
+  stroke-width: 1.5;
+  pointer-events: all;
+  cursor: grab;
 }
 
 .caption {
