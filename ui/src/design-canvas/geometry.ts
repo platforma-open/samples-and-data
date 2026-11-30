@@ -158,14 +158,17 @@ export function pointAt([start, first, second, end]: Point[], t: number): Point 
   return { x: blend((point) => point.x), y: blend((point) => point.y) };
 }
 
+/** The length of an arrowhead, in canvas pixels. */
+export const headSize = 8;
+
 /** The arrowhead at the end of a curve, as an SVG path. */
-export function arrowhead(points: Point[], size = 8): string {
+export function arrowhead(points: Point[]): string {
   const tip = points.at(-1)!;
   const back = pointAt(points, 0.97);
   const length = Math.hypot(tip.x - back.x, tip.y - back.y) || 1;
   const dx = (tip.x - back.x) / length;
   const dy = (tip.y - back.y) / length;
-  const base = { x: tip.x - dx * size, y: tip.y - dy * size };
-  const half = size / 2;
+  const base = { x: tip.x - dx * headSize, y: tip.y - dy * headSize };
+  const half = headSize / 2;
   return `M ${tip.x} ${tip.y} L ${base.x - dy * half} ${base.y + dx * half} L ${base.x + dy * half} ${base.y - dx * half} Z`;
 }

@@ -2,7 +2,7 @@
 import { computed, inject, useCssModule } from "vue";
 import type { ArrowKind } from "./arrows";
 import type { End } from "./geometry";
-import { arrowhead, curve, curvePath, endsKey, pointAt } from "./geometry";
+import { arrowhead, curve, curvePath, endsKey, headSize, pointAt } from "./geometry";
 import { marksKey } from "./marks";
 
 /** What a canvas arrow carries. */
@@ -27,9 +27,9 @@ const hovered = computed(
   () => marks?.value.get(props.source) === "hover" && marks.value.get(props.target) === "hover",
 );
 
-const handleAt = (end: End) => ({
-  x: end.x + end.normal.x * handleOffset,
-  y: end.y + end.normal.y * handleOffset,
+const handleAt = (end: End, offset: number) => ({
+  x: end.x + end.normal.x * offset,
+  y: end.y + end.normal.y * offset,
 });
 
 const shape = computed(() => {
@@ -52,8 +52,8 @@ const shape = computed(() => {
     middle,
     tick: `M ${start.x - tick.x} ${start.y - tick.y} L ${start.x + tick.x} ${start.y + tick.y}`,
     handles: [
-      { end: "parent", at: handleAt(placed.from) },
-      { end: "child", at: handleAt(placed.to) },
+      { end: "parent", at: handleAt(placed.from, handleOffset) },
+      { end: "child", at: handleAt(placed.to, headSize + handleOffset) },
     ],
   };
 });

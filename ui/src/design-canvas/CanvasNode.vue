@@ -186,8 +186,7 @@ function finish(event: Event) {
 }
 
 .hit {
-  background: none;
-  color: inherit;
+  all: unset;
   font-weight: 700;
 }
 
