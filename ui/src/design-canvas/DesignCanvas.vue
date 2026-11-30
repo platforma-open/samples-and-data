@@ -314,7 +314,7 @@ watch(
 );
 
 defineExpose({
-  fit: (padding: Padding = 24) => fitView({ padding, duration: 200 }),
+  fit: (padding: Padding) => fitView({ padding, duration: 200 }),
   zoomIn: () => zoomIn({ duration: 150 }),
   zoomOut: () => zoomOut({ duration: 150 }),
   removeSelected: () => {

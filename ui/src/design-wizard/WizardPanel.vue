@@ -1,0 +1,349 @@
+<script lang="ts" setup>
+import type {
+  DesignWizardAnswers,
+  DesignWizardColumn,
+} from "@platforma-open/milaboratories.samples-and-data.model";
+import {
+  PlBtnGhost,
+  PlBtnPrimary,
+  PlCheckbox,
+  PlDropdown,
+  PlDropdownMulti,
+  PlElementList,
+  PlIcon24,
+  PlTooltip,
+} from "@platforma-sdk/ui-vue";
+import { computed, useCssModule } from "vue";
+import { answersTable, suggestedAnswers } from "./draft";
+import type { RoleB } from "./lineage";
+import { ROLES_B, ROLE_B_TEXT } from "./lineage";
+import { suggestB } from "./suggest";
+import { naturalOrder } from "./table";
+import type { Sample } from "./toDesign";
+
+const props = defineProps<{
+  samples: Sample[];
+  columns: string[];
+  answers: DesignWizardAnswers;
+  invalid: boolean;
+}>();
+const emit = defineEmits<{
+  change: [answers: DesignWizardAnswers];
+  apply: [];
+  cancel: [];
+}>();
+const styles = useCssModule();
+
+const table = computed(() => answersTable(props.samples, props.columns, props.answers));
+const suggested = computed(() => suggestB(table.value));
+
+const roleOptions = ROLES_B.filter((role) => role !== "condition").map((role) => ({
+  value: role,
+  label: ROLE_B_TEXT[role][0],
+}));
+
+const columnOf = (column: string): DesignWizardColumn =>
+  props.answers.columns.find((entry) => entry.column === column)?.answer ?? { role: "label" };
+const roleOf = (column: string): RoleB =>
+  ROLES_B.find((role) => role === columnOf(column).role) ?? "label";
+const menuRole = (column: string) =>
+  roleOf(column) === "condition" ? "treatment" : roleOf(column);
+
+const groups = computed(() => {
+  const used = props.columns.filter((column) => roleOf(column) !== "label");
+  const info = props.columns.filter((column) => roleOf(column) === "label");
+  return [
+    { title: "", columns: used },
+    { title: "Info only", columns: info },
+  ].filter((group) => group.columns.length > 0);
+});
+
+const hasBaseline = (column: string) => {
+  const role = roleOf(column);
+  if (role === "label" || role === "copy" || role === "generation") {
+    return false;
+  }
+  return role !== "source" || (columnOf(column).baseline?.length ?? 0) > 0;
+};
+
+const change = (answers: Partial<DesignWizardAnswers>) =>
+  emit("change", { ...props.answers, ...answers });
+
+function columnsWith(column: string, next: DesignWizardColumn) {
+  const entries = props.answers.columns;
+  const kept = entries.filter((entry) => entry.column !== column);
+  if (next.role === "label") {
+    return kept;
+  }
+  if (kept.length < entries.length) {
+    return entries.map((entry) => (entry.column === column ? { column, answer: next } : entry));
+  }
+  return [...entries, { column, answer: next }];
+}
+const setColumn = (column: string, next: DesignWizardColumn) =>
+  change({ columns: columnsWith(column, next) });
+
+function setRole(column: string, role: RoleB) {
+  const { baseline } = columnOf(column);
+  const keeps = role !== "copy" && role !== "generation" && baseline !== undefined;
+  setColumn(column, { role, ...(keeps && { baseline }) });
+}
+
+const values = (column: string) =>
+  Array.from(
+    new Set(table.value.rows.map((row) => row.meta[column]).filter((value) => value !== undefined)),
+  );
+const valueOptions = (column: string) => values(column).map((value) => ({ value, label: value }));
+
+const seriesKinds = [
+  { value: "selected", label: "A selected part went on" },
+  { value: "collected", label: "Sampled again from the same subject" },
+];
+const seriesKind = (column: string) => {
+  const answer = columnOf(column);
+  return answer.part === "whole" && answer.spine === true ? "collected" : "selected";
+};
+function setSeriesKind(column: string, kind: string | undefined) {
+  const collected = kind === "collected";
+  setColumn(column, {
+    ...columnOf(column),
+    part: collected ? "whole" : "slice",
+    spine: collected,
+    step: collected ? "timecourse" : (suggested.value.columns[column]?.step ?? "round"),
+  });
+}
+
+function setCarry(column: string, carry: string | undefined) {
+  const { carry: _previous, ...rest } = columnOf(column);
+  setColumn(column, { ...rest, ...(carry !== undefined && carry !== "each" && { carry }) });
+}
+
+const nests: readonly RoleB[] = ["copy", "fraction", "treatment", "condition"];
+const nested = (column: string) => nests.includes(roleOf(column));
+const nesting = computed(() =>
+  props.answers.columns.map((entry) => entry.column).filter((column) => nested(column)),
+);
+function setNesting(order: string[]) {
+  const slots = order.values();
+  change({
+    columns: props.answers.columns.map((entry) => {
+      if (!nested(entry.column)) {
+        return entry;
+      }
+      const column = slots.next().value!;
+      return { column, answer: columnOf(column) };
+    }),
+  });
+}
+
+const orderOf = (column: string) =>
+  naturalOrder(
+    values(column).filter((value) => !(columnOf(column).baseline ?? []).includes(value)),
+    props.answers.orders[column],
+  );
+const setOrder = (column: string, order: string[]) =>
+  change({ orders: { ...props.answers.orders, [column]: order } });
+
+function setBaseline(column: string, baseline: string[]) {
+  const { baseline: before = [], ...rest } = columnOf(column);
+  const freed = before.filter((value) => !baseline.includes(value));
+  change({
+    columns: columnsWith(column, { ...rest, ...(baseline.length > 0 && { baseline }) }),
+    ...(freed.length > 0 && {
+      orders: { ...props.answers.orders, [column]: [...freed, ...orderOf(column)] },
+    }),
+  });
+}
+
+const reset = () => emit("change", suggestedAnswers(props.samples, props.columns));
+</script>
+
+<template>
+  <div :class="styles.root">
+    <header :class="styles.header">
+      <h2 :class="styles.title">Draft from metadata</h2>
+      <PlTooltip v-if="props.invalid" position="bottom">
+        <PlIcon24 name="warning" :class="styles.warning" />
+        <template #tooltip>These answers make no valid design.</template>
+      </PlTooltip>
+      <PlBtnGhost icon="restart" title="Reset to suggestion" @click="reset" />
+      <PlBtnGhost icon="close" title="Cancel" @click="emit('cancel')" />
+      <PlBtnPrimary size="small" :disabled="props.invalid" @click="emit('apply')">
+        Use draft
+      </PlBtnPrimary>
+    </header>
+    <div :class="styles.body">
+      <p v-if="props.columns.length === 0" :class="styles.note">No metadata for these samples.</p>
+      <section v-if="nesting.length > 1" :class="styles.group">
+        <h3 :class="styles.heading">Split order, outer first</h3>
+        <PlElementList
+          :items="nesting"
+          disable-removing
+          disable-expanding
+          disable-toggling
+          disable-pinning
+          @update:items="setNesting"
+        >
+          <template #item-title="{ item }">{{ item }}</template>
+        </PlElementList>
+      </section>
+      <section v-for="group in groups" :key="group.title" :class="styles.group">
+        <h3 v-if="group.title !== ''" :class="styles.heading">{{ group.title }}</h3>
+        <div v-for="column in group.columns" :key="column" :class="styles.card">
+          <div :class="styles.name">{{ column }}</div>
+          <PlDropdown
+            :model-value="menuRole(column)"
+            :options="roleOptions"
+            label="Role"
+            @update:model-value="(role) => role !== undefined && setRole(column, role)"
+          >
+            <template #tooltip>{{ ROLE_B_TEXT[roleOf(column)][1] }}</template>
+          </PlDropdown>
+          <template v-if="roleOf(column) === 'series' || roleOf(column) === 'generation'">
+            <span :class="styles.note">Order, earliest first</span>
+            <PlElementList
+              :items="orderOf(column)"
+              disable-removing
+              disable-expanding
+              disable-toggling
+              disable-pinning
+              @update:items="(order) => setOrder(column, order)"
+            >
+              <template #item-title="{ item }">{{ item }}</template>
+            </PlElementList>
+          </template>
+          <div v-else :class="styles.values">
+            <span v-for="value in values(column).slice(0, 8)" :key="value" :class="styles.chip">
+              {{ value }}
+            </span>
+            <span v-if="values(column).length > 8" :class="styles.chip">
+              +{{ values(column).length - 8 }}
+            </span>
+          </div>
+          <PlDropdownMulti
+            v-if="hasBaseline(column)"
+            :model-value="columnOf(column).baseline ?? []"
+            :options="valueOptions(column)"
+            label="Input values"
+            placeholder="None"
+            @update:model-value="(baseline) => setBaseline(column, baseline)"
+          >
+            <template #tooltip>
+              Values from before this step, such as the input library or round 0.
+            </template>
+          </PlDropdownMulti>
+          <PlCheckbox
+            v-if="roleOf(column) === 'treatment' || roleOf(column) === 'condition'"
+            :model-value="roleOf(column) === 'condition'"
+            @update:model-value="
+              (ramp) =>
+                setColumn(column, { ...columnOf(column), role: ramp ? 'condition' : 'treatment' })
+            "
+          >
+            Values follow one another in one arm
+          </PlCheckbox>
+          <PlDropdown
+            v-if="roleOf(column) === 'series'"
+            :model-value="seriesKind(column)"
+            :options="seriesKinds"
+            label="Each step"
+            @update:model-value="(kind) => setSeriesKind(column, kind)"
+          />
+          <PlDropdown
+            v-if="roleOf(column) === 'fraction'"
+            :model-value="columnOf(column).carry ?? 'each'"
+            :options="[{ value: 'each', label: 'Each on its own' }, ...valueOptions(column)]"
+            label="Went on to the next round"
+            @update:model-value="(carry) => setCarry(column, carry)"
+          />
+        </div>
+      </section>
+    </div>
+  </div>
+</template>
+
+<style module>
+.root {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  background: var(--bg-elevated-01);
+  border-inline-end: 1px solid var(--border-color-div-grey);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 8px 8px 16px;
+  border-block-end: 1px solid var(--border-color-div-grey);
+}
+
+.title {
+  flex: 1;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.warning {
+  color: var(--txt-error);
+}
+
+.body {
+  flex: 1;
+  min-block-size: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.heading {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--txt-03);
+  text-transform: uppercase;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--border-color-div-grey);
+  border-radius: 6px;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.note {
+  margin: 0;
+  color: var(--txt-03);
+  font-size: 12px;
+}
+
+.values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.chip {
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--bg-base-light);
+  font-size: 12px;
+}
+</style>
