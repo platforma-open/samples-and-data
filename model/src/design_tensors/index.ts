@@ -546,6 +546,12 @@ export type TensorRow = {
   constant: [string, string][];
   /** Trajectories: what names the last position, and so which arm the comparison is on. */
   end: [string, string][];
+  /** Columns that change inside the tensor without telling its groups apart, `Antigen: FP8v1`. */
+  varies: [string, string][];
+  /** Trajectories only: the panel arms it runs through, named as the panel names them. */
+  arms: string[];
+  /** The same arms with their panel, since two panels can name an arm alike (VH and VL). */
+  armKeys: string[];
   /** Sample ids in the tensor, a panel's anchor included, for highlighting it in the graph. */
   members: string[];
 };
@@ -559,10 +565,29 @@ function groupName(label: Label, k: number): string {
 }
 
 /** The design's tensors for the viewer, with sample labels for sample ids. */
+/** Per trajectory, the panel arms it runs through, named as the panel names them. */
+function armsByTrajectory(
+  json: Record<string, TensorJson>,
+): Map<string, { name: string; key: string }[]> {
+  const out = new Map<string, { name: string; key: string }[]>();
+  for (const [panelId, tensor] of Object.entries(json)) {
+    if (tensor.type !== "panel") continue;
+    tensor.arms.forEach((arm, slot) => {
+      const found = {
+        name: groupName(tensor.label, slot) || arm.material,
+        key: `${panelId}/${arm.material}`,
+      };
+      for (const id of arm.trajectories) out.set(id, [...(out.get(id) ?? []), found]);
+    });
+  }
+  return out;
+}
+
 export function designTensorRows(
   derived: DerivedDesign,
   sampleLabels: Record<string, string>,
 ): TensorRow[] {
+  const arms = armsByTrajectory(derived.json);
   return Object.entries(derived.json).map(([id, tensor]) => {
     const label = tensor.label;
     const members =
@@ -581,6 +606,15 @@ export function designTensorRows(
       groups,
       constant: label.constant,
       end: tensor.type === "trajectory" ? label.end : [],
+      // what sets sibling tensors of the same shape apart, once the axis is one set of columns
+      varies: label.mixed.map((axis) => [
+        axis.cols.join("+"),
+        [
+          ...new Set(axis.values.flatMap((cells) => cells ?? []).filter((cell) => cell !== "")),
+        ].join(" \u00b7 "),
+      ]),
+      arms: (arms.get(id) ?? []).map((arm) => arm.name),
+      armKeys: (arms.get(id) ?? []).map((arm) => arm.key),
       members: [...(tensor.type === "panel" ? tensor.anchor.reads : []), ...members.flat()],
     };
   });
