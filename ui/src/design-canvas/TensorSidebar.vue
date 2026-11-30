@@ -140,7 +140,6 @@ function drop(row: TensorRow, to: number) {
       @pointerdown="startResize"
     />
     <header :class="styles.header">
-      <h2 :class="styles.name">Analyses</h2>
       <span :class="styles.note">{{ counts }}</span>
       <PlBtnGhost
         icon="expand-right"
@@ -243,12 +242,6 @@ function drop(row: TensorRow, to: number) {
   align-items: baseline;
   padding: 6px 4px 6px 12px;
   border-block-end: 1px solid var(--border-color-div-grey);
-}
-
-.name {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
 }
 
 .note {
