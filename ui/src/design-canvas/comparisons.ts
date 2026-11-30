@@ -31,10 +31,14 @@ export function comparisonSections(rows: TensorRow[]): ComparisonSection[] {
   const perArm = new Map<string, number>();
   for (const row of rows)
     if (row.armKeys.length > 0) perArm.set(armOf(row), (perArm.get(armOf(row)) ?? 0) + 1);
+  // Where a comparison runs from and to is its shape: two arms off one pool are the same
+  // comparison told apart by the arm, even where one of them passed through a round the
+  // other skipped. The positions each ran through show when the line is opened.
+  const ends = (row: TensorRow) => [row.groups[0]?.name, row.groups.at(-1)?.name];
   const byShape = Map.groupBy(rows, (row) =>
     (perArm.get(armOf(row)) ?? 0) > 1
       ? ["arm", row.type, armOf(row)].join("\u0000")
-      : [row.type, row.by, ...row.groups.map((group) => group.name)].join("\u0000"),
+      : [row.type, row.by, ...ends(row)].join("\u0000"),
   );
   // Same-shaped comparisons are told apart by their constants, by the columns that vary inside them
   // without naming their groups, and by what names their last position; a column every row agrees
