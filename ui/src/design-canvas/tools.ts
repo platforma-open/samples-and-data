@@ -8,7 +8,8 @@ export const tools: { tool: Tool; name: string; key: string; description: string
     tool: "later",
     name: "Later",
     key: "l",
-    description: "The same material later: after a round, at a later time, after regrowth.",
+    description:
+      "The same material at a later moment: a timepoint, regrowth, the same animal again.",
   },
   {
     tool: "slice",

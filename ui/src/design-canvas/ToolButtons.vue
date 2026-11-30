@@ -126,13 +126,8 @@ const styles = useCssModule();
   fill: currentcolor;
 }
 
-.round .line {
+.later .line {
   stroke-dasharray: 5 3;
-}
-
-.time .line {
-  stroke-dasharray: 1.5 3;
-  stroke-linecap: round;
 }
 
 .outer {
