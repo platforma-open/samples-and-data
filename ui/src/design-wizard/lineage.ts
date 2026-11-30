@@ -12,9 +12,11 @@
  *   parent is at an earlier position. A row with fewer labels sits above a row
  *   with more; R2 sits above R3 of the same line.
  *
- * What changed between parent and child then decides the edge: a fraction
- * column gives slices sharing one split; a treatment or condition its own split;
- * a copy a whole; a series a step of a round / timecourse.
+ * What changed between parent and child then decides the edge: a fraction column
+ * gives slices of one separation; a treatment or condition a separation of its own;
+ * a copy a portion; a series either a slice or a later state, as the user answered.
+ * A design records a separation by the node its pieces hang off, so a parent with
+ * two of them gets a portion node for each (`oneCutPerParent`).
  *
  * Every rule that needs knowledge the table does not carry is a per-column
  * option with a default, so it can be surfaced to the user as one question:
@@ -75,13 +77,13 @@ export interface ColumnB {
   /** Values meaning "this step had not happened yet": input, presort, Uns, round 0. Read as blank. */
   readonly baseline?: readonly string[];
   // ----- series
-  readonly step?: "round" | "timecourse" | "none";
-  readonly part?: "slice" | "whole";
+  /** What moving along this column did to the material; see `DesignWizardColumn`. */
+  readonly part?: "slice" | "later";
   /**
    * Insert never-sequenced intermediates for missing integer positions (R1 ... R6).
    * Off by default, and never pre-filled: it adds no tensor, it guesses (days,
    * passages and per-method numbering are not rounds), and it currently inserts
-   * the missing rounds above an arm's split, which empties panel arms.
+   * the missing rounds above an arm's separation, which empties panel arms.
    */
   readonly fillGaps?: boolean;
   /**
@@ -106,7 +108,15 @@ export interface ConfigB {
 }
 
 type Materials = StudySpec["materials"];
-type From = NonNullable<Materials[string]["from"]>;
+
+/**
+ * While the wizard builds, a slice also records which separation of its parent it came
+ * out of, because one table column can cut a parent several ways. `oneCutPerParent` turns
+ * every separation past the first into a portion node, which is how a design records it,
+ * and the name is gone before anything outside this file sees the spec.
+ */
+type From = NonNullable<Materials[string]["from"]> & { split?: string };
+type Building = Record<string, { from?: From; meta?: Materials[string]["meta"] }>;
 type Vec = Readonly<Record<string, string>>;
 
 /** Why each sample got the parent it got — the raw material for questions in the UI. */
@@ -122,7 +132,7 @@ export function buildDesign(table: Table, config: ConfigB, trace?: Trace): Study
   return { ...spec, materials: oneCutPerParent(spec.materials) };
 }
 
-function oneCutPerParent(materials: Materials): Materials {
+function oneCutPerParent(materials: Building): Materials {
   const firstSplit = new Map<string, string | undefined>();
   const aliquots = new Set<string>();
   return Object.fromEntries(
@@ -156,7 +166,11 @@ function oneCutPerParent(materials: Materials): Materials {
   );
 }
 
-export function buildB(table: Table, cfg: ConfigB, trace?: Trace): StudySpec {
+export function buildB(
+  table: Table,
+  cfg: ConfigB,
+  trace?: Trace,
+): Omit<StudySpec, "materials"> & { materials: Building } {
   const structural = Object.keys(cfg.columns).filter(
     (c) => cfg.columns[c]!.role !== "label" && table.columns.includes(c),
   );
@@ -437,11 +451,10 @@ export function buildB(table: Table, cfg: ConfigB, trace?: Trace): StudySpec {
         : null;
 
       const stepEdge = (of: string, split: string): From => {
+        // "sampled again from the same subject" moves the whole material on, so the
+        // child is a later state of it; anything else kept a selected part
         const col = cfg.columns[step!.col]!;
-        // a collected column moves the whole material on; `none` means nothing happened
-        // between the values, so the child is a portion rather than a later state
-        if ((col.part ?? "slice") === "whole")
-          return { of, part: (col.step ?? "round") === "none" ? "portion" : "later" };
+        if ((col.part ?? "slice") === "later") return { of, part: "later" };
         return { of, part: "slice", split };
       };
 

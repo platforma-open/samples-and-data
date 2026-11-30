@@ -56,5 +56,4 @@ export interface StudySpec {
 export interface FromSpec {
   of: string | string[];
   part: "portion" | "later" | "slice" | "remade";
-  split?: string;
 }

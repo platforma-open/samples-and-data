@@ -100,14 +100,13 @@ const seriesKinds = [
   { value: "collected", label: "Sampled again from the same subject" },
 ];
 const seriesKind = (column: string) =>
-  columnOf(column).part === "whole" ? "collected" : "selected";
+  columnOf(column).part === "later" ? "collected" : "selected";
 function setSeriesKind(column: string, kind: string | undefined) {
   const collected = kind === "collected";
   setColumn(column, {
     ...columnOf(column),
-    part: collected ? "whole" : "slice",
+    part: collected ? "later" : "slice",
     spine: collected,
-    step: collected ? "timecourse" : (suggested.value.columns[column]?.step ?? "round"),
   });
 }
 

@@ -2872,8 +2872,7 @@
         },
         "condition": {
           "role": "series",
-          "baseline": ["input"],
-          "step": "none"
+          "baseline": ["input"]
         },
         "antigen_conc_nM": {
           "role": "treatment"

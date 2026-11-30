@@ -1,4 +1,4 @@
-// Derived from tensor_derivation (src/derive.ts at 9492e67).
+// Derived from tensor_derivation (src/derive.ts at fe8084b), the reference implementation.
 // See SPEC.md. This step reads only the material history, never `meta`.
 
 /** The four kinds of edge; the authored `part` IS the kind. See the model's `DesignEdge`. */
