@@ -312,7 +312,7 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
     tool.value = picked.tool;
   } else if (event.key === "Delete" || event.key === "Backspace") {
     canvas.value?.removeSelected();
-  } else if (event.key === "Escape" && !canvas.value?.cancelDrawing()) {
+  } else if (event.key === "Escape" && !canvas.value?.cancel()) {
     tool.value = "pointer";
   } else if (event.key === "0") {
     void fitShown();

@@ -4,7 +4,15 @@ import type {
   DesignPlace,
 } from "@platforma-open/milaboratories.samples-and-data.model";
 import type { Arrow, ArrowKind, Refusal } from "./arrows";
-import { connectRefusal, incomingRefusal, kindOf, needsEntry, parentsOf, stepOf } from "./arrows";
+import {
+  arrowsOf,
+  connectRefusal,
+  incomingRefusal,
+  kindOf,
+  needsEntry,
+  parentsOf,
+  stepOf,
+} from "./arrows";
 
 /** An edit's outcome: the new draft, or why it was refused. */
 export type EditResult = { draft: DesignDraft } | { refused: Refusal };
@@ -121,25 +129,27 @@ export function rename(draft: DesignDraft, id: string, name: string): DesignDraf
   };
 }
 
-/** Deletes nodes: unsequenced ones go with their arrows; a sample keeps its place and loses its arrows. */
+/** Removes arrows. */
+export function removeArrows(
+  draft: DesignDraft,
+  arrows: Pick<Arrow, "parent" | "child">[],
+): DesignDraft {
+  return arrows.reduce((current, arrow) => disconnect(current, arrow.parent, arrow.child), draft);
+}
+
+/** Deletes the unsequenced nodes among `ids` with their arrows; a sample comes from the table and stays. */
 export function remove(draft: DesignDraft, ids: Set<string>): DesignDraft {
-  const touched = draft.materials.filter(
-    (material) => ids.has(material.id) || parentsOf(draft, material.id).some((id) => ids.has(id)),
-  );
-  if (touched.length === 0) {
-    return draft;
-  }
-  const cut = touched.reduce(
-    (current, material) =>
-      parentsOf(current, material.id)
-        .filter((parent) => ids.has(parent) || ids.has(material.id))
-        .reduce((next, parent) => disconnect(next, parent, material.id), current),
-    draft,
-  );
   const gone = new Set(
-    cut.materials
+    draft.materials
       .filter((material) => ids.has(material.id) && !material.sequenced)
       .map((material) => material.id),
+  );
+  if (gone.size === 0) {
+    return draft;
+  }
+  const cut = removeArrows(
+    draft,
+    arrowsOf(draft).filter((arrow) => gone.has(arrow.parent) || gone.has(arrow.child)),
   );
   return {
     ...cut,

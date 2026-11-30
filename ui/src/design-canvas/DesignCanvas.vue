@@ -4,7 +4,6 @@ import { showContextMenu } from "@platforma-sdk/ui-vue";
 import type {
   Edge,
   EdgeMouseEvent,
-  GraphNode,
   Node,
   NodeDragEvent,
   NodeMouseEvent,
@@ -36,6 +35,7 @@ import {
   raise,
   reattach,
   remove,
+  removeArrows,
   rename,
   reverse,
   setKind,
@@ -55,6 +55,8 @@ import {
 } from "./geometry";
 import type { Mark } from "./marks";
 import { marksKey } from "./marks";
+import type { MenuSection } from "./menus";
+import { arrowMenu, menuOptions } from "./menus";
 import { nodeSize } from "./sync";
 
 /** The pointer, or an arrow kind to draw. */
@@ -85,8 +87,17 @@ const noticeMs = 3000;
 
 const styles = useCssModule();
 const root = useTemplateRef<HTMLElement>("root");
-const { findNode, fitView, getSelectedNodes, screenToFlowCoordinate, viewport, zoomIn, zoomOut } =
-  useVueFlow();
+const {
+  findNode,
+  fitView,
+  getSelectedEdges,
+  getSelectedNodes,
+  screenToFlowCoordinate,
+  updateNode,
+  viewport,
+  zoomIn,
+  zoomOut,
+} = useVueFlow();
 const editing = computed(() => props.mode === "edit");
 provide(
   marksKey,
@@ -165,15 +176,13 @@ const shownArrows = computed(() => {
 });
 
 const edges = computed<Edge<CanvasEdgeData>[]>(() =>
-  Array.from(shownArrows.value)
-    .filter(([id]) => id !== reattaching.value)
-    .map(([id, arrow]) => ({
-      id,
-      source: arrow.parent,
-      target: arrow.child,
-      type: "design",
-      data: { kind: arrow.kind },
-    })),
+  Array.from(shownArrows.value, ([id, arrow]) => ({
+    id,
+    source: arrow.parent,
+    target: arrow.child,
+    type: "design",
+    data: { kind: arrow.kind },
+  })),
 );
 
 const notice = shallowRef<{ text: string; at: Point }>();
@@ -228,7 +237,7 @@ const ends = computed(() =>
         })
         .filter((entry) => entry !== undefined),
     ),
-    edges.value,
+    edges.value.filter((edge) => edge.id !== reattaching.value),
   ),
 );
 provide(endsKey, ends);
@@ -258,7 +267,7 @@ function grabbedEnd(event: PointerEvent): Drawing | undefined {
 }
 
 function startDrawing(event: PointerEvent) {
-  if (!editing.value || event.button !== 0) {
+  if (!editing.value || swapping.value !== undefined || event.button !== 0) {
     return;
   }
   const parent = nodeIdAt(event);
@@ -347,12 +356,36 @@ const refusal = computed(() => {
   return { text: refusalText[refused], at: ghost.value.tip };
 });
 
+const swapping = shallowRef<string>();
+
+function cancelSwap() {
+  const active = swapping.value !== undefined;
+  swapping.value = undefined;
+  return active;
+}
+
+watch(() => [props.tool, editing.value], cancelSwap);
+
+function onDragStart({ nodes: dragged }: NodeDragEvent) {
+  for (const [index, node] of dragged.entries()) {
+    updateNode(node.id, { zIndex: props.draft.layout.length + index });
+  }
+}
+
 function onDragStop({ nodes: dragged }: NodeDragEvent) {
   const places = new Map(dragged.map((node) => [node.id, node.position]));
   emit("change", raise(move(props.draft, places), new Set(places.keys())));
 }
 
 function onNodeClick({ node }: NodeMouseEvent) {
+  const first = swapping.value;
+  if (first !== undefined) {
+    cancelSwap();
+    if (first !== node.id && props.draft.layout.some((place) => place.id === first)) {
+      emit("change", swap(props.draft, first, node.id));
+    }
+    return;
+  }
   if (editing.value && props.draft.layout.at(-1)?.id !== node.id) {
     emit("arrange", raise(props.draft, new Set([node.id])));
   }
@@ -364,76 +397,75 @@ function onEdgeClick({ event, edge }: EdgeMouseEvent) {
   }
 }
 
+function showMenu(event: MouseEvent, sections: MenuSection[]) {
+  const options = menuOptions(sections);
+  if (options.length > 0) {
+    showContextMenu(event, options);
+  }
+}
+
 function onPaneMenu(event: MouseEvent) {
   event.preventDefault();
   if (!editing.value) {
     return;
   }
   const at = flowPoint(event);
-  showContextMenu(event, [
+  showMenu(event, [
     {
-      text: "Add node",
-      cb: () =>
-        emit(
-          "change",
-          addNode(props.draft, {
-            id: `node-${crypto.randomUUID()}`,
-            x: at.x - nodeSize.width / 2,
-            y: at.y - nodeSize.height / 2,
-          }),
-        ),
+      items: [
+        {
+          text: "Add node",
+          run: () =>
+            emit(
+              "change",
+              addNode(props.draft, {
+                id: `node-${crypto.randomUUID()}`,
+                x: at.x - nodeSize.width / 2,
+                y: at.y - nodeSize.height / 2,
+              }),
+            ),
+        },
+      ],
     },
   ]);
 }
 
-function nodesMenu(event: MouseEvent, chosen: Set<string>) {
-  event.preventDefault();
-  if (!editing.value) {
-    return;
-  }
-  const pair = Array.from(chosen);
-  const onlySamples = chosen.isDisjointFrom(unsequenced.value);
-  const hasArrows = arrowsOf(props.draft).some(
-    (arrow) => chosen.has(arrow.parent) || chosen.has(arrow.child),
-  );
-  const options = [
-    ...(pair.length === 2
-      ? [{ text: "Swap", cb: () => emit("change", swap(props.draft, pair[0]!, pair[1]!)) }]
-      : []),
-    ...(!onlySamples || hasArrows
-      ? [
-          {
-            text: onlySamples ? "Remove arrows" : "Delete",
-            cb: () => emit("change", remove(props.draft, chosen)),
-          },
-        ]
-      : []),
-  ];
-  if (options.length > 0) {
-    showContextMenu(event, options);
-  }
-}
-
 function onNodeMenu({ event, node }: NodeMouseEvent) {
-  if (event instanceof MouseEvent) {
-    const selected = new Set(selectedIds.value);
-    nodesMenu(event, selected.has(node.id) ? selected : new Set([node.id]));
-  }
-}
-
-function onSelectionMenu({ event, nodes: chosen }: { event: MouseEvent; nodes: GraphNode[] }) {
-  nodesMenu(event, new Set(chosen.map((node) => node.id)));
-}
-
-function onEdgeMenu({ event, edge }: EdgeMouseEvent) {
   event.preventDefault();
   if (!editing.value || !(event instanceof MouseEvent)) {
     return;
   }
-  showContextMenu(event, [
-    { text: "Reverse", cb: () => apply(reverse(props.draft, edge.source, edge.target), event) },
-    { text: "Delete", cb: () => emit("change", disconnect(props.draft, edge.source, edge.target)) },
+  const selected = new Set(selectedIds.value);
+  const chosen = selected.has(node.id) ? selected : new Set([node.id]);
+  const deletable = chosen.intersection(unsequenced.value);
+  showMenu(event, [
+    {
+      items: [
+        ...(chosen.size === 1
+          ? [{ text: "Swap with…", run: () => (swapping.value = node.id) }]
+          : []),
+        ...(deletable.size > 0
+          ? [{ text: "Delete", run: () => emit("change", remove(props.draft, deletable)) }]
+          : []),
+      ],
+    },
   ]);
+}
+
+function onEdgeMenu({ event, edge }: EdgeMouseEvent) {
+  event.preventDefault();
+  const arrow = shownArrows.value.get(edge.id);
+  if (!editing.value || !(event instanceof MouseEvent) || arrow === undefined) {
+    return;
+  }
+  showMenu(
+    event,
+    arrowMenu(arrow.kind, {
+      reverse: () => apply(reverse(props.draft, arrow.parent, arrow.child), event),
+      setKind: (kind) => apply(setKind(props.draft, arrow.child, kind), event),
+      remove: () => emit("change", disconnect(props.draft, arrow.parent, arrow.child)),
+    }),
+  );
 }
 
 function onRename(id: string, name: string) {
@@ -445,14 +477,18 @@ defineExpose({
   zoomIn: () => zoomIn({ duration: 150 }),
   zoomOut: () => zoomOut({ duration: 150 }),
   removeSelected: () => {
-    if (editing.value && selectedIds.value.length > 0) {
-      emit("change", remove(props.draft, new Set(selectedIds.value)));
+    if (!editing.value) {
+      return;
     }
+    const arrows = getSelectedEdges.value
+      .map((edge) => shownArrows.value.get(edge.id))
+      .filter((arrow) => arrow !== undefined);
+    emit("change", remove(removeArrows(props.draft, arrows), new Set(selectedIds.value)));
   },
-  cancelDrawing: () => {
+  cancel: () => {
     const active = drawing.value !== undefined;
     stopDrawing();
-    return active;
+    return cancelSwap() || active;
   },
 });
 </script>
@@ -460,7 +496,11 @@ defineExpose({
 <template>
   <div
     ref="root"
-    :class="[styles.root, props.tool !== 'pointer' && editing && styles.drawing]"
+    :class="[
+      styles.root,
+      props.tool !== 'pointer' && editing && styles.drawing,
+      swapping !== undefined && styles.swapping,
+    ]"
     @pointerdown.capture="startDrawing"
   >
     <VueFlow
@@ -480,12 +520,13 @@ defineExpose({
       :max-zoom="2"
       :delete-key-code="null"
       @nodes-initialized="emit('measured')"
+      @node-drag-start="onDragStart"
       @node-drag-stop="onDragStop"
       @node-click="onNodeClick"
       @edge-click="onEdgeClick"
+      @pane-click="cancelSwap"
       @pane-context-menu="onPaneMenu"
       @node-context-menu="onNodeMenu"
-      @selection-context-menu="onSelectionMenu"
       @edge-context-menu="onEdgeMenu"
     >
       <template #node-design="nodeProps">
@@ -517,6 +558,9 @@ defineExpose({
     >
       {{ refusal.text }}
     </div>
+    <div v-if="swapping !== undefined" :class="styles.hint">
+      Click a node to swap with. Esc to cancel.
+    </div>
   </div>
 </template>
 
@@ -533,6 +577,35 @@ defineExpose({
 
 .drawing :global(.vue-flow__node) {
   cursor: crosshair;
+}
+
+.swapping :global(.vue-flow__node) {
+  cursor: alias;
+}
+
+.root :global(.vue-flow__selection) {
+  background: color-mix(in srgb, var(--border-color-focus) 8%, transparent);
+  border: 1px solid var(--border-color-focus);
+}
+
+.root :global(.vue-flow__nodesselection-rect) {
+  display: none;
+}
+
+.hint {
+  position: absolute;
+  z-index: 5;
+  inset-block-end: 12px;
+  inset-inline-start: 50%;
+  translate: -50%;
+  padding: 4px 10px;
+  border-radius: 4px;
+  background: var(--bg-elevated-01);
+  border: 1px solid var(--border-color-focus);
+  color: var(--txt-01);
+  font-size: 12px;
+  pointer-events: none;
+  white-space: nowrap;
 }
 
 .ghost {
