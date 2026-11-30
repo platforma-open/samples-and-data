@@ -86,12 +86,6 @@ export interface ColumnB {
    * the missing rounds above an arm's separation, which empties panel arms.
    */
   readonly fillGaps?: boolean;
-  /**
-   * Sampled again from a subject or vessel that kept going (an animal bled at day 0, 5,
-   * 12). The subject becomes an unsequenced line only when a time point holds several
-   * samples of it (lymph node and blood); one sample per time point stands in for it.
-   */
-  readonly spine?: boolean;
   // ----- fraction
   /** Which fraction went on to the next step of a series. Absent / `each` = every fraction became its own line. */
   readonly carry?: string;
@@ -195,20 +189,11 @@ export function buildB(
   const metaOf = new Map(table.rows.map((r) => [r.id, r.meta]));
 
   const sources = ofRole("source");
-  // spine columns where one subject has several samples at one time point
-  const spined = new Set(
-    ofRole("series").filter((c) => {
-      if (!cfg.columns[c]!.spine) return false;
-      const seen = new Set<string>();
-      for (const v of vec.values()) {
-        if (v[c] === undefined) continue;
-        const k = JSON.stringify([...sources.map((x) => v[x]), v[c]]);
-        if (seen.has(k)) return true;
-        seen.add(k);
-      }
-      return false;
-    }),
-  );
+  // A subject sampled again over time is a line of its own, and every draw is taken off
+  // that line: the day-5 bleed was not made from the day-0 bleed, both came from the
+  // animal. So the answer alone decides this, whether a time point holds one sample or
+  // three; letting the table's shape decide built a different graph for the same study.
+  const spined = new Set(ofRole("series").filter((c) => cfg.columns[c]!.part === "later"));
 
   // ---- orders of series / generation values
   const orders = new Map<string, string[]>();
@@ -465,12 +450,8 @@ export function buildB(
         for (let i = step.from === undefined ? 0 : pos(c, step.from) + 1; i <= upto; i += 1) {
           const at = orders.get(c)![i]!;
           const kk = `${cur}|spine:${c}=${at}`;
-          // the subject only aged; it is not a step of a series, as the true graphs
-          // write it, so a `later` edge drops back to a plain portion
-          const stepped = stepEdge(cur, kk);
-          const edge =
-            stepped.part === "later" ? { ...stepped, part: "portion" as const } : stepped;
-          cur = virtual(kk, edge, `${c}=${at}`);
+          // each step of the line is the subject later on, which is what `later` says
+          cur = virtual(kk, stepEdge(cur, kk), `${c}=${at}`);
         }
         step = null;
       }

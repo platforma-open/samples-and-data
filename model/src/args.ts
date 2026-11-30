@@ -87,7 +87,6 @@ export type DesignWizardColumn = {
    *  part went on" (`slice`) or "sampled again from the same subject" (`later`). */
   part?: "slice" | "later";
   fillGaps?: boolean;
-  spine?: boolean;
   carry?: string;
   remadeFrom?: "last" | "virtual";
   libraryBy?: string[];
