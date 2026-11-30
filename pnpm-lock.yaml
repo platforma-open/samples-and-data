@@ -440,6 +440,9 @@ importers:
       '@vue-flow/core':
         specifier: 'catalog:'
         version: 1.48.2(vue@3.5.44(typescript@5.6.3))
+      '@vueuse/core':
+        specifier: 'catalog:'
+        version: 12.8.2(typescript@5.6.3)
       typescript:
         specifier: '*'
         version: 5.6.3
@@ -465,9 +468,6 @@ importers:
       '@types/node':
         specifier: '*'
         version: 24.5.2
-      '@vueuse/core':
-        specifier: 'catalog:'
-        version: 12.8.2(typescript@5.6.3)
       ag-grid-enterprise:
         specifier: 'catalog:'
         version: 34.1.2

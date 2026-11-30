@@ -1,6 +1,9 @@
 /** Undo and redo over whole snapshots. */
 export type History<T> = { past: T[]; present: T; future: T[] };
 
+/** How many steps undo can go back. */
+export const historyLimit = 200;
+
 /** A history that starts at `present`. */
 export const startHistory = <T>(present: T): History<T> => ({ past: [], present, future: [] });
 
@@ -9,7 +12,19 @@ export function record<T>(history: History<T>, next: T): History<T> {
   if (next === history.present) {
     return history;
   }
-  return { past: [...history.past, history.present], present: next, future: [] };
+  return {
+    past: [...history.past, history.present].slice(-historyLimit),
+    present: next,
+    future: [],
+  };
+}
+
+/** Changes the present without a step, for changes undo must not walk through. */
+export function replace<T>(history: History<T>, present: T): History<T> {
+  if (present === history.present) {
+    return history;
+  }
+  return { ...history, present };
 }
 
 /** Steps back one state. */

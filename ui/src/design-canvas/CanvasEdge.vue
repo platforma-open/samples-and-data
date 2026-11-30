@@ -1,16 +1,18 @@
 <script lang="ts" setup>
 import { useVueFlow } from "@vue-flow/core";
-import { computed, useCssModule } from "vue";
+import { computed, inject, useCssModule } from "vue";
 import type { ArrowKind } from "./arrows";
 import { arrowhead, curve, curvePath, endOf, nodeBox, pointAt } from "./geometry";
+import { marksKey } from "./marks";
 
 /** What a canvas arrow carries. */
 export type CanvasEdgeData = {
   kind: ArrowKind;
   from: [number, number];
   to: [number, number];
-  mark: "none" | "hover";
 };
+
+const tickAt = { start: 0.12, along: 0.14, halfLength: 7 };
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{
@@ -21,6 +23,10 @@ const props = defineProps<{
 }>();
 const styles = useCssModule();
 const { findNode } = useVueFlow();
+const marks = inject(marksKey);
+const hovered = computed(
+  () => marks?.value.get(props.source) === "hover" && marks.value.get(props.target) === "hover",
+);
 
 const shape = computed(() => {
   const source = nodeBox(findNode(props.source));
@@ -30,10 +36,13 @@ const shape = computed(() => {
   }
   const points = curve(endOf(source, props.data.from), endOf(target, props.data.to));
   const middle = pointAt(points, 0.5);
-  const start = pointAt(points, 0.12);
-  const along = pointAt(points, 0.14);
+  const start = pointAt(points, tickAt.start);
+  const along = pointAt(points, tickAt.along);
   const length = Math.hypot(along.x - start.x, along.y - start.y) || 1;
-  const tick = { x: (-(along.y - start.y) / length) * 7, y: ((along.x - start.x) / length) * 7 };
+  const tick = {
+    x: (-(along.y - start.y) / length) * tickAt.halfLength,
+    y: ((along.x - start.x) / length) * tickAt.halfLength,
+  };
   return {
     path: curvePath(points),
     head: arrowhead(points),
@@ -49,11 +58,7 @@ const caption = computed(() => captions[props.data.kind]);
 <template>
   <g
     v-if="shape"
-    :class="[
-      styles.root,
-      styles[props.data.kind],
-      (props.selected || props.data.mark === 'hover') && styles.active,
-    ]"
+    :class="[styles.root, styles[props.data.kind], (props.selected || hovered) && styles.active]"
   >
     <path :d="shape.path" :class="styles.hit" />
     <path v-if="props.data.kind === 'remade'" :d="shape.path" :class="styles.outer" />
