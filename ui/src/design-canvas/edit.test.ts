@@ -9,6 +9,7 @@ import {
   raise,
   reattach,
   remove,
+  removeArrows,
   rename,
   reverse,
   setKind,
@@ -149,7 +150,7 @@ describe("edits", () => {
     expect(remove(chain, new Set(["C"]))).toBe(chain);
   });
 
-  test("remove deletes an unsequenced node and only the arrows of a sample", () => {
+  test("remove deletes an unsequenced node with its arrows and keeps a sample", () => {
     const withNode = drawn(
       connect(addNode(chain, { id: "n1", x: 5, y: 5 }), {
         parent: "n1",
@@ -158,8 +159,16 @@ describe("edits", () => {
       }),
     );
     const cleared = remove(withNode, new Set(["n1", "B"]));
-    expect(cleared.materials).toEqual([]);
+    expect(arrowsOf(cleared)).toEqual([{ parent: "A", child: "B", kind: "slice" }]);
     expect(cleared.layout.map((place) => place.id)).toEqual(["A", "B", "C"]);
+    expect(remove(chain, new Set(["A", "B"]))).toBe(chain);
+  });
+
+  test("removeArrows deletes only the given arrows", () => {
+    const fan = drawn(connect(chain, { parent: "A", child: "C", kind: "slice" }));
+    expect(arrowsOf(removeArrows(fan, [{ parent: "A", child: "B" }]))).toEqual([
+      { parent: "A", child: "C", kind: "slice" },
+    ]);
   });
 
   test("swap exchanges arrows and places", () => {
