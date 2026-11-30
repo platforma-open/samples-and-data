@@ -24,8 +24,6 @@ export { naturalCompare } from "./natural";
 
 export const TENSOR_COLUMN_NAME = "pl7.app/design/tensors";
 
-/** What a step of a trajectory did; `later` is the same material at a later moment. */
-export type StepKind = "selection" | "piece" | "portion" | "later";
 type Base = {
   schemaVersion: 1;
   datasets: string[];
@@ -38,8 +36,6 @@ export type TensorJson =
       positions: string[][];
       /** Per position, the id of the partition it is a piece of. */
       pieceOf: (string | null)[];
-      /** Per step between positions, what kind of step it is. */
-      steps: StepKind[];
     })
   | (Base & { type: "partition" | "recurrence"; positions: string[][] })
   | (Base & {
@@ -55,8 +51,6 @@ export type DesignTrajectory = {
   positions: DesignPosition[];
   /** Per position, the id in `partitions` it is a piece of. */
   pieceOf: (string | null)[];
-  /** Per step between positions, what kind of step it is. */
-  steps: StepKind[];
 };
 export type DesignPartition = { positions: DesignPosition[] };
 export type DesignPanel = {
@@ -391,10 +385,7 @@ function toJson(
   const trajectories = tensors.trajectories.map((positions, at) => {
     const id = ids.trajectories[at]!;
     const pieceOf = positions.map((position) => partitionOf.get(key(position)) ?? null);
-    const steps = positions
-      .slice(1)
-      .map((position, step) => stepKind(graph, positions[step]!, position, pieceOf[step + 1]!));
-    return [id, { ...base(id), type: "trajectory" as const, positions, pieceOf, steps }] as const;
+    return [id, { ...base(id), type: "trajectory" as const, positions, pieceOf }] as const;
   });
 
   const panels = tensors.panels.map((panel, at) => {
@@ -448,8 +439,8 @@ export function toDesign(
   const panels: (TensorJson & { type: "panel" })[] = [];
   for (const [id, tensor] of Object.entries(json)) {
     if (tensor.type === "trajectory") {
-      const { positions, steps, pieceOf } = tensor;
-      out.trajectories[id] = { positions, steps, pieceOf };
+      const { positions, pieceOf } = tensor;
+      out.trajectories[id] = { positions, pieceOf };
       out.labels.trajectories[id] = tensor.label;
     } else if (tensor.type === "partition") {
       out.partitions[id] = { positions: tensor.positions };
@@ -516,45 +507,6 @@ function labelsById(labelled: Labelled, table: Table, ids: TensorIds): Record<st
   return Object.fromEntries([...partitions, ...trajectories, ...panels, ...recurrences]);
 }
 
-type PathsUp = { later: boolean; portion: boolean };
-
-function stepKind(graph: Graph, from: string[], to: string[], toPieceOf: string | null): StepKind {
-  const target = new Set(from.flatMap((material) => graph.class_of[material] ?? [material]));
-  const seen = new Map<string, PathsUp | undefined>();
-  const pathsUp = (material: string): PathsUp | undefined => {
-    if (target.has(material)) {
-      return { later: false, portion: true };
-    }
-    if (!seen.has(material)) {
-      seen.set(material, pathsThroughParents(material));
-    }
-    return seen.get(material);
-  };
-  const pathsThroughParents = (material: string): PathsUp | undefined => {
-    const parents = graph.parents[material] ?? [];
-    const above = parents.map(pathsUp).filter((paths) => paths !== undefined);
-    if (above.length === 0) {
-      return undefined;
-    }
-    const part = graph.edge(parents[0]!, material).part;
-    return {
-      later: part === "later" || above.some((paths) => paths.later),
-      portion: part === "portion" && above.every((paths) => paths.portion),
-    };
-  };
-  const paths = pathsUp(to[0]!);
-  if (paths?.later) {
-    return "later";
-  }
-  if (toPieceOf !== null) {
-    return "piece";
-  }
-  if (paths?.portion) {
-    return "portion";
-  }
-  return "selection";
-}
-
 /** One design, ready to publish: the object plus what the pool needs to show it. */
 export type DesignObject = {
   id: string;
@@ -590,6 +542,10 @@ export type TensorRow = {
   by: string;
   /** Per group (position, or panel arm): its name and the sample labels in it. */
   groups: { name: string; samples: string[] }[];
+  /** True of every position of this tensor, as `Antigen: PSMA`. Empty when nothing is. */
+  constant: [string, string][];
+  /** Trajectories: what names the last position, and so which arm the comparison is on. */
+  end: [string, string][];
   /** Sample ids in the tensor, a panel's anchor included, for highlighting it in the graph. */
   members: string[];
 };
@@ -623,6 +579,8 @@ export function designTensorRows(
       type: tensor.type,
       by: label.axes.map((axis) => axis.cols.join("+")).join(", "),
       groups,
+      constant: label.constant,
+      end: tensor.type === "trajectory" ? label.end : [],
       members: [...(tensor.type === "panel" ? tensor.anchor.reads : []), ...members.flat()],
     };
   });

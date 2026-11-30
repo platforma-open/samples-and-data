@@ -88,7 +88,7 @@ describe("two arms off technical replicates of their input", () => {
   });
 });
 
-test("a pre-filled day column makes later steps", () => {
+test("a pre-filled day column walks each subject as one line", () => {
   const rows: Row[] = ["m1", "m2"].flatMap((mouse) =>
     ["0", "7", "14"].map((day) => ({ id: `${mouse}-d${day}`, meta: { mouse, day } })),
   );
@@ -96,7 +96,6 @@ test("a pre-filled day column makes later steps", () => {
   expect(Object.values(design.trajectories)).toEqual(
     ["m1", "m2"].map((mouse) => ({
       positions: [[`${mouse}-d0`], [`${mouse}-d7`], [`${mouse}-d14`]],
-      steps: ["later", "later"],
       pieceOf: [null, null, null],
     })),
   );
