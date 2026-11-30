@@ -106,7 +106,6 @@ function setSeriesKind(column: string, kind: string | undefined) {
   setColumn(column, {
     ...columnOf(column),
     part: collected ? "later" : "slice",
-    spine: collected,
   });
 }
 
