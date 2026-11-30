@@ -18,8 +18,6 @@ export interface Tensors {
 }
 /** The materials each tensor comes from, in the same order as the tensors. */
 export interface TensorSources {
-  /** Per trajectory, every member of the class its last position reads. */
-  trajectoryEnds: string[][];
   /** Per partition, the material cut and its pieces, one per position. */
   partitions: { parent: string; pieces: string[] }[];
   /** Per recurrence position, every material of its part. */
@@ -198,7 +196,6 @@ export function inferTensors(graph: Graph): Tensors & { sources: TensorSources }
     })),
     recurrences: recurrence.length > 0 ? [recurrence.map((part) => part.reads)] : [],
     sources: {
-      trajectoryEnds: paths.map((path) => path.at(-1)!),
       partitions,
       recurrenceParts: recurrence.map((part) => part.members),
     },

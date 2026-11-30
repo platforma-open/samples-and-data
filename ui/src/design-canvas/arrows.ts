@@ -1,7 +1,7 @@
 import type {
   DesignDraft,
+  DesignEdge,
   DesignMaterial,
-  DesignMaterialFrom,
 } from "@platforma-open/milaboratories.samples-and-data.model";
 
 /** The five arrow tools; each stores one `from` shape. */
@@ -14,18 +14,21 @@ export type Refusal = "self" | "exists" | "cycle" | "kind" | "mix";
 export const arrowKinds: ArrowKind[] = ["portion", "round", "time", "slice", "remade"];
 
 /** The stored step of an arrow kind. */
-export function stepOf(kind: ArrowKind): Omit<DesignMaterialFrom, "of"> {
+export function stepOf(kind: ArrowKind): DesignEdge {
   if (kind === "round") {
     return { part: "whole", step: "round" };
   }
   if (kind === "time") {
     return { part: "whole", step: "timecourse" };
   }
-  return { part: kind === "portion" ? "whole" : kind };
+  if (kind === "portion") {
+    return { part: "whole" };
+  }
+  return { part: kind };
 }
 
 /** The arrow kind a stored `from` draws as. */
-export function kindOf(from: Pick<DesignMaterialFrom, "part" | "step">): ArrowKind {
+export function kindOf(from: DesignEdge): ArrowKind {
   if (from.part !== "whole") {
     return from.part;
   }

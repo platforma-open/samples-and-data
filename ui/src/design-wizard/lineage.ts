@@ -1,4 +1,4 @@
-// Copied from experimental-design-ui-wizard (src/approachB-lineage.ts at dfa0b03).
+// Derived from experimental-design-ui-wizard (src/approachB-lineage.ts at dfa0b03).
 /**
  * Approach B — "what each column does to the material", no global order.
  *

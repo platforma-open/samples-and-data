@@ -17,7 +17,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   hover: [ids: string[]];
-  orderPieces: [partitionId: string, pieces: string[]];
+  orderPieces: [parent: string, pieces: string[]];
   orderParts: [parts: string[][]];
 }>();
 const styles = useCssModule();
@@ -29,7 +29,13 @@ const sections: { type: TensorRow["type"]; title: string }[] = [
   { type: "recurrence", title: "Recurrence" },
 ];
 
-type Item = { row: TensorRow; title: string; members: string[]; order: string[][] | undefined };
+type Item = {
+  row: TensorRow;
+  title: string;
+  members: string[];
+  cut: string | undefined;
+  order: string[][] | undefined;
+};
 
 const items = computed<Item[]>(() => {
   const derived = props.derived;
@@ -37,12 +43,13 @@ const items = computed<Item[]>(() => {
     return [];
   }
   return designTensorRows(derived, props.sampleLabels).map((row) => {
-    const pieces = derived.order.pieces[row.id];
+    const cut = derived.order.cuts[row.id];
+    const pieces = cut === undefined ? undefined : derived.order.pieces[cut];
     const order = row.type === "recurrence" ? derived.order.parts : pieces?.map((piece) => [piece]);
     const names = row.groups.map((group) => group.name);
     const title =
       row.type === "trajectory" ? `${names[0] ?? ""} → ${names.at(-1) ?? ""}` : names.join(" · ");
-    return { row, title, members: [...row.members, ...(order?.flat() ?? [])], order };
+    return { row, title, members: [...row.members, ...(order?.flat() ?? [])], cut, order };
   });
 });
 
@@ -71,8 +78,8 @@ function drop(item: Item, to: number) {
   const next = moved.toSpliced(to, 0, item.order[current.from]!);
   if (item.row.type === "recurrence") {
     emit("orderParts", next);
-  } else {
-    emit("orderPieces", item.row.id, next.flat());
+  } else if (item.cut !== undefined) {
+    emit("orderPieces", item.cut, next.flat());
   }
 }
 </script>

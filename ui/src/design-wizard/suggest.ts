@@ -83,23 +83,22 @@ export function suggestRoleB(table: Table, c: string): RoleB {
 
 export function suggestB(table: Table): ConfigB {
   const columns: Record<string, ColumnB> = {};
-  for (const c of table.columns) {
-    const role = suggestRoleB(table, c);
+  for (const column of table.columns) {
+    const role = suggestRoleB(table, column);
     if (role === "label") continue;
-    const base = baselineCandidates(table, c);
+    const base = baselineCandidates(table, column);
     const col: ColumnB = {
       role,
       // a replicate or a generation takes none: neither is the material the others were made from
-      ...(base.length && !["source", "copy", "generation"].includes(role)
-        ? { baseline: base }
-        : {}),
-      ...(role === "series"
-        ? /day|time|week|visit|hour/i.test(c)
-          ? { step: "timecourse" as const }
-          : {}
-        : {}),
+      ...(base.length > 0 &&
+        !["source", "copy", "generation"].includes(role) && { baseline: base }),
+      ...(role === "series" &&
+        /day|time|week|visit|hour/i.test(column) && {
+          step: "timecourse" as const,
+          part: "whole" as const,
+        }),
     };
-    columns[c] = col;
+    columns[column] = col;
   }
   return { columns };
 }
