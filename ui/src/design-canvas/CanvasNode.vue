@@ -106,7 +106,7 @@ function finish(event: Event) {
       </span>
       <span v-if="line.length > 0 && !editing" :class="styles.line">
         <span v-for="pair in line" :key="pair.column" :class="styles.pair">
-          {{ pair.column }}: {{ pair.value[0] }}<mark :class="styles.hit">{{ pair.value[1] }}</mark
+          {{ pair.value[0] }}<mark :class="styles.hit">{{ pair.value[1] }}</mark
           >{{ pair.value[2] }}
         </span>
       </span>
