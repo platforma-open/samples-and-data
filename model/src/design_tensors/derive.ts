@@ -93,8 +93,7 @@ export function derive(materials: Record<string, Material>, sequenced: Set<strin
   const isPortionChildOf = (child: string, parent: string) =>
     parents[child]!.length === 1 &&
     parents[child]![0]! === parent &&
-    edge(parent, child).part === "portion" &&
-    (cut_of[child]!.length === 0 || sequenced.has(child));
+    edge(parent, child).part === "portion";
   for (const id of ids) {
     if (class_of[id] !== undefined) continue;
     const members = new Set([id]);
