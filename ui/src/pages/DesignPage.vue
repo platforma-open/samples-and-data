@@ -608,12 +608,14 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
               >
                 <PlBtnGhost
                   v-if="searchFolded"
-                  icon="search"
                   size="small"
+                  round
                   :title="`Search (${shortcuts.find})`"
                   aria-label="Search"
                   @click="openSearch"
-                />
+                >
+                  <template #icon><PlIcon24 name="search" /></template>
+                </PlBtnGhost>
                 <Transition
                   :enter-from-class="styles.folded"
                   :leave-to-class="styles.folded"
@@ -885,6 +887,12 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 
 .searchField {
   inline-size: 240px;
+  padding-inline-start: 4px;
+
+  /* Drop when uikit is 2.17.13 or newer: it keeps this icon from shrinking. */
+  & :global([data-testid="pl-search-field-icon"]) {
+    flex-shrink: 0;
+  }
 }
 
 .count {
