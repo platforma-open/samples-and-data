@@ -353,3 +353,23 @@ describe("naming a panel's arms", () => {
     expect(panel!.label.axes[0]!.values).toEqual([["R1"], ["R2"]]);
   });
 });
+
+describe("a piece read only through a portion that was itself cut", () => {
+  // `pieceA` carries no reads. They are two portion edges below it, past `A`, which has a
+  // cut of its own. A class crosses every portion edge, so the reads are found; reading
+  // one level down from the piece would stop at `A` and leave the position empty.
+  const materials: Record<string, Material> = {
+    P0: {},
+    pieceA: { from: { of: "P0", part: "slice" } },
+    pieceB: { from: { of: "P0", part: "slice" } },
+    A: { from: { of: "pieceA", part: "portion" } },
+    A_gate: { from: { of: "A", part: "slice" } },
+    A_lane: { from: { of: "A", part: "portion" } },
+    B_lane: { from: { of: "pieceB", part: "portion" } },
+  };
+
+  test("is read through the whole chain of portions, so no position is empty", () => {
+    const tensors = inferTensors(derive(materials, new Set(["A_gate", "A_lane", "B_lane"])));
+    expect(tensors.partitions).toEqual([[["A_lane"], ["B_lane"]]]);
+  });
+});

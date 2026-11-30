@@ -171,17 +171,8 @@ export function inferTensors(graph: Graph): Tensors & { sources: TensorSources }
   for (const members of live) if (position_above.get(members) === null) walk(members, [members]);
 
   // a material with no reads of its own is still read through its portions (lanes,
-  // captures, aliquots), which its class already holds, except for a portion child
-  // that anchors a cut of its own and so stays a material in its own right
-  function reads_of(material: string): string[] {
-    const own = sequenced_in(class_of[material]!);
-    if (own.length > 0) return own;
-    return sequenced_in(
-      children[material]!.filter(
-        (child) => parents[child]!.length === 1 && edge(material, child).part === "portion",
-      ),
-    );
-  }
+  // captures, aliquots), however deep the chain of them runs, which its class holds
+  const reads_of = (material: string) => sequenced_in(class_of[material]!);
 
   // ---- render: a position is the sequenced members of its class ---------
   return {
