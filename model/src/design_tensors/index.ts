@@ -445,6 +445,7 @@ export function toDesign(
     recurrence: null,
     labels: { materials: {}, trajectories: {}, partitions: {}, panels: {} },
   };
+  const panels: (TensorJson & { type: "panel" })[] = [];
   for (const [id, tensor] of Object.entries(json)) {
     if (tensor.type === "trajectory") {
       const { positions, steps, pieceOf } = tensor;
@@ -456,6 +457,7 @@ export function toDesign(
     } else if (tensor.type === "panel") {
       out.panels[id] = { anchor: tensor.anchor, arms: tensor.arms };
       out.labels.panels[id] = tensor.label;
+      panels.push(tensor);
     } else {
       out.recurrence = { positions: tensor.positions };
       out.labels.recurrence = tensor.label;
@@ -463,6 +465,19 @@ export function toDesign(
   }
   for (const [id, name] of materials)
     if (name !== undefined && name !== id) out.labels.materials[id] = name;
+  // An arm is identified by the material it was cut from, so a reader needs a name for that
+  // id. A separation drawn on the canvas is often an unnamed node, but the panel's axis
+  // already tells its arms apart, so fall back to what it says about this one. The design's
+  // own name wins, which is why this runs last.
+  for (const panel of panels) {
+    const axis = panel.label.axes[0];
+    if (axis === undefined) continue;
+    panel.arms.forEach((arm, at) => {
+      if (out.labels.materials[arm.material] !== undefined) return;
+      const name = (axis.values[at] ?? []).filter((cell) => cell !== "").join(" · ");
+      if (name !== "") out.labels.materials[arm.material] = name;
+    });
+  }
   return out;
 }
 
