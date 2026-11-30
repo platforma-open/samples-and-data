@@ -22,29 +22,19 @@ import { inferTensors } from "./tensors";
 /** Natural-order string compare, as the design tensors sort. */
 export { naturalCompare } from "./natural";
 
-export const TENSOR_COLUMN_NAME = "pl7.app/design/tensors";
-
 type Base = {
   schemaVersion: 1;
-  datasets: string[];
   /** STEP 3 label, its values in the same group order as the tensor. */
   label: Label;
 };
+/**
+ * One tensor on its way to the pool: the published shape, plus what this block needs while it
+ * builds the design. The shapes come from the SDK so the two cannot drift apart.
+ */
 export type TensorJson =
-  | (Base & {
-      type: "trajectory";
-      positions: string[][];
-      /** Per position, the id of the partition it is a piece of. */
-      pieceOf: (string | null)[];
-    })
-  | (Base & { type: "partition" | "recurrence"; positions: string[][] })
-  | (Base & {
-      type: "panel";
-      /** `material` is the anchor's material id. */
-      anchor: { material: string; reads: string[] };
-      /** One arm per separation; `material` is the one that was cut, as `anchor.material` is. */
-      arms: { material: string; positions: string[][]; trajectories: string[] }[];
-    });
+  | (Base & { type: "trajectory" } & DesignTrajectory)
+  | (Base & { type: "partition" | "recurrence" } & DesignPartition)
+  | (Base & { type: "panel" } & DesignPanel);
 
 // The published shapes belong to the SDK, so every block reads one design the same way.
 // Re-exported because this module is what the block's own UI imports from.
@@ -66,9 +56,6 @@ export type {
   DesignTrajectory,
   ExperimentDesignData,
 };
-
-/** The spec the design is published under. */
-export { EXPERIMENT_DESIGN_NAME as DESIGN_OBJECT_NAME } from "@platforma-sdk/model";
 
 /** The block data the derivation reads. */
 export type DesignSource = {
@@ -209,7 +196,6 @@ export function deriveDesign(draft: DesignDraft, source: DesignSource): DerivedD
   const labels = labelsById(labelled, table, ids);
   const base = (id: string): Base => ({
     schemaVersion: 1,
-    datasets: scope.datasets.map((dataset) => dataset.id),
     label: labels[id]!,
   });
   const json = toJson(graph, tensors, ids, base);

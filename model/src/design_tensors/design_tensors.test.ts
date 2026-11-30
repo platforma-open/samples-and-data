@@ -6,7 +6,14 @@ import { emptyDraft } from "../args";
 import type { Material } from "./derive";
 import { derive } from "./derive";
 import type { DesignSource } from "./index";
-import { applyDesign, datasetSampleIds, deriveDesign, designTensorRows, oneAxis } from "./index";
+import {
+  applyDesign,
+  datasetSampleIds,
+  deriveDesign,
+  designScope,
+  designTensorRows,
+  oneAxis,
+} from "./index";
 import type { Label, Labelled, Table } from "./labels";
 import { endLabel, label, labelTensors } from "./labels";
 import { renderLabels, renderText } from "./render";
@@ -295,19 +302,25 @@ describe("a design limited to one dataset", () => {
     ).map((tensor) => ({
       type: tensor.type,
       positions: tensor.type === "panel" ? [] : tensor.positions,
-      datasets: tensor.datasets,
     }));
+  // which dataset the design ran against, the thing the tensors used to carry
+  const scopeOf = (datasetId?: string) =>
+    designScope(
+      { ...(datasetId !== undefined && { datasetId: datasetId as PlId }) },
+      withData,
+    ).datasets.map((dataset) => dataset.id);
 
   test("drops samples outside its dataset, and the links through them", () => {
-    expect(tensorsOf("ends")).toEqual([
-      { type: "recurrence", positions: [["R1"], ["R3"]], datasets: ["ends"] },
-    ]);
+    expect(tensorsOf("ends")).toEqual([{ type: "recurrence", positions: [["R1"], ["R3"]] }]);
+    expect(scopeOf("ends")).toEqual(["ends"]);
   });
 
   test("falls back to the first dataset when it picks none, or a deleted one", () => {
-    const first = [{ type: "trajectory", positions: [["R1"], ["R2"], ["R3"]], datasets: ["all"] }];
+    const first = [{ type: "trajectory", positions: [["R1"], ["R2"], ["R3"]] }];
     expect(tensorsOf()).toEqual(first);
     expect(tensorsOf("gone")).toEqual(first);
+    expect(scopeOf()).toEqual(["all"]);
+    expect(scopeOf("gone")).toEqual(["all"]);
   });
 
   test("reads a grouped dataset's samples from its sample groups", () => {
