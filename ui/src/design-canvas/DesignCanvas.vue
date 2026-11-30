@@ -4,6 +4,7 @@ import type {
   Edge,
   EdgeMouseEvent,
   Node,
+  NodeChange,
   NodeDragEvent,
   NodeMouseEvent,
   Padding,
@@ -95,8 +96,11 @@ const {
   fitView,
   getSelectedEdges,
   getSelectedNodes,
+  removeSelectedElements,
   screenToFlowCoordinate,
+  setViewport,
   updateNode,
+  userSelectionActive,
   viewport,
   zoomIn,
   zoomOut,
@@ -112,6 +116,19 @@ watch(
   () => selectedIds.value.join("\n"),
   () => emit("select", selectedIds.value),
 );
+watch(
+  () => [selectedIds.value.join("\n"), getSelectedEdges.value.length],
+  () => {
+    if (userSelectionActive.value) {
+      keepInnerArrows();
+    }
+  },
+);
+watch(editing, (on) => {
+  if (!on) {
+    removeSelectedElements();
+  }
+});
 
 const loose = computed(() => looseIds(props.draft));
 const unsequenced = computed(
@@ -365,6 +382,24 @@ const refusal = computed(() => {
   return { text: refusalText[refused], at: ghost.value.tip };
 });
 
+const refusalOffset = 12;
+const refusalPlace = computed(() => {
+  const at = refusal.value?.at;
+  if (at === undefined) {
+    return {};
+  }
+  const width = root.value?.clientWidth ?? 0;
+  const height = root.value?.clientHeight ?? 0;
+  return {
+    ...(at.x < width / 2
+      ? { left: `${at.x + refusalOffset}px` }
+      : { right: `${width - at.x + refusalOffset}px` }),
+    ...(at.y < height / 2
+      ? { top: `${at.y + refusalOffset}px` }
+      : { bottom: `${height - at.y + refusalOffset}px` }),
+  };
+});
+
 const swapping = shallowRef<string>();
 
 function cancelSwap() {
@@ -384,6 +419,21 @@ function onDragStart({ nodes: dragged }: NodeDragEvent) {
 function onDragStop({ nodes: dragged }: NodeDragEvent) {
   const places = new Map(dragged.map((node) => [node.id, node.position]));
   emit("change", raise(move(props.draft, places), new Set(places.keys())));
+}
+
+function onNodesChange(changes: NodeChange[]) {
+  const places = new Map(
+    changes
+      .map((change) =>
+        change.type === "position" && !change.dragging && change.position !== undefined
+          ? ([change.id, change.position] as const)
+          : undefined,
+      )
+      .filter((entry) => entry !== undefined),
+  );
+  if (editing.value && places.size > 0) {
+    emit("change", move(props.draft, places));
+  }
 }
 
 function onNodeClick({ node }: NodeMouseEvent) {
@@ -515,6 +565,7 @@ function onRename(id: string, name: string) {
 
 defineExpose({
   fit: (padding: Padding) => fitView({ padding, duration: 200 }),
+  panBy: (dx: number) => setViewport({ ...viewport.value, x: viewport.value.x + dx }),
   zoomIn: () => zoomIn({ duration: 150 }),
   zoomOut: () => zoomOut({ duration: 150 }),
   removeSelected: () => {
@@ -564,6 +615,7 @@ defineExpose({
       @nodes-initialized="emit('measured')"
       @node-drag-start="onDragStart"
       @node-drag-stop="onDragStop"
+      @nodes-change="onNodesChange"
       @node-click="onNodeClick"
       @edge-click="onEdgeClick"
       @pane-click="cancelSwap"
@@ -589,6 +641,7 @@ defineExpose({
           :target="edgeProps.target"
           :data="edgeProps.data"
           :selected="edgeProps.selected"
+          :editable="editing"
         />
       </template>
     </VueFlow>
@@ -599,11 +652,11 @@ defineExpose({
     <div
       v-if="refusal !== undefined && refusal.text !== ''"
       :class="styles.refusal"
-      :style="{ left: `${refusal.at.x + 12}px`, top: `${refusal.at.y + 12}px` }"
+      :style="refusalPlace"
     >
       {{ refusal.text }}
     </div>
-    <div v-if="swapping !== undefined" :class="styles.hint">
+    <div v-if="swapping !== undefined" :class="styles.hint" aria-live="polite">
       Click a node to swap with. Esc to cancel.
     </div>
     <CanvasMenu
@@ -623,6 +676,8 @@ defineExpose({
 
 <style module>
 .root {
+  --notice-layer: 7;
+
   position: relative;
   inline-size: 100%;
   block-size: 100%;
@@ -647,10 +702,11 @@ defineExpose({
 
 .hint {
   position: absolute;
-  z-index: 5;
-  inset-block-end: 12px;
-  inset-inline-start: 50%;
-  translate: -50%;
+  z-index: var(--notice-layer);
+  inset-block-start: 8px;
+  inset-inline: 8px;
+  inline-size: fit-content;
+  margin-inline: auto;
   padding: 4px 10px;
   border-radius: 4px;
   background: var(--bg-elevated-01);
@@ -658,7 +714,6 @@ defineExpose({
   color: var(--txt-01);
   font-size: 12px;
   pointer-events: none;
-  white-space: nowrap;
 }
 
 .ghost {
@@ -691,6 +746,7 @@ defineExpose({
 
 .refusal {
   position: absolute;
+  z-index: var(--notice-layer);
   padding: 2px 8px;
   border-radius: 4px;
   background: var(--bg-elevated-01);

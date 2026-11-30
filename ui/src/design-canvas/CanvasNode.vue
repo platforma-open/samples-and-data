@@ -46,7 +46,7 @@ const line = computed(() =>
 );
 const card = computed(() => details?.value.cards.get(props.id) ?? []);
 const cardOff = computed(
-  () => props.data.label === "" || props.dragging || editing.value || busy.value,
+  () => card.value.length === 0 || props.dragging || editing.value || busy.value,
 );
 
 async function startEdit() {

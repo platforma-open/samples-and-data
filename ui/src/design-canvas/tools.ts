@@ -26,6 +26,6 @@ export const tools: { tool: Tool; name: string; key: string; description: string
     tool: "remade",
     name: "Remade",
     key: "m",
-    description: "A new library made from what was read.",
+    description: "A new library built from the sequences read.",
   },
 ];

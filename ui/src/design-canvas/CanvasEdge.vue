@@ -18,6 +18,7 @@ const props = defineProps<{
   target: string;
   data: CanvasEdgeData;
   selected?: boolean;
+  editable: boolean;
 }>();
 const styles = useCssModule();
 const marks = inject(marksKey);
@@ -74,7 +75,7 @@ const caption = computed(() => captions[props.data.kind]);
     <text v-if="caption" :x="shape.middle.x" :y="shape.middle.y - 6" :class="styles.caption">
       {{ caption }}
     </text>
-    <template v-if="props.selected">
+    <template v-if="props.selected && props.editable">
       <circle
         v-for="handle in shape.handles"
         :key="handle.end"

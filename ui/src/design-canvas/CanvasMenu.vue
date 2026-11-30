@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { DropdownListItem } from "@milaboratories/uikit";
 import { useEventListener } from "@vueuse/core";
-import { onMounted, shallowRef, useCssModule, useTemplateRef } from "vue";
+import { onBeforeUnmount, onMounted, shallowRef, useCssModule, useTemplateRef } from "vue";
 import type { Point } from "./geometry";
 import type { MenuItem, MenuSection } from "./menus";
 
@@ -14,6 +14,23 @@ const emit = defineEmits<{ close: [] }>();
 const styles = useCssModule();
 const root = useTemplateRef<HTMLElement>("root");
 const place = shallowRef({ left: `${props.at.x}px`, top: `${props.at.y}px` });
+const focusedBefore = document.activeElement;
+
+onBeforeUnmount(() => {
+  const focused = document.activeElement;
+  if (
+    focusedBefore instanceof HTMLElement &&
+    (focused === document.body || root.value?.contains(focused))
+  ) {
+    focusedBefore.focus({ preventScroll: true });
+  }
+});
+
+function onFocusOut(event: FocusEvent) {
+  if (!(event.relatedTarget instanceof Node) || !root.value?.contains(event.relatedTarget)) {
+    emit("close");
+  }
+}
 
 onMounted(() => {
   const menu = root.value;
@@ -53,9 +70,11 @@ function choose(item: MenuItem) {
     popover="manual"
     role="menu"
     focusgroup="menu"
+    tabindex="-1"
     :class="styles.root"
     :style="place"
     @keydown.esc.stop.prevent="emit('close')"
+    @focusout="onFocusOut"
     @contextmenu.prevent
   >
     <template v-for="(section, index) in props.sections" :key="index">
