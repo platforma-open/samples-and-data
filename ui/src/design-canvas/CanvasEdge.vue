@@ -120,5 +120,8 @@ const caption = computed(() => captions[props.data.kind]);
   fill: var(--edge-color);
   font-size: 11px;
   text-anchor: middle;
+  paint-order: stroke;
+  stroke: var(--bg-elevated-01);
+  stroke-width: 4px;
 }
 </style>

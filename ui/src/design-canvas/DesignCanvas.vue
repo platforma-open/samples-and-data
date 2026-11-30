@@ -74,15 +74,8 @@ const noticeMs = 3000;
 
 const styles = useCssModule();
 const root = useTemplateRef<HTMLElement>("root");
-const {
-  findNode,
-  fitView,
-  flowToScreenCoordinate,
-  getSelectedNodes,
-  screenToFlowCoordinate,
-  zoomIn,
-  zoomOut,
-} = useVueFlow();
+const { findNode, fitView, getSelectedNodes, screenToFlowCoordinate, viewport, zoomIn, zoomOut } =
+  useVueFlow();
 const editing = computed(() => props.mode === "edit");
 provide(
   marksKey,
@@ -273,9 +266,8 @@ onBeforeUnmount(stopDrawing);
 
 const ghost = computed(() => {
   const current = drawing.value;
-  const container = root.value?.getBoundingClientRect();
   const source = boxOf(current?.parent);
-  if (current === undefined || container === undefined || source === undefined) {
+  if (current === undefined || source === undefined) {
     return undefined;
   }
   const targetBox = boxOf(current.refused === undefined ? current.child : undefined);
@@ -284,10 +276,11 @@ const ghost = computed(() => {
     targetBox === undefined
       ? { ...current.pointer, normal: { x: 0, y: 0 } }
       : endOf(targetBox, borderFraction(targetBox, current.pointer));
-  const toScreen = (point: Point) => {
-    const screen = flowToScreenCoordinate(point);
-    return { x: screen.x - container.left, y: screen.y - container.top };
-  };
+  const { x: offsetX, y: offsetY, zoom } = viewport.value;
+  const toScreen = (point: Point) => ({
+    x: point.x * zoom + offsetX,
+    y: point.y * zoom + offsetY,
+  });
   const points = curve(start, end).map(toScreen);
   return {
     path: curvePath(points),
@@ -349,15 +342,26 @@ function nodesMenu(event: MouseEvent, chosen: Set<string>) {
     return;
   }
   const pair = Array.from(chosen);
-  showContextMenu(event, [
+  const onlySamples = chosen.isDisjointFrom(unsequenced.value);
+  const hasArrows = arrowsOf(props.draft).some(
+    (arrow) => chosen.has(arrow.parent) || chosen.has(arrow.child),
+  );
+  const options = [
     ...(pair.length === 2
       ? [{ text: "Swap", cb: () => emit("change", swap(props.draft, pair[0]!, pair[1]!)) }]
       : []),
-    {
-      text: chosen.isDisjointFrom(unsequenced.value) ? "Remove arrows" : "Delete",
-      cb: () => emit("change", remove(props.draft, chosen)),
-    },
-  ]);
+    ...(!onlySamples || hasArrows
+      ? [
+          {
+            text: onlySamples ? "Remove arrows" : "Delete",
+            cb: () => emit("change", remove(props.draft, chosen)),
+          },
+        ]
+      : []),
+  ];
+  if (options.length > 0) {
+    showContextMenu(event, options);
+  }
 }
 
 function onNodeMenu({ event, node }: NodeMouseEvent) {
