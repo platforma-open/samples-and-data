@@ -4,39 +4,20 @@ import type {
   DesignMaterial,
 } from "@platforma-open/milaboratories.samples-and-data.model";
 
-/** The five arrow tools; each stores one `from` shape. */
-export type ArrowKind = "portion" | "round" | "time" | "slice" | "remade";
+/** The four arrow tools; each is one kind of edge, stored as the material's `part`. */
+export type ArrowKind = "portion" | "later" | "slice" | "remade";
 
 /** Why an arrow cannot be drawn or changed. */
 export type Refusal = "self" | "exists" | "cycle" | "kind" | "mix";
 
 /** The arrow kinds in toolbar order. */
-export const arrowKinds: ArrowKind[] = ["portion", "round", "time", "slice", "remade"];
+export const arrowKinds: ArrowKind[] = ["portion", "later", "slice", "remade"];
 
-/** The stored step of an arrow kind. */
-export function stepOf(kind: ArrowKind): DesignEdge {
-  if (kind === "round") {
-    return { part: "whole", step: "round" };
-  }
-  if (kind === "time") {
-    return { part: "whole", step: "timecourse" };
-  }
-  if (kind === "portion") {
-    return { part: "whole" };
-  }
-  return { part: kind };
-}
+/** The stored edge of an arrow kind. */
+export const stepOf = (kind: ArrowKind): DesignEdge => ({ part: kind });
 
 /** The arrow kind a stored `from` draws as. */
-export function kindOf(from: DesignEdge): ArrowKind {
-  if (from.part !== "whole") {
-    return from.part;
-  }
-  if (from.step === "round") {
-    return "round";
-  }
-  return from.step === "timecourse" ? "time" : "portion";
-}
+export const kindOf = (from: DesignEdge): ArrowKind => from.part;
 
 /** One drawn arrow, parent to child. */
 export type Arrow = { parent: string; child: string; kind: ArrowKind };

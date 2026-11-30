@@ -57,10 +57,16 @@ export type BlockDataV20260427 = {
   suggestedImport: boolean;
 };
 
-/** The kind of an arrow into a material; only a `whole` one can be a later step. */
-export type DesignEdge =
-  | { part: "whole"; step?: "round" | "timecourse" }
-  | { part: "slice" | "remade" };
+/**
+ * The kind of an arrow into a material. Four words, and each is one kind of edge:
+ *   portion  all of it, the same material at the same moment
+ *   later    a later state of it: a round, a timepoint, a passage
+ *   slice    one piece of a division of it
+ *   remade   a new library built from its reads
+ * Nothing says which kind of later, because nothing downstream reads it: what tells
+ * a round from a timepoint belongs in the metadata, where the labels can see it.
+ */
+export type DesignEdge = { part: "portion" | "later" | "slice" | "remade" };
 
 /** How a design material was made; all `slice` children of one parent are one cut. */
 export type DesignMaterialFrom = DesignEdge & { of: string | string[] };

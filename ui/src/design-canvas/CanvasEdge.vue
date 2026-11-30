@@ -58,7 +58,7 @@ const shape = computed(() => {
   };
 });
 
-const captions: Partial<Record<ArrowKind, string>> = { round: "round", time: "time" };
+const captions: Partial<Record<ArrowKind, string>> = { later: "later" };
 const caption = computed(() => captions[props.data.kind]);
 </script>
 
@@ -117,13 +117,8 @@ const caption = computed(() => captions[props.data.kind]);
   fill: var(--edge-color);
 }
 
-.round .line {
+.later .line {
   stroke-dasharray: 8 4;
-}
-
-.time .line {
-  stroke-dasharray: 2 4;
-  stroke-linecap: round;
 }
 
 .outer {

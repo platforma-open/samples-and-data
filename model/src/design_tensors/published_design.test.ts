@@ -70,14 +70,14 @@ describe("a panel", () => {
   const materials = [
     named("Library", node("LIB")),
     sample("A", { of: "LIB", part: "slice" }),
-    sample("A2", { of: "A", part: "whole", step: "round" }),
-    named("Second sort", node("ALQ", { of: "LIB", part: "whole" })),
+    sample("A2", { of: "A", part: "later" }),
+    named("Second sort", node("ALQ", { of: "LIB", part: "portion" })),
     sample("B", { of: "ALQ", part: "slice" }),
     sample("C", { of: "ALQ", part: "slice" }),
-    sample("B2", { of: "B", part: "whole", step: "round" }),
-    node("ALQ2", { of: "LIB", part: "whole" }),
+    sample("B2", { of: "B", part: "later" }),
+    node("ALQ2", { of: "LIB", part: "portion" }),
     sample("D", { of: "ALQ2", part: "slice" }),
-    sample("D2", { of: "D", part: "whole", step: "round" }),
+    sample("D2", { of: "D", part: "later" }),
   ];
 
   test("has an arm for the parent's own cut and for each aliquot's cut", () => {
@@ -108,7 +108,7 @@ describe("a recurrence", () => {
   });
 
   test("orders parts as stored, a part by its earliest listed member, then by label", () => {
-    const materials = [sample("A"), sample("B", { of: "A", part: "whole", step: "round" })];
+    const materials = [sample("A"), sample("B", { of: "A", part: "later" })];
     const samples = [
       ...samplesOf(materials),
       ...["s1", "s2", "s3"].map((id) => ({ id, label: id })),
@@ -136,8 +136,8 @@ describe("the samples of a draft", () => {
 
   test("lose a parent that is gone, and keep the others", () => {
     const materials = [
-      sample("B", { of: "GONE", part: "whole", step: "round" }),
-      sample("M", { of: ["GONE", "B"], part: "whole", step: "round" }),
+      sample("B", { of: "GONE", part: "later" }),
+      sample("M", { of: ["GONE", "B"], part: "later" }),
     ];
     const design = derived(materials, samplesOf(materials));
     expect(Object.keys(design.trajectories)).toEqual(["trajectory:M"]);
@@ -153,21 +153,16 @@ describe("the kind of a step", () => {
     );
   };
 
-  test("is a round for a whole portion taken a round later", () => {
-    expect(steps({ of: "A", part: "whole", step: "round" })).toEqual([["round"]]);
+  test("is `later` for a material taken later, whatever made it later", () => {
+    expect(steps({ of: "A", part: "later" })).toEqual([["later"]]);
   });
 
-  test("is a time course for a whole portion taken later in time", () => {
-    expect(steps({ of: "A", part: "whole", step: "timecourse" })).toEqual([["timecourse"]]);
+  test("is nothing for a portion, because a portion edge fuses its two ends", () => {
+    expect(steps({ of: "A", part: "portion" })).toEqual([]);
   });
 
-  test("is a portion only for a whole portion with no step", () => {
-    expect(steps({ of: "A", part: "whole" })).toEqual([["portion"]]);
-  });
-
-  test.each(["round", "timecourse"])("is a selection for a slice, even with a %s step", (step) => {
-    const slice = { of: "A", part: "slice", step } as DesignMaterialFrom;
-    expect(steps(slice)).toEqual([["selection"]]);
+  test("is a selection for a slice", () => {
+    expect(steps({ of: "A", part: "slice" })).toEqual([["selection"]]);
   });
 
   test("does not depend on the order of a merge's parents", () => {
@@ -175,13 +170,13 @@ describe("the kind of a step", () => {
       const materials = [
         sample("S"),
         node("X", { of: "S", part: "slice" }),
-        node("Y", { of: "S", part: "whole", step: "round" }),
-        sample("M", { of, part: "whole" }),
+        node("Y", { of: "S", part: "later" }),
+        sample("M", { of, part: "portion" }),
       ];
       return derived(materials, samplesOf(materials)).trajectories;
     };
     expect(merged(["X", "Y"])).toEqual({
-      "trajectory:M": { positions: [["S"], ["M"]], steps: ["round"], pieceOf: [null, null] },
+      "trajectory:M": { positions: [["S"], ["M"]], steps: ["later"], pieceOf: [null, null] },
     });
     expect(merged(["Y", "X"])).toEqual(merged(["X", "Y"]));
   });
@@ -190,25 +185,25 @@ describe("the kind of a step", () => {
     const merged = (second: DesignMaterialFrom) => {
       const materials = [
         sample("S"),
-        node("X", { of: "S", part: "whole" }),
+        node("X", { of: "S", part: "portion" }),
         node("Y", second),
-        sample("M", { of: ["X", "Y"], part: "whole" }),
+        sample("M", { of: ["X", "Y"], part: "portion" }),
       ];
       return Object.values(derived(materials, samplesOf(materials)).trajectories).map(
         (trajectory) => trajectory.steps,
       );
     };
-    expect(merged({ of: "S", part: "whole" })).toEqual([["portion"]]);
+    expect(merged({ of: "S", part: "portion" })).toEqual([["portion"]]);
     expect(merged({ of: "S", part: "slice" })).toEqual([["selection"]]);
-    expect(merged({ of: "S", part: "whole", step: "timecourse" })).toEqual([["timecourse"]]);
+    expect(merged({ of: "S", part: "later" })).toEqual([["later"]]);
   });
 });
 
 describe("a cycle", () => {
   test("is not a design", () => {
     const materials = [
-      node("A", { of: "B", part: "whole" }),
-      node("B", { of: "A", part: "whole" }),
+      node("A", { of: "B", part: "portion" }),
+      node("B", { of: "A", part: "portion" }),
       sample("C", { of: "A", part: "slice" }),
     ];
     expect(() => derived(materials, samplesOf(materials))).toThrow(/cycle/);
@@ -218,20 +213,22 @@ describe("a cycle", () => {
 describe("an aliquot with its own cut", () => {
   const materials = [
     node("P"),
-    sample("IN1", { of: "P", part: "whole" }),
-    sample("IN2", { of: "P", part: "whole" }),
+    sample("IN1", { of: "P", part: "portion" }),
+    sample("IN2", { of: "P", part: "portion" }),
     sample("A1", { of: "P", part: "slice" }),
     sample("A2", { of: "A1", part: "slice" }),
-    node("ALQ", { of: "P", part: "whole" }),
+    node("ALQ", { of: "P", part: "portion" }),
     sample("B1", { of: "ALQ", part: "slice" }),
     sample("B2", { of: "B1", part: "slice" }),
   ];
 
   test("stays apart from the sequenced copies of its parent", () => {
     const design = derived(materials, samplesOf(materials));
+    // P fuses with IN1 and IN2, so both cuts start from the pool they were taken from.
+    // ALQ carries a cut of its own, so it stays a material rather than joining them.
     expect(Object.values(design.trajectories).map((trajectory) => trajectory.positions)).toEqual([
-      [["A1"], ["A2"]],
-      [["B1"], ["B2"]],
+      [["IN1", "IN2"], ["A1"], ["A2"]],
+      [["IN1", "IN2"], ["B1"], ["B2"]],
     ]);
     expect(design.panels["panel:P"]!.anchor.reads).toEqual(["IN1", "IN2"]);
     expect(design.panels["panel:P"]!.arms.map((arm) => [arm.cut, arm.positions])).toEqual([
@@ -246,16 +243,16 @@ describe("the published design of two drawings that differ only in generated ids
     const id = (name: string) => ids[name] ?? name;
     return [
       node(id("lib")),
-      sample("IN", { of: id("lib"), part: "whole" }),
-      node(id("u-in"), { of: id("lib"), part: "whole" }),
+      sample("IN", { of: id("lib"), part: "portion" }),
+      node(id("u-in"), { of: id("lib"), part: "portion" }),
       node(id("sort"), { of: "IN", part: "slice" }),
       sample("HI", { of: id("sort"), part: "slice" }),
       sample("LO", { of: id("sort"), part: "slice" }),
       node(id("mid"), { of: id("sort"), part: "slice" }),
       sample("MID2", { of: id("mid"), part: "slice" }),
-      node(id("alq1"), { of: "IN", part: "whole" }),
+      node(id("alq1"), { of: "IN", part: "portion" }),
       sample("CTRL", { of: id("alq1"), part: "slice" }),
-      node(id("alq2"), { of: "IN", part: "whole" }),
+      node(id("alq2"), { of: "IN", part: "portion" }),
       sample("OTHER", { of: id("alq2"), part: "slice" }),
       node(id("bins"), { of: "OTHER", part: "slice" }),
       sample("b1", { of: id("bins"), part: "slice" }),
@@ -263,14 +260,14 @@ describe("the published design of two drawings that differ only in generated ids
       node(id("bins2"), { of: "CTRL", part: "slice" }),
       sample("c1", { of: id("bins2"), part: "slice" }),
       sample("c2", { of: id("bins2"), part: "slice" }),
-      sample("END", { of: "IN", part: "whole", step: "round" }),
-      node(id("end-copy"), { of: "IN", part: "whole", step: "round" }),
+      sample("END", { of: "IN", part: "later" }),
+      node(id("end-copy"), { of: "IN", part: "later" }),
       node(id("lone")),
-      sample("SOLO", { of: id("lone"), part: "whole" }),
+      sample("SOLO", { of: id("lone"), part: "portion" }),
       sample("R"),
       node(id("v"), { of: "R", part: "slice" }),
-      sample("W", { of: id("v"), part: "whole" }),
-      node(id("w-copy"), { of: id("v"), part: "whole" }),
+      sample("W", { of: id("v"), part: "portion" }),
+      node(id("w-copy"), { of: id("v"), part: "portion" }),
     ];
   };
   const names = [
@@ -320,12 +317,12 @@ describe("the published design of two drawings that differ only in generated ids
 describe("tensor ids", () => {
   const materials = [
     node("LIB"),
-    sample("IN", { of: "LIB", part: "whole" }),
+    sample("IN", { of: "LIB", part: "portion" }),
     node("SORT", { of: "IN", part: "slice" }),
     sample("HI", { of: "SORT", part: "slice" }),
     sample("LO", { of: "SORT", part: "slice" }),
-    sample("HI2", { of: "HI", part: "whole", step: "round" }),
-    node("ALQ", { of: "IN", part: "whole" }),
+    sample("HI2", { of: "HI", part: "later" }),
+    node("ALQ", { of: "IN", part: "portion" }),
     sample("CTRL", { of: "ALQ", part: "slice" }),
     sample("OTHER"),
   ];
@@ -342,18 +339,18 @@ describe("tensor ids", () => {
 describe("the published design", () => {
   const materials = [
     named("Library", node("LIB")),
-    named("Library", node("POOL", { of: "LIB", part: "whole" })),
-    node("ALIQ", { of: "LIB", part: "whole" }),
+    named("Library", node("POOL", { of: "LIB", part: "portion" })),
+    node("ALIQ", { of: "LIB", part: "portion" }),
     sample("IN", { of: "LIB", part: "slice" }),
     sample("b10", { of: "IN", part: "slice" }),
     sample("b2", { of: "IN", part: "slice" }),
     sample("b1", { of: "IN", part: "slice" }),
     sample("arm-x", { of: "POOL", part: "slice" }),
     sample("arm-y", { of: "ALIQ", part: "slice" }),
-    sample("x2", { of: "arm-x", part: "whole", step: "round" }),
+    sample("x2", { of: "arm-x", part: "later" }),
     node("X", { of: "x2", part: "slice" }),
-    node("Y", { of: "x2", part: "whole", step: "round" }),
-    sample("M", { of: ["X", "Y"], part: "whole" }),
+    node("Y", { of: "x2", part: "later" }),
+    sample("M", { of: ["X", "Y"], part: "portion" }),
     sample("solo"),
     sample("solo-2"),
   ];
@@ -384,7 +381,7 @@ describe("the published design", () => {
 
 describe("the designs a block publishes", () => {
   const applied = applyDesign(
-    draftOf([sample("S1"), sample("S2", { of: "S1", part: "whole", step: "round" })]),
+    draftOf([sample("S1"), sample("S2", { of: "S1", part: "later" })]),
     sourceOf([
       { id: "S1", label: "Day 1" },
       { id: "S2", label: "Day 2" },

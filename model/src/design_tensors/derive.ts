@@ -1,8 +1,11 @@
 // Derived from tensor_derivation (src/derive.ts at 9492e67).
 // See SPEC.md. This step reads only the material history, never `meta`.
 
-/** How a material was made: its parents, the kind of edge, and a step for a later portion. */
-export type From = { of: string | string[]; part: string; step?: string };
+/** The four kinds of edge; the authored `part` IS the kind. See the model's `DesignEdge`. */
+export type Part = "portion" | "later" | "slice" | "remade";
+
+/** How a material was made: its parents and the kind of edge. */
+export type From = { of: string | string[]; part: Part };
 export type Material = { from?: From };
 
 export interface Graph {
@@ -13,7 +16,7 @@ export interface Graph {
   edge: (parent: string, child: string) => From; // a child's `from` is the edge from each parent
   cut_of: Record<string, string[]>; // parent -> its slice children, which divide it between them
   roots_of: string[][]; // one set of roots per connected component
-  class_of: Record<string, string[]>; // material -> its class (fused across `whole`)
+  class_of: Record<string, string[]>; // material -> its class (fused across `portion`)
   classes: string[][]; // in input order of first member
   sequenced_in: (members: string[]) => string[];
 }
@@ -81,28 +84,38 @@ export function derive(materials: Record<string, Material>, sequenced: Set<strin
     (_, component) => rootsByComponent.get(component) ?? [],
   );
 
-  // material classes: unmarked `whole` children of one parent are portions of the
-  // same material at the same moment, so they fuse. A `whole` edge with a `step`
-  // is a later state, not a portion. Nothing else fuses: not a child with its
-  // parent, and not along a chain of `whole` edges.
+  // material classes: a `portion` edge selects nothing, so both its ends are the same
+  // material at the same moment and fuse. A `later` edge is a later state and a `slice`
+  // edge takes a part, so neither fuses. A class is therefore a connected component of
+  // portion edges: a material, its portion children, theirs, and so on.
   const class_of: Record<string, string[]> = {};
   const classes: string[][] = [];
-  const isWholeChildOf = (child: string, parent: string) =>
+  const isPortionChildOf = (child: string, parent: string) =>
     parents[child]!.length === 1 &&
     parents[child]![0]! === parent &&
-    edge(parent, child).part === "whole" &&
-    edge(parent, child).step === undefined &&
+    edge(parent, child).part === "portion" &&
     (cut_of[child]!.length === 0 || sequenced.has(child));
   for (const id of ids) {
     if (class_of[id] !== undefined) continue;
-    let members = [id];
-    if (isWholeChildOf(id, parents[id]![0]!)) {
-      const parent = parents[id]![0]!;
-      const wholeSiblings = children[parent]!.filter((child) => isWholeChildOf(child, parent));
-      if (wholeSiblings.length > 1) members = wholeSiblings;
+    const members = new Set([id]);
+    const stack = [id];
+    while (stack.length > 0) {
+      const current = stack.pop()!;
+      const parent = parents[current]!.length === 1 ? parents[current]![0]! : undefined;
+      if (parent !== undefined && isPortionChildOf(current, parent) && !members.has(parent)) {
+        members.add(parent);
+        stack.push(parent);
+      }
+      for (const child of children[current]!) {
+        if (isPortionChildOf(child, current) && !members.has(child)) {
+          members.add(child);
+          stack.push(child);
+        }
+      }
     }
-    classes.push(members);
-    for (const member of members) class_of[member] = members;
+    const ordered = ids.filter((member) => members.has(member)); // input order
+    classes.push(ordered);
+    for (const member of ordered) class_of[member] = ordered;
   }
   const sequenced_in = (members: string[]) => members.filter((member) => sequenced.has(member));
 

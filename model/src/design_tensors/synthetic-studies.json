@@ -56,7 +56,7 @@
       "LIB~pan-B-1": {
         "from": {
           "of": "LIB",
-          "part": "whole"
+          "part": "portion"
         }
       },
       "B_R1": {
@@ -74,7 +74,7 @@
       "LIB~plastic": {
         "from": {
           "of": "LIB",
-          "part": "whole"
+          "part": "portion"
         }
       },
       "DE": {
@@ -117,25 +117,25 @@
       "s001": {
         "from": {
           "of": "EXPR",
-          "part": "whole"
+          "part": "portion"
         }
       },
       "s010": {
         "from": {
           "of": "EXPR",
-          "part": "whole"
+          "part": "portion"
         }
       },
       "s100": {
         "from": {
           "of": "EXPR",
-          "part": "whole"
+          "part": "portion"
         }
       },
       "s999": {
         "from": {
           "of": "EXPR",
-          "part": "whole"
+          "part": "portion"
         }
       },
       "s001_b1": {
@@ -314,19 +314,19 @@
       "m1_bleed": {
         "from": {
           "of": "m1",
-          "part": "whole"
+          "part": "portion"
         }
       },
       "m2_bleed": {
         "from": {
           "of": "m2",
-          "part": "whole"
+          "part": "portion"
         }
       },
       "m3_bleed": {
         "from": {
           "of": "m3",
-          "part": "whole"
+          "part": "portion"
         }
       }
     },
@@ -421,7 +421,7 @@
       "LIB~pan-V3-1": {
         "from": {
           "of": "LIB",
-          "part": "whole"
+          "part": "portion"
         }
       },
       "V3_R1": {
@@ -494,7 +494,7 @@
       "LIB~pan-B-1": {
         "from": {
           "of": "LIB",
-          "part": "whole"
+          "part": "portion"
         }
       },
       "B_R1": {
@@ -524,7 +524,7 @@
       "LIB~pan-C-1": {
         "from": {
           "of": "LIB",
-          "part": "whole"
+          "part": "portion"
         }
       },
       "C_R1": {
@@ -560,7 +560,7 @@
       "A_R4~gate-generous": {
         "from": {
           "of": "A_R4",
-          "part": "whole"
+          "part": "portion"
         }
       },
       "A_gen": {
@@ -742,7 +742,7 @@
       "LIB~sort-1e-6": {
         "from": {
           "of": "LIB",
-          "part": "whole"
+          "part": "portion"
         }
       },
       "c2_B1": {
@@ -772,7 +772,7 @@
       "LIB~sort-1e-7": {
         "from": {
           "of": "LIB",
-          "part": "whole"
+          "part": "portion"
         }
       },
       "c3_B1": {
@@ -802,7 +802,7 @@
       "LIB~sort-1e-8": {
         "from": {
           "of": "LIB",
-          "part": "whole"
+          "part": "portion"
         }
       },
       "c4_B1": {
@@ -832,7 +832,7 @@
       "LIB~sort-1e-9": {
         "from": {
           "of": "LIB",
-          "part": "whole"
+          "part": "portion"
         }
       },
       "c5_B1": {
@@ -850,7 +850,7 @@
       "LIB~sort-noantigen": {
         "from": {
           "of": "LIB",
-          "part": "whole"
+          "part": "portion"
         }
       },
       "exp_B1": {
@@ -979,7 +979,7 @@
       "S1_IN": {
         "from": {
           "of": "SSM_1140",
-          "part": "whole"
+          "part": "portion"
         }
       },
       "S1_OUT": {
@@ -1021,7 +1021,7 @@
       "COMBO_1024~titrate-2p5": {
         "from": {
           "of": "COMBO_1024",
-          "part": "whole"
+          "part": "portion"
         }
       },
       "c2_B1": {
@@ -1051,7 +1051,7 @@
       "COMBO_1024~titrate-60": {
         "from": {
           "of": "COMBO_1024",
-          "part": "whole"
+          "part": "portion"
         }
       },
       "c3_B1": {
@@ -1081,7 +1081,7 @@
       "COMBO_1024~titrate-1500": {
         "from": {
           "of": "COMBO_1024",
-          "part": "whole"
+          "part": "portion"
         }
       },
       "c4_B1": {

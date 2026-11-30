@@ -5,22 +5,16 @@ export const tools: { tool: Tool; name: string; key: string; description: string
   { tool: "pointer", name: "Pointer", key: "v", description: "Select and move." },
   { tool: "portion", name: "Portion", key: "p", description: "A part of the same material." },
   {
-    tool: "round",
-    name: "Later, round",
-    key: "r",
-    description: "The same material after a round.",
-  },
-  {
-    tool: "time",
-    name: "Later, time",
-    key: "t",
-    description: "The same material at a later time.",
+    tool: "later",
+    name: "Later",
+    key: "l",
+    description: "The same material later: after a round, at a later time, after regrowth.",
   },
   {
     tool: "slice",
     name: "Slice",
     key: "s",
-    description: "A separated part, such as a gate or a bin.",
+    description: "A separated part, such as a gate, a bin, or what a round of selection kept.",
   },
   {
     tool: "remade",

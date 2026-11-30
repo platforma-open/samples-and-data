@@ -24,8 +24,8 @@ export { naturalCompare } from "./natural";
 
 export const TENSOR_COLUMN_NAME = "pl7.app/design/tensors";
 
-/** What a step of a trajectory did: `round` and `timecourse` are later portions of a whole. */
-export type StepKind = "selection" | "piece" | "portion" | "round" | "timecourse";
+/** What a step of a trajectory did; `later` is the same material at a later moment. */
+export type StepKind = "selection" | "piece" | "portion" | "later";
 type Base = {
   schemaVersion: 1;
   datasets: string[];
@@ -500,14 +500,14 @@ function labelsById(labelled: Labelled, table: Table, ids: TensorIds): Record<st
   return Object.fromEntries([...partitions, ...trajectories, ...panels, ...recurrences]);
 }
 
-type PathsUp = { timecourse: boolean; round: boolean; portion: boolean };
+type PathsUp = { later: boolean; portion: boolean };
 
 function stepKind(graph: Graph, from: string[], to: string[], toPieceOf: string | null): StepKind {
   const target = new Set(from.flatMap((material) => graph.class_of[material] ?? [material]));
   const seen = new Map<string, PathsUp | undefined>();
   const pathsUp = (material: string): PathsUp | undefined => {
     if (target.has(material)) {
-      return { timecourse: false, round: false, portion: true };
+      return { later: false, portion: true };
     }
     if (!seen.has(material)) {
       seen.set(material, pathsThroughParents(material));
@@ -520,20 +520,15 @@ function stepKind(graph: Graph, from: string[], to: string[], toPieceOf: string 
     if (above.length === 0) {
       return undefined;
     }
-    const edge = graph.edge(parents[0]!, material);
-    const whole = edge.part === "whole";
+    const part = graph.edge(parents[0]!, material).part;
     return {
-      timecourse: (whole && edge.step === "timecourse") || above.some((paths) => paths.timecourse),
-      round: (whole && edge.step === "round") || above.some((paths) => paths.round),
-      portion: whole && edge.step === undefined && above.every((paths) => paths.portion),
+      later: part === "later" || above.some((paths) => paths.later),
+      portion: part === "portion" && above.every((paths) => paths.portion),
     };
   };
   const paths = pathsUp(to[0]!);
-  if (paths?.timecourse) {
-    return "timecourse";
-  }
-  if (paths?.round) {
-    return "round";
+  if (paths?.later) {
+    return "later";
   }
   if (toPieceOf !== null) {
     return "piece";

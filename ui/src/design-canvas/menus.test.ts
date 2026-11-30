@@ -9,8 +9,7 @@ describe("arrowMenu", () => {
     expect(changeTo.title).toBe("Change to");
     expect(changeTo.items.map((item) => [item.text, item.checked])).toEqual([
       ["Portion", false],
-      ["Later, round", false],
-      ["Later, time", false],
+      ["Later", false],
       ["Slice", true],
       ["Remade", false],
     ]);

@@ -63,7 +63,7 @@ describe("edits", () => {
   });
 
   test("setKind changes the kind and refuses a merge of slices", () => {
-    expect(arrowsOf(drawn(setKind(chain, "B", "round")))[0]!.kind).toBe("round");
+    expect(arrowsOf(drawn(setKind(chain, "B", "later")))[0]!.kind).toBe("later");
     expect(connect(chain, { parent: "C", child: "B", kind: "slice" })).toEqual({
       refused: "mix",
     });
@@ -98,12 +98,12 @@ describe("edits", () => {
     expect(reattach(line, { parent: "A", child: "B" }, "parent", "C")).toEqual({
       refused: "cycle",
     });
-    const timed = drawn(connect(base, { parent: "A", child: "C", kind: "time" }));
+    const timed = drawn(connect(base, { parent: "A", child: "C", kind: "later" }));
     const both = drawn(connect(timed, { parent: "A", child: "B", kind: "slice" }));
     expect(reattach(both, { parent: "A", child: "B" }, "child", "C")).toEqual({
       refused: "exists",
     });
-    const fromB = drawn(connect(chain, { parent: "C", child: "A", kind: "time" }));
+    const fromB = drawn(connect(chain, { parent: "C", child: "A", kind: "later" }));
     expect(reattach(fromB, { parent: "A", child: "B" }, "child", "A")).toEqual({
       refused: "self",
     });
