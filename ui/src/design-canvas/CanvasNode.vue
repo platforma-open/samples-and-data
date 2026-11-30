@@ -45,6 +45,9 @@ const line = computed(() =>
   })),
 );
 const card = computed(() => details?.value.cards.get(props.id) ?? []);
+const cardOff = computed(
+  () => props.data.label === "" || props.dragging || editing.value || busy.value,
+);
 
 async function startEdit() {
   if (props.data.sequenced || !props.data.editable) {
@@ -68,7 +71,7 @@ function finish(event: Event) {
   <PlTooltip
     :open-delay="cardDelayMs"
     :close-delay="0"
-    :hide="props.data.label === '' || props.dragging || editing || busy"
+    :hide="cardOff"
     position="bottom"
     max-width="360px"
   >
@@ -116,7 +119,7 @@ function finish(event: Event) {
       />
       <Handle type="target" :position="Position.Left" :connectable="false" :class="styles.handle" />
     </div>
-    <template #tooltip>
+    <template v-if="!cardOff" #tooltip>
       <div :class="styles.cardTitle">{{ props.data.label }}</div>
       <div v-for="pair in card" :key="pair.column">{{ pair.column }}: {{ pair.value }}</div>
     </template>
@@ -152,6 +155,10 @@ function finish(event: Event) {
 
 .match {
   background: var(--color-active-select);
+
+  & .line {
+    color: var(--txt-02);
+  }
 }
 
 .hover {

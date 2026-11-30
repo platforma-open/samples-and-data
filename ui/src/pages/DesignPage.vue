@@ -276,6 +276,32 @@ function openWizard() {
   );
 }
 
+const sidebarStorageKey = "design-tensor-panel";
+const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
+function storedSidebarView() {
+  try {
+    return localStorage.getItem(sidebarStorageKey) === "collapsed" ? "collapsed" : "open";
+  } catch {
+    return "open";
+  }
+}
+
+const sidebarView = shallowRef<"open" | "collapsed">(storedSidebarView());
+
+async function toggleSidebar() {
+  sidebarView.value = sidebarView.value === "open" ? "collapsed" : "open";
+  try {
+    localStorage.setItem(sidebarStorageKey, sidebarView.value);
+  } catch (error) {
+    console.warn(error);
+  }
+  await nextTick();
+  await nextFrame();
+  await nextFrame();
+  await fitShown();
+}
+
 function closeWizard() {
   wizard.value = undefined;
   preview.value = undefined;
@@ -443,7 +469,10 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
     </template>
     <PlLoaderCircular v-if="deleting" />
     <PlAlert v-else-if="draft === undefined" type="error">This design no longer exists.</PlAlert>
-    <div v-else-if="shown !== undefined" :class="styles.main">
+    <div
+      v-else-if="shown !== undefined"
+      :class="[styles.main, sidebarView === 'collapsed' && styles.sidebarCollapsed]"
+    >
       <div :class="styles.canvas">
         <DesignCanvas
           ref="canvas"
@@ -569,6 +598,8 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
         :error="derived.error"
         :sample-labels="app.model.data.sampleLabels"
         :selected="selected"
+        :view="sidebarView"
+        @toggle="toggleSidebar"
         @hover="(ids) => (hovered = ids)"
         @order-pieces="orderPieces"
         @order-parts="orderParts"
@@ -613,12 +644,18 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 }
 
 .main {
+  --mask-icon-bg-color: var(--ic-01);
+
   block-size: 100%;
   display: grid;
   grid-template-columns: 1fr 320px;
   border: 1px solid var(--border-color-div-grey);
   border-radius: 6px;
   overflow: hidden;
+}
+
+.sidebarCollapsed {
+  grid-template-columns: 1fr 36px;
 }
 
 .canvas {
@@ -676,6 +713,10 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.search :global(input) {
+  color: var(--txt-01);
 }
 
 .searchOpen > :first-child {
