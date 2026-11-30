@@ -1,3 +1,5 @@
+import type { ComputedRef, InjectionKey } from "vue";
+
 /** A node box on the canvas. */
 export type Box = { x: number; y: number; width: number; height: number };
 /** A point on the canvas. */
@@ -15,33 +17,115 @@ export function nodeBox(
   return { ...node.computedPosition, ...node.dimensions };
 }
 
-const normals: Point[] = [
-  { x: -1, y: 0 },
-  { x: 1, y: 0 },
-  { x: 0, y: -1 },
-  { x: 0, y: 1 },
-];
+/** A box of zero size at a point, so a free pointer can stand in for a node. */
+export const pointBox = (point: Point): Box => ({ ...point, width: 0, height: 0 });
 
-function nearestSide(fx: number, fy: number) {
-  const distances = [fx, 1 - fx, fy, 1 - fy];
-  return distances.indexOf(Math.min(...distances));
+/** A side of a box. */
+export type Side = "left" | "right" | "top" | "bottom";
+
+const normals: Record<Side, Point> = {
+  left: { x: -1, y: 0 },
+  right: { x: 1, y: 0 },
+  top: { x: 0, y: -1 },
+  bottom: { x: 0, y: 1 },
+};
+const opposite: Record<Side, Side> = {
+  left: "right",
+  right: "left",
+  top: "bottom",
+  bottom: "top",
+};
+
+const center = (box: Box): Point => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+
+/** The sides of two boxes that face each other, along the axis where their centers lie further apart for the boxes' size. */
+export function facingSides(from: Box, to: Box): [Side, Side] {
+  const start = center(from);
+  const end = center(to);
+  const across = (end.x - start.x) / Math.max(1, from.width + to.width);
+  const down = (end.y - start.y) / Math.max(1, from.height + to.height);
+  let side: Side = down >= 0 ? "bottom" : "top";
+  if (Math.abs(across) >= Math.abs(down)) {
+    side = across >= 0 ? "right" : "left";
+  }
+  return [side, opposite[side]];
 }
 
-/** The point on a box's border nearest to `point`, as fractions of the box. */
-export function borderFraction(box: Box, point: Point): [number, number] {
-  const fx = Math.min(1, Math.max(0, (point.x - box.x) / box.width));
-  const fy = Math.min(1, Math.max(0, (point.y - box.y) / box.height));
-  const side = nearestSide(fx, fy);
-  return [side === 0 ? 0 : side === 1 ? 1 : fx, side === 2 ? 0 : side === 3 ? 1 : fy];
-}
-
-/** The canvas point of a stored fraction, with the outward direction of its side. */
-export function endOf(box: Box, [fx, fy]: [number, number]): End {
+/** The point at `share` along a side of a box, with the outward direction there. */
+export function sideEnd(box: Box, side: Side, share = 0.5): End {
+  const upright = side === "left" || side === "right";
   return {
-    x: box.x + fx * box.width,
-    y: box.y + fy * box.height,
-    normal: normals[nearestSide(fx, fy)]!,
+    x: box.x + (upright ? (side === "right" ? box.width : 0) : share * box.width),
+    y: box.y + (upright ? share * box.height : side === "bottom" ? box.height : 0),
+    normal: normals[side],
   };
+}
+
+/** The ends of the canvas arrows by arrow id, provided to each arrow. */
+export const endsKey: InjectionKey<ComputedRef<Map<string, LinkEnds>>> = Symbol("ends");
+
+/** An arrow between two node boxes. */
+export type Link = { id: string; source: string; target: string };
+/** Where an arrow leaves its source and meets its target. */
+export type LinkEnds = { from: End; to: End };
+
+/** The ends of every link with known boxes, on the facing sides, spread in the order of the boxes they lead to. */
+export function linkEnds(boxes: Map<string, Box>, links: Link[]): Map<string, LinkEnds> {
+  const slots = links
+    .map((link) => {
+      const source = boxes.get(link.source);
+      const target = boxes.get(link.target);
+      if (source === undefined || target === undefined) {
+        return undefined;
+      }
+      const [sourceSide, targetSide] = facingSides(source, target);
+      return [
+        {
+          link: link.id,
+          end: "from",
+          node: link.source,
+          box: source,
+          side: sourceSide,
+          toward: center(target),
+        },
+        {
+          link: link.id,
+          end: "to",
+          node: link.target,
+          box: target,
+          side: targetSide,
+          toward: center(source),
+        },
+      ] as const;
+    })
+    .filter((pair) => pair !== undefined)
+    .flat();
+  const placed = Map.groupBy(slots, (slot) => `${slot.node}\n${slot.side}`)
+    .values()
+    .toArray()
+    .flatMap((shared) => {
+      const along = (slot: (typeof shared)[number]) =>
+        slot.side === "left" || slot.side === "right" ? slot.toward.y : slot.toward.x;
+      return shared
+        .toSorted(
+          (left, right) => along(left) - along(right) || left.link.localeCompare(right.link),
+        )
+        .map((slot, index) => ({
+          ...slot,
+          at: sideEnd(slot.box, slot.side, (index + 1) / (shared.length + 1)),
+        }));
+    });
+  return new Map(
+    Map.groupBy(placed, (slot) => slot.link)
+      .entries()
+      .map(([id, pair]) => [
+        id,
+        {
+          from: pair.find((slot) => slot.end === "from")!.at,
+          to: pair.find((slot) => slot.end === "to")!.at,
+        },
+      ]),
+  );
 }
 
 const curvePull = { least: 30, shareOfLength: 1 / 3 };

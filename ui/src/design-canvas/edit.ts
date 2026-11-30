@@ -78,6 +78,24 @@ export function reverse(draft: DesignDraft, parent: string, child: string): Edit
   return connect(disconnect(draft, parent, child), { parent: child, child: parent, kind });
 }
 
+/** Moves one end of an arrow to another node, keeping its kind; the same node changes nothing. */
+export function reattach(
+  draft: DesignDraft,
+  arrow: Pick<Arrow, "parent" | "child">,
+  end: "parent" | "child",
+  node: string,
+): EditResult {
+  const kind = kindInto(draft, arrow.child);
+  if (kind === undefined || node === arrow[end]) {
+    return { draft };
+  }
+  return connect(disconnect(draft, arrow.parent, arrow.child), {
+    ...arrow,
+    [end]: node,
+    kind,
+  });
+}
+
 /** Places a new unnamed unsequenced node on top. */
 export function addNode(draft: DesignDraft, place: DesignPlace): DesignDraft {
   const material: DesignMaterial = { id: place.id, sequenced: false };

@@ -1,23 +1,76 @@
 import { describe, expect, test } from "vitest";
-import { borderFraction, curve, endOf, pointAt } from "./geometry";
+import type { Box } from "./geometry";
+import { curve, facingSides, linkEnds, pointAt, pointBox, sideEnd } from "./geometry";
 
-const box = { x: 100, y: 100, width: 160, height: 40 };
+const box = (x: number, y: number): Box => ({ x, y, width: 160, height: 40 });
 
-describe("geometry", () => {
-  test("snaps a point to the nearest side", () => {
-    expect(borderFraction(box, { x: 110, y: 120 })).toEqual([0, 0.5]);
-    expect(borderFraction(box, { x: 180, y: 139 })).toEqual([0.5, 1]);
-    expect(borderFraction(box, { x: 400, y: 0 })).toEqual([1, 0]);
+describe("facingSides", () => {
+  test("picks the sides across the axis where the boxes lie further apart", () => {
+    expect(facingSides(box(0, 0), box(400, 30))).toEqual(["right", "left"]);
+    expect(facingSides(box(400, 30), box(0, 0))).toEqual(["left", "right"]);
+    expect(facingSides(box(0, 0), box(60, 200))).toEqual(["bottom", "top"]);
+    expect(facingSides(box(60, 200), box(0, 0))).toEqual(["top", "bottom"]);
   });
 
-  test("an end follows the box and points outward", () => {
-    expect(endOf({ ...box, x: 0 }, [1, 0.5])).toEqual({ x: 160, y: 120, normal: { x: 1, y: 0 } });
-    expect(endOf(box, [0.5, 0]).normal).toEqual({ x: 0, y: -1 });
+  test("weighs the distance by the box size, so a wide box needs more room across", () => {
+    expect(facingSides(box(0, 0), box(200, 100))).toEqual(["bottom", "top"]);
+    expect(facingSides(box(0, 0), box(400, 100))).toEqual(["right", "left"]);
+  });
+
+  test("works for a pointer with no size", () => {
+    expect(facingSides(box(0, 0), pointBox({ x: 500, y: 20 }))).toEqual(["right", "left"]);
+  });
+});
+
+describe("sideEnd", () => {
+  test("puts the end on the side and points outward", () => {
+    expect(sideEnd(box(0, 0), "right")).toEqual({ x: 160, y: 20, normal: { x: 1, y: 0 } });
+    expect(sideEnd(box(0, 0), "top", 0.25)).toEqual({ x: 40, y: 0, normal: { x: 0, y: -1 } });
   });
 
   test("a curve starts and ends at its ends", () => {
-    const points = curve(endOf(box, [1, 0.5]), endOf({ ...box, x: 400 }, [0, 0.5]));
+    const points = curve(sideEnd(box(100, 100), "right"), sideEnd(box(400, 100), "left"));
     expect(pointAt(points, 0)).toEqual({ x: 260, y: 120 });
     expect(pointAt(points, 1)).toEqual({ x: 400, y: 120 });
+  });
+});
+
+describe("linkEnds", () => {
+  const boxes = new Map([
+    ["P", box(0, 100)],
+    ["A", box(440, 0)],
+    ["B", box(440, 200)],
+    ["C", box(0, 400)],
+  ]);
+
+  test("spreads links that share a side, in the order of the boxes they lead to", () => {
+    const ends = linkEnds(boxes, [
+      { id: "P>B", source: "P", target: "B" },
+      { id: "P>A", source: "P", target: "A" },
+    ]);
+    expect(ends.get("P>A")!.from.x).toBe(160);
+    expect(ends.get("P>A")!.from.y).toBeCloseTo(100 + 40 / 3);
+    expect(ends.get("P>B")!.from.y).toBeCloseTo(100 + (2 * 40) / 3);
+    expect(ends.get("P>A")!.to).toMatchObject({ x: 440, y: 20, normal: { x: -1, y: 0 } });
+  });
+
+  test("keeps a link alone on its side in the middle", () => {
+    const ends = linkEnds(boxes, [
+      { id: "P>A", source: "P", target: "A" },
+      { id: "P>C", source: "P", target: "C" },
+    ]);
+    expect(ends.get("P>A")!.from).toMatchObject({ x: 160, y: 120 });
+    expect(ends.get("P>C")!.from).toMatchObject({ x: 80, y: 140, normal: { x: 0, y: 1 } });
+    expect(ends.get("P>C")!.to).toMatchObject({ x: 80, y: 400 });
+  });
+
+  test("follows a moved box", () => {
+    const moved = new Map([...boxes, ["A", box(0, -300)]]);
+    const ends = linkEnds(moved, [{ id: "P>A", source: "P", target: "A" }]);
+    expect(ends.get("P>A")).toMatchObject({ from: { x: 80, y: 100 }, to: { x: 80, y: -260 } });
+  });
+
+  test("skips a link whose box is not measured yet", () => {
+    expect(linkEnds(boxes, [{ id: "P>X", source: "P", target: "X" }]).size).toBe(0);
   });
 });
