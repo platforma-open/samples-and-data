@@ -90,6 +90,7 @@ const noticeMs = 3000;
 const styles = useCssModule();
 const root = useTemplateRef<HTMLElement>("root");
 const {
+  addSelectedElements,
   applyEdgeChanges,
   edges: flowEdges,
   findNode,
@@ -528,6 +529,9 @@ function onNodeMenu({ event, node }: NodeMouseEvent) {
   }
   const selected = new Set(selectedIds.value);
   const chosen = selected.has(node.id) ? selected : new Set([node.id]);
+  if (chosen !== selected) {
+    addSelectedElements([node]);
+  }
   const deletable = chosen.intersection(unsequenced.value);
   showMenu(event, [
     {
@@ -549,6 +553,7 @@ function onEdgeMenu({ event, edge }: EdgeMouseEvent) {
   if (!editing.value || !(event instanceof MouseEvent) || arrow === undefined) {
     return;
   }
+  addSelectedElements([edge]);
   showMenu(
     event,
     arrowMenu(arrow.kind, {
@@ -583,6 +588,7 @@ defineExpose({
     return [closeMenu(), cancelSwap(), active].includes(true);
   },
   menuOpen: () => menu.value !== undefined,
+  swapping: () => swapping.value !== undefined,
 });
 </script>
 
@@ -656,9 +662,6 @@ defineExpose({
     >
       {{ refusal.text }}
     </div>
-    <div v-if="swapping !== undefined" :class="styles.hint" aria-live="polite">
-      Click a node to swap with. Esc to cancel.
-    </div>
     <CanvasMenu
       v-if="menu !== undefined"
       :key="menu.id"
@@ -698,22 +701,6 @@ defineExpose({
 
 .root :global(.vue-flow__nodesselection-rect) {
   display: none;
-}
-
-.hint {
-  position: absolute;
-  z-index: var(--notice-layer);
-  inset-block-start: 8px;
-  inset-inline: 8px;
-  inline-size: fit-content;
-  margin-inline: auto;
-  padding: 4px 10px;
-  border-radius: 4px;
-  background: var(--bg-elevated-01);
-  border: 1px solid var(--border-color-focus);
-  color: var(--txt-01);
-  font-size: 12px;
-  pointer-events: none;
 }
 
 .ghost {

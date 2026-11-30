@@ -225,7 +225,10 @@ const wizardColumns = computed(() =>
   ),
 );
 
+let fitWhenMeasured = false;
+
 async function fitShown() {
+  fitWhenMeasured = false;
   await nextTick();
   const area = canvasArea.value?.getBoundingClientRect();
   if (area === undefined) {
@@ -248,11 +251,36 @@ async function fitShown() {
 let fittedOnce = false;
 
 function onMeasured() {
-  if (!fittedOnce || wizardOpen.value) {
+  if (!fittedOnce || wizardOpen.value || fitWhenMeasured) {
     fittedOnce = true;
     void fitShown();
   }
 }
+
+const placedSamples = computed(() => {
+  const current = draft.value;
+  if (current === undefined) {
+    return "";
+  }
+  const added = new Set(
+    current.materials.filter((material) => !material.sequenced).map((material) => material.id),
+  );
+  return current.layout
+    .map((place) => place.id)
+    .filter((id) => !added.has(id))
+    .sort()
+    .join("\n");
+});
+
+const idSet = (joined: string) => new Set(joined === "" ? [] : joined.split("\n"));
+
+watch(placedSamples, (next, previous) => {
+  if (idSet(next).isSubsetOf(idSet(previous))) {
+    void fitShown();
+  } else {
+    fitWhenMeasured = true;
+  }
+});
 
 function setAnswers(answers: DesignWizardAnswers) {
   wizard.value = answers;
@@ -454,12 +482,6 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
       />
     </template>
     <template v-if="design.stored.value !== undefined" #append>
-      <PlBtnGhost icon="delete-bin" :disabled="wizardOpen" @click="deleteOpen = true">
-        Delete design
-      </PlBtnGhost>
-      <PlBtnGhost icon="generate" :disabled="wizardOpen || draft === undefined" @click="openWizard">
-        Wizard
-      </PlBtnGhost>
       <PlTooltip v-if="conflictText.length > 0" position="bottom">
         <PlIcon24 name="warning" :class="styles.warning" />
         <template #tooltip>
@@ -467,6 +489,12 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
           <div>Apply again to publish the change.</div>
         </template>
       </PlTooltip>
+      <PlBtnGhost icon="delete-bin" :disabled="wizardOpen" @click="deleteOpen = true">
+        Delete design
+      </PlBtnGhost>
+      <PlBtnGhost icon="generate" :disabled="wizardOpen || draft === undefined" @click="openWizard">
+        Wizard
+      </PlBtnGhost>
       <PlBtnPrimary
         :disabled="
           wizardOpen ||
@@ -552,48 +580,53 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
               <ToolButtons :class="styles.panel" :tool="tool" @pick="(next) => (tool = next)" />
             </div>
           </div>
-          <div :class="[styles.panel, styles.controls]" role="toolbar" aria-label="Canvas">
-            <PlBtnGhost
-              icon="zoom-out"
-              size="small"
-              title="Zoom out"
-              aria-label="Zoom out"
-              @click="canvas?.zoomOut()"
-            />
-            <PlBtnGhost
-              icon="zoom-in"
-              size="small"
-              title="Zoom in"
-              aria-label="Zoom in"
-              @click="canvas?.zoomIn()"
-            />
-            <PlBtnGhost
-              icon="maximize"
-              size="small"
-              title="Fit all (0)"
-              aria-label="Fit all"
-              @click="fitShown"
-            />
-            <template v-if="!wizardOpen">
-              <div :class="styles.divider" role="separator" aria-orientation="vertical" />
+          <div :class="styles.bottom">
+            <div :class="[styles.panel, styles.controls]" role="toolbar" aria-label="Canvas">
               <PlBtnGhost
-                icon="arrow-left-curved"
+                icon="zoom-out"
                 size="small"
-                :disabled="!design.canUndo.value"
-                :title="`Undo (${shortcuts.undo})`"
-                aria-label="Undo"
-                @click="design.undo"
+                title="Zoom out"
+                aria-label="Zoom out"
+                @click="canvas?.zoomOut()"
               />
               <PlBtnGhost
-                icon="arrow-left-curved"
+                icon="zoom-in"
                 size="small"
-                :class="styles.mirrored"
-                :disabled="!design.canRedo.value"
-                :title="`Redo (${shortcuts.redo})`"
-                aria-label="Redo"
-                @click="design.redo"
+                title="Zoom in"
+                aria-label="Zoom in"
+                @click="canvas?.zoomIn()"
               />
-            </template>
+              <PlBtnGhost
+                icon="maximize"
+                size="small"
+                title="Fit all (0)"
+                aria-label="Fit all"
+                @click="fitShown"
+              />
+              <template v-if="!wizardOpen">
+                <div :class="styles.divider" role="separator" aria-orientation="vertical" />
+                <PlBtnGhost
+                  icon="arrow-left-curved"
+                  size="small"
+                  :disabled="!design.canUndo.value"
+                  :title="`Undo (${shortcuts.undo})`"
+                  aria-label="Undo"
+                  @click="design.undo"
+                />
+                <PlBtnGhost
+                  icon="arrow-left-curved"
+                  size="small"
+                  :class="styles.mirrored"
+                  :disabled="!design.canRedo.value"
+                  :title="`Redo (${shortcuts.redo})`"
+                  aria-label="Redo"
+                  @click="design.redo"
+                />
+              </template>
+            </div>
+            <div :class="[styles.hint, !canvas?.swapping() && styles.idle]" aria-live="polite">
+              Click a node to swap with. Esc to cancel.
+            </div>
           </div>
         </div>
         <Transition :enter-from-class="styles.hidden" :leave-to-class="styles.hidden">
@@ -729,15 +762,37 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
   padding: 4px 8px;
 }
 
-.controls {
+.bottom {
   inset-block-end: 8px;
   inset-inline-start: 8px;
   display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.controls {
+  display: flex;
   align-items: center;
   padding: 2px;
+  pointer-events: auto;
+}
+
+.hint {
+  padding: 4px 10px;
+  border-radius: 4px;
+  background: var(--bg-elevated-01);
+  border: 1px solid var(--border-color-focus);
+  color: var(--txt-01);
+  font-size: 12px;
+}
+
+.idle {
+  visibility: hidden;
 }
 
 .search {
+  block-size: var(--control-height);
   display: flex;
   align-items: center;
   gap: 8px;
