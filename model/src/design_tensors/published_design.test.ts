@@ -408,3 +408,43 @@ describe("the designs a block publishes", () => {
     ]);
   });
 });
+
+describe("an arm whose separation node has no name", () => {
+  // Drawn on the canvas: two selections off one pool, each on its own portion node, and the
+  // user never named either. The arm is identified by that node, so without a fallback a
+  // reader has nothing but a generated id to show.
+  const materials = [
+    node("U"),
+    sample("Rep1", { of: "U", part: "portion" }),
+    node("n1", { of: "Rep1", part: "portion" }),
+    sample("R1", { of: "n1", part: "slice" }),
+    node("n2", { of: "Rep1", part: "portion" }),
+    sample("NEG", { of: "n2", part: "slice" }),
+  ];
+  const source: DesignSource = {
+    ...sourceOf(samplesOf(materials)),
+    metadata: [
+      {
+        id: "path" as DesignSource["metadata"][number]["id"],
+        label: "Path",
+        valueType: "String",
+        data: { Rep1: "", R1: "Ty1", NEG: "NegativeControl" } as Record<string, string>,
+      },
+    ] as DesignSource["metadata"],
+  };
+
+  test("is named by the panel axis that tells the arms apart", () => {
+    const design = deriveDesign(draftOf(materials), source).design;
+    const panel = Object.values(design.panels)[0]!;
+    const names = panel.arms.map((arm) => design.labels.materials[arm.material]);
+    expect(names).toEqual(["NegativeControl", "Ty1"]);
+  });
+
+  test("keeps the name the design gives, where it gives one", () => {
+    const withName = materials.map((m) => (m.id === "n1" ? named("Panning", m) : m));
+    const design = deriveDesign(draftOf(withName), source).design;
+    const panel = Object.values(design.panels)[0]!;
+    const names = panel.arms.map((arm) => design.labels.materials[arm.material]);
+    expect(names).toEqual(["NegativeControl", "Panning"]);
+  });
+});
