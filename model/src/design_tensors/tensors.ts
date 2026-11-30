@@ -182,7 +182,7 @@ export function inferTensors(graph: Graph): Tensors & { sources: TensorSources }
       anchor: panel.anchor,
       reads: reads_of(panel.anchor),
       arms: Object.fromEntries(
-        Array.from(panel.arms, ([cut, pieces]) => [cut, pieces.map(reads_of)]),
+        Array.from(panel.arms, ([material, pieces]) => [material, pieces.map(reads_of)]),
       ),
     })),
     recurrences: recurrence.length > 0 ? [recurrence.map((part) => part.reads)] : [],
