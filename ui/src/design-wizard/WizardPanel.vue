@@ -159,7 +159,7 @@ const reset = () => emit("change", suggestedAnswers(props.samples, props.columns
 <template>
   <div :class="styles.root">
     <header :class="styles.header">
-      <h2 :class="styles.title">Draft from metadata</h2>
+      <h2 :class="styles.title">Wizard</h2>
       <PlTooltip v-if="props.invalid" position="bottom">
         <PlIcon24 name="warning" :class="styles.warning" />
         <template #tooltip>These answers make no valid design.</template>

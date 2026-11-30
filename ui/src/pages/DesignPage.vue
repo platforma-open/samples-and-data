@@ -54,6 +54,8 @@ const shortcuts = navigator.userAgent.includes("Mac")
 const fitMargin = 24;
 const canvas = useTemplateRef<InstanceType<typeof DesignCanvas>>("canvas");
 const searchBox = useTemplateRef<HTMLElement>("searchBox");
+const topBar = useTemplateRef<HTMLElement>("topBar");
+const toolPanel = useTemplateRef<InstanceType<typeof ToolButtons>>("toolPanel");
 
 const tool = shallowRef<Tool>("pointer");
 const query = shallowRef("");
@@ -149,9 +151,14 @@ const wizardColumns = computed(() =>
 
 async function fitShown() {
   await nextTick();
-  const search = searchBox.value;
-  const left = wizardOpen.value ? (wizardBox.value?.offsetWidth ?? 0) : 0;
-  const top = wizardOpen.value || search === null ? 0 : search.offsetTop + search.offsetHeight;
+  const wizardWidth = wizardOpen.value ? (wizardBox.value?.offsetWidth ?? 0) : 0;
+  const tools = toolPanel.value?.$el as HTMLElement | undefined;
+  const left = Math.max(
+    wizardWidth,
+    tools === undefined ? 0 : tools.offsetLeft + tools.offsetWidth,
+  );
+  const bar = topBar.value;
+  const top = bar === null ? 0 : bar.offsetTop + bar.offsetHeight;
   await canvas.value?.fit({
     left: `${left + fitMargin}px`,
     right: `${fitMargin}px`,
@@ -333,6 +340,12 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
       />
     </template>
     <template v-if="design.stored.value !== undefined" #append>
+      <PlBtnGhost icon="delete-bin" :disabled="wizardOpen" @click="deleteOpen = true">
+        Delete design
+      </PlBtnGhost>
+      <PlBtnGhost icon="generate" :disabled="wizardOpen || draft === undefined" @click="openWizard">
+        Wizard
+      </PlBtnGhost>
       <PlTooltip v-if="conflictText.length > 0" position="bottom">
         <PlIcon24 name="warning" :class="styles.warning" />
         <template #tooltip>
@@ -350,108 +363,127 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
       >
         Apply
       </PlBtnPrimary>
-      <PlBtnGhost icon="delete-bin" :disabled="wizardOpen" @click="deleteOpen = true">
-        Delete design
-      </PlBtnGhost>
     </template>
     <PlLoaderCircular v-if="deleting" />
     <PlAlert v-else-if="draft === undefined" type="error">This design no longer exists.</PlAlert>
-    <div v-else-if="shown !== undefined" :class="styles.body">
-      <div :class="styles.toolbar">
-        <ToolButtons
+    <div v-else-if="shown !== undefined" :class="styles.main">
+      <div :class="styles.canvas">
+        <DesignCanvas
+          ref="canvas"
+          :draft="shown"
+          :labels="labels"
           :tool="tool"
-          :disabled="wizardOpen ? 'all' : 'none'"
-          @pick="(next) => (tool = next)"
+          :mode="wizardOpen ? 'view' : 'edit'"
+          :marks="marks"
+          @change="design.edit"
+          @arrange="design.arrange"
+          @select="(ids) => (selected = new Set(ids))"
+          @measured="onMeasured"
         />
-        <div :class="styles.divider" />
-        <PlBtnGhost
-          icon="arrow-left-curved"
-          :disabled="wizardOpen || !design.canUndo.value"
-          :title="`Undo (${shortcuts.undo})`"
-          @click="design.undo"
-        />
-        <PlBtnGhost
-          icon="arrow-left-curved"
-          :class="styles.mirrored"
-          :disabled="wizardOpen || !design.canRedo.value"
-          :title="`Redo (${shortcuts.redo})`"
-          @click="design.redo"
-        />
-        <div :class="styles.divider" />
-        <PlBtnGhost icon="zoom-out" title="Zoom out" @click="canvas?.zoomOut()" />
-        <PlBtnGhost icon="zoom-in" title="Zoom in" @click="canvas?.zoomIn()" />
-        <PlBtnGhost icon="maximize" title="Fit all (0)" @click="fitShown" />
-        <div :class="styles.divider" />
-        <PlBtnGhost icon="generate" :disabled="wizardOpen" @click="openWizard">
-          Draft from metadata
-        </PlBtnGhost>
-        <span
-          v-if="looseCount > 0"
-          :class="styles.loose"
-          title="Nodes without a sample and without arrows"
-        >
-          {{ countOf(looseCount, "empty node") }}
-        </span>
-        <div :class="styles.spacer" />
-        <PlDropdown
-          v-if="datasetOptions.length > 1"
-          :class="styles.dataset"
-          :model-value="datasetId"
-          :options="datasetOptions"
-          label="Dataset"
-          :disabled="wizardOpen"
-          @update:model-value="pickDataset"
-        />
-      </div>
-      <div :class="styles.main">
-        <div :class="styles.canvas">
-          <DesignCanvas
-            ref="canvas"
-            :draft="shown"
-            :labels="labels"
-            :tool="tool"
-            :mode="wizardOpen ? 'view' : 'edit'"
-            :marks="marks"
-            @change="design.edit"
-            @arrange="design.arrange"
-            @select="(ids) => (selected = new Set(ids))"
-            @measured="onMeasured"
-          />
-          <div ref="searchBox" :class="styles.search">
-            <PlSearchField
-              v-model="query"
-              :placeholder="`Search samples and values (${shortcuts.find})`"
-              clearable
+        <div :class="[styles.chrome, wizardOpen && styles.besideWizard]">
+          <div ref="topBar" :class="[styles.panel, styles.topBar]">
+            <PlDropdown
+              v-if="datasetOptions.length > 1"
+              :class="styles.dataset"
+              :model-value="datasetId"
+              :options="datasetOptions"
+              label="Dataset"
+              :disabled="wizardOpen"
+              @update:model-value="pickDataset"
             />
-            <div v-if="found.columns.length > 0" :class="styles.columns">
-              Columns: {{ found.columns.join(", ") }}
+            <span
+              v-if="looseCount > 0"
+              :class="styles.loose"
+              title="Nodes without a sample and without arrows"
+            >
+              {{ countOf(looseCount, "empty node") }}
+            </span>
+            <div ref="searchBox" :class="styles.search">
+              <PlSearchField
+                v-model="query"
+                :placeholder="`Search samples and values (${shortcuts.find})`"
+                clearable
+              />
+              <div v-if="found.columns.length > 0" :class="[styles.panel, styles.columns]">
+                Columns: {{ found.columns.join(", ") }}
+              </div>
             </div>
           </div>
-          <Transition :enter-from-class="styles.hidden" :leave-to-class="styles.hidden">
-            <div v-if="wizard !== undefined" ref="wizardBox" :class="styles.wizard">
-              <WizardPanel
-                :samples="wizardSamples"
-                :columns="wizardColumns"
-                :answers="wizard"
-                :invalid="invalid"
-                @change="setAnswers"
-                @apply="takeWizardDraft"
-                @cancel="closeWizard"
+          <ToolButtons
+            v-if="!wizardOpen"
+            ref="toolPanel"
+            :class="[styles.panel, styles.tools]"
+            :tool="tool"
+            @pick="(next) => (tool = next)"
+          />
+          <div :class="[styles.panel, styles.controls]" role="toolbar" aria-label="View">
+            <PlBtnGhost
+              icon="zoom-out"
+              size="small"
+              title="Zoom out"
+              aria-label="Zoom out"
+              @click="canvas?.zoomOut()"
+            />
+            <PlBtnGhost
+              icon="zoom-in"
+              size="small"
+              title="Zoom in"
+              aria-label="Zoom in"
+              @click="canvas?.zoomIn()"
+            />
+            <PlBtnGhost
+              icon="maximize"
+              size="small"
+              title="Fit all (0)"
+              aria-label="Fit all"
+              @click="fitShown"
+            />
+            <template v-if="!wizardOpen">
+              <div :class="styles.divider" role="separator" aria-orientation="vertical" />
+              <PlBtnGhost
+                icon="arrow-left-curved"
+                size="small"
+                :disabled="!design.canUndo.value"
+                :title="`Undo (${shortcuts.undo})`"
+                aria-label="Undo"
+                @click="design.undo"
               />
-            </div>
-          </Transition>
+              <PlBtnGhost
+                icon="arrow-left-curved"
+                size="small"
+                :class="styles.mirrored"
+                :disabled="!design.canRedo.value"
+                :title="`Redo (${shortcuts.redo})`"
+                aria-label="Redo"
+                @click="design.redo"
+              />
+            </template>
+          </div>
         </div>
-        <TensorSidebar
-          :class="styles.sidebar"
-          :derived="derived.design"
-          :error="derived.error"
-          :sample-labels="app.model.data.sampleLabels"
-          :selected="selected"
-          @hover="(ids) => (hovered = ids)"
-          @order-pieces="orderPieces"
-          @order-parts="orderParts"
-        />
+        <Transition :enter-from-class="styles.hidden" :leave-to-class="styles.hidden">
+          <div v-if="wizard !== undefined" ref="wizardBox" :class="styles.wizard">
+            <WizardPanel
+              :samples="wizardSamples"
+              :columns="wizardColumns"
+              :answers="wizard"
+              :invalid="invalid"
+              @change="setAnswers"
+              @apply="takeWizardDraft"
+              @cancel="closeWizard"
+            />
+          </div>
+        </Transition>
       </div>
+      <TensorSidebar
+        :class="styles.sidebar"
+        :derived="derived.design"
+        :error="derived.error"
+        :sample-labels="app.model.data.sampleLabels"
+        :selected="selected"
+        @hover="(ids) => (hovered = ids)"
+        @order-pieces="orderPieces"
+        @order-parts="orderParts"
+      />
     </div>
     <PlDialogModal v-model="deleteOpen" type="A">
       <template #title>Delete design?</template>
@@ -465,24 +497,10 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 </template>
 
 <style module>
-.body {
-  display: flex;
-  flex-direction: column;
-  block-size: 100%;
-  min-block-size: 0;
-  gap: 8px;
-}
-
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
 .divider {
   inline-size: 1px;
-  block-size: 24px;
-  margin-inline: 6px;
+  block-size: 20px;
+  margin-inline: 4px;
   background: var(--border-color-div-grey);
 }
 
@@ -491,18 +509,14 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
   transform: scaleX(-1);
 }
 
-.spacer {
-  flex: 1;
-}
-
 .dataset {
-  inline-size: 240px;
+  inline-size: 220px;
 }
 
 .loose {
-  margin-inline-start: 8px;
   color: var(--txt-02);
   font-size: 12px;
+  white-space: nowrap;
 }
 
 .warning {
@@ -510,8 +524,7 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 }
 
 .main {
-  flex: 1;
-  min-block-size: 0;
+  block-size: 100%;
   display: grid;
   grid-template-columns: 1fr 320px;
   border: 1px solid var(--border-color-div-grey);
@@ -524,21 +537,64 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
   min-inline-size: 0;
 }
 
-.search {
+.chrome {
   position: absolute;
+  z-index: 5;
+  inset: 0;
+  pointer-events: none;
+
+  & > * {
+    position: absolute;
+    pointer-events: auto;
+  }
+}
+
+.besideWizard {
+  inset-inline-start: min(400px, 60%);
+}
+
+.panel {
+  background: var(--bg-elevated-01);
+  border: 1px solid var(--border-color-div-grey);
+  border-radius: 8px;
+  box-shadow: var(--shadow-m);
+}
+
+.topBar {
   inset-block-start: 8px;
   inset-inline-start: 8px;
-  inline-size: 280px;
-  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 8px;
+}
+
+.tools {
+  inset-block-start: 72px;
+  inset-inline-start: 8px;
+}
+
+.controls {
+  inset-block-end: 8px;
+  inset-inline-start: 8px;
+  display: flex;
+  align-items: center;
+  padding: 2px;
+}
+
+.search {
+  position: relative;
+  inline-size: 260px;
 }
 
 .columns {
-  margin-block-start: 4px;
+  position: absolute;
+  inset-block-start: calc(100% + 8px);
+  inset-inline-start: 0;
   padding: 4px 8px;
-  border-radius: 4px;
-  background: var(--bg-elevated-01);
   color: var(--txt-02);
   font-size: 12px;
+  white-space: nowrap;
 }
 
 .wizard {
