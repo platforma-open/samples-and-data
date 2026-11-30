@@ -5,7 +5,7 @@ import type {
 import { needsEntry, parentsOf } from "./arrows";
 
 /** Size of a node box on the canvas, in canvas units. */
-export const nodeSize = { width: 160, height: 44 };
+export const nodeSize = { width: 160, height: 48 };
 const step = { x: nodeSize.width + 40, y: nodeSize.height + 40 };
 const gridAspect = 2;
 

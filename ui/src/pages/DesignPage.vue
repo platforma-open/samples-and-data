@@ -26,13 +26,15 @@ import {
   PlTooltip,
 } from "@platforma-sdk/ui-vue";
 import { useEventListener } from "@vueuse/core";
-import { computed, nextTick, shallowRef, useCssModule, useTemplateRef } from "vue";
+import { computed, nextTick, provide, shallowRef, useCssModule, useTemplateRef, watch } from "vue";
 import { useApp } from "../app";
 import type { Tool } from "../design-canvas/DesignCanvas.vue";
 import DesignCanvas from "../design-canvas/DesignCanvas.vue";
 import TensorSidebar from "../design-canvas/TensorSidebar.vue";
 import ToolButtons from "../design-canvas/ToolButtons.vue";
 import { looseIds } from "../design-canvas/arrows";
+import type { MetaPair } from "../design-canvas/details";
+import { detailsKey, distinctPairs, shownPairs } from "../design-canvas/details";
 import { search } from "../design-canvas/search";
 import { tools } from "../design-canvas/tools";
 import { useDesignState } from "../design-canvas/useDesignState";
@@ -97,19 +99,90 @@ const sampleRows = computed(() => {
     ),
   }));
 });
-const found = computed(() =>
-  query.value.trim() === ""
-    ? { nodes: new Set<string>(), columns: [] }
-    : search(query.value, sampleRows.value, names.value),
-);
+const found = computed(() => search(query.value, sampleRows.value, names.value));
+const matchText = computed(() => {
+  const placed = new Set(shown.value?.layout.map((place) => place.id));
+  const count = found.value.nodes
+    .keys()
+    .filter((id) => placed.has(id))
+    .toArray().length;
+  if (count === 0) {
+    return "No matches";
+  }
+  return count === 1 ? "1 match" : `${count} matches`;
+});
 
 const marks = computed(() => {
   const hover = new Map(hovered.value.map((id) => [id, "hover" as const]));
   return new Map([
-    ...Array.from(found.value.nodes, (id) => [id, "match" as const] as const),
+    ...Array.from(found.value.nodes.keys(), (id) => [id, "match" as const] as const),
     ...hover,
   ]);
 });
+
+const metaById = computed(() => new Map(sampleRows.value.map((row) => [row.id, row.meta])));
+const differences = computed(() =>
+  shown.value === undefined
+    ? new Map<string, MetaPair[]>()
+    : distinctPairs(
+        shown.value,
+        shown.value.layout.map((place) => place.id),
+        metaById.value,
+        columnNames(app.model.data.metadata),
+      ),
+);
+provide(
+  detailsKey,
+  computed(() => ({
+    lines: new Map([
+      ...differences.value,
+      ...found.value.nodes
+        .entries()
+        .filter(([, pairs]) => pairs.length > 0)
+        .map(([id, pairs]) => [id, pairs.slice(0, shownPairs)] as const),
+    ]),
+    cards: new Map(
+      metaById.value
+        .entries()
+        .map(([id, meta]) => [
+          id,
+          Object.entries(meta).map(([column, value]) => ({ column, value })),
+        ]),
+    ),
+    query: query.value,
+  })),
+);
+
+const searchOpen = shallowRef(false);
+
+async function openSearch() {
+  searchOpen.value = true;
+  await nextTick();
+  searchBox.value?.querySelector("input")?.focus();
+}
+
+function closeSearchIfEmpty() {
+  if (query.value === "" && !searchBox.value?.contains(document.activeElement)) {
+    searchOpen.value = false;
+  }
+}
+
+const closeSearchLater = () => requestAnimationFrame(closeSearchIfEmpty);
+
+function onSearchKey(event: KeyboardEvent) {
+  if (event.key !== "Escape") {
+    return;
+  }
+  event.stopPropagation();
+  if (query.value !== "") {
+    query.value = "";
+    return;
+  }
+  (event.target as HTMLElement).blur();
+  searchOpen.value = false;
+}
+
+watch(query, closeSearchIfEmpty);
 
 const looseCount = computed(() => (shown.value === undefined ? 0 : looseIds(shown.value).size));
 
@@ -293,7 +366,7 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
   const command = event.metaKey || event.ctrlKey;
   if (command && event.key.toLowerCase() === "f") {
     event.preventDefault();
-    searchBox.value?.querySelector("input")?.focus();
+    void openSearch();
     return;
   }
   if (typing) {
@@ -398,15 +471,27 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
             >
               {{ countOf(looseCount, "empty node") }}
             </span>
-            <div ref="searchBox" :class="styles.search">
-              <PlSearchField
-                v-model="query"
-                :placeholder="`Search samples and values (${shortcuts.find})`"
-                clearable
+            <div
+              ref="searchBox"
+              :class="[styles.search, searchOpen && styles.searchOpen]"
+              @keydown="onSearchKey"
+              @focusout="closeSearchLater"
+            >
+              <PlBtnGhost
+                v-if="!searchOpen"
+                icon="search"
+                size="small"
+                :title="`Search (${shortcuts.find})`"
+                aria-label="Search"
+                @click="openSearch"
               />
-              <div v-if="found.columns.length > 0" :class="[styles.panel, styles.columns]">
-                Columns: {{ found.columns.join(", ") }}
-              </div>
+              <template v-else>
+                <PlSearchField v-model="query" placeholder="Search samples and values" clearable />
+                <span v-if="query.trim() !== ''" :class="styles.count">{{ matchText }}</span>
+                <div v-if="found.columns.length > 0" :class="[styles.panel, styles.columns]">
+                  Columns: {{ found.columns.join(", ") }}
+                </div>
+              </template>
             </div>
           </div>
           <ToolButtons
@@ -584,7 +669,19 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 
 .search {
   position: relative;
-  inline-size: 260px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.searchOpen > :first-child {
+  inline-size: 240px;
+}
+
+.count {
+  color: var(--txt-02);
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 .columns {
