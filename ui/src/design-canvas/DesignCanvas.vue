@@ -89,6 +89,8 @@ const noticeMs = 3000;
 const styles = useCssModule();
 const root = useTemplateRef<HTMLElement>("root");
 const {
+  applyEdgeChanges,
+  edges: flowEdges,
   findNode,
   fitView,
   getSelectedEdges,
@@ -398,6 +400,16 @@ function onNodeClick({ node }: NodeMouseEvent) {
   }
 }
 
+function keepInnerArrows() {
+  const inside = new Set(selectedIds.value);
+  const wanted = (edge: Edge) => inside.has(edge.source) && inside.has(edge.target);
+  applyEdgeChanges(
+    flowEdges.value
+      .filter((edge) => (edge.selected ?? false) !== wanted(edge))
+      .map((edge) => ({ id: edge.id, type: "select", selected: wanted(edge) })),
+  );
+}
+
 function onEdgeClick({ event, edge }: EdgeMouseEvent) {
   if (editing.value && props.tool !== "pointer" && event instanceof MouseEvent) {
     apply(setKind(props.draft, edge.target, props.tool), event);
@@ -559,6 +571,7 @@ defineExpose({
       @node-context-menu="onNodeMenu"
       @edge-context-menu="onEdgeMenu"
       @move-start="closeMenu"
+      @selection-end="keepInnerArrows"
     >
       <template #node-design="nodeProps">
         <CanvasNode

@@ -7,6 +7,7 @@ import {
   designTensorRows,
   naturalCompare,
 } from "@platforma-open/milaboratories.samples-and-data.model";
+import { PlBtnGhost } from "@platforma-sdk/ui-vue";
 import { computed, shallowRef, useCssModule } from "vue";
 import { countOf } from "../string_utils";
 
@@ -15,8 +16,10 @@ const props = defineProps<{
   error: string | undefined;
   sampleLabels: Record<string, string>;
   selected: Set<string>;
+  view: "open" | "collapsed";
 }>();
 const emit = defineEmits<{
+  toggle: [];
   hover: [ids: string[]];
   orderPieces: [parent: string, pieces: string[]];
   orderParts: [parts: string[][]];
@@ -95,37 +98,61 @@ function drop(item: Item, to: number) {
 </script>
 
 <template>
-  <aside :class="styles.root">
-    <p v-if="props.error !== undefined" :class="styles.error" :data-error="props.error">
-      This drawing is not a valid design.
-    </p>
-    <p v-else-if="grouped.length === 0" :class="styles.empty">No samples in this dataset.</p>
-    <section v-for="section in grouped" :key="section.type" :class="styles.section">
-      <h3 :class="styles.heading">{{ section.title }} ({{ section.items.length }})</h3>
-      <div
-        v-for="item in section.items"
-        :key="item.row.id"
-        :class="[styles.tensor, marked(item) && styles.marked]"
-        @mouseenter="emit('hover', item.members)"
-        @mouseleave="emit('hover', [])"
-      >
-        <div :class="styles.title">{{ item.title }}</div>
-        <div v-if="item.row.by !== ''" :class="styles.by">by {{ item.row.by }}</div>
-        <ol :class="styles.groups">
-          <li
-            v-for="(group, slot) in item.row.groups"
-            :key="slot"
-            :class="[styles.group, item.order && styles.draggable]"
-            :draggable="item.order !== undefined"
-            @dragstart="dragging = { tensor: item.row.id, from: slot }"
-            @dragover.prevent
-            @drop.prevent="drop(item, slot)"
-          >
-            {{ group.name }}
-          </li>
-        </ol>
-      </div>
-    </section>
+  <aside v-if="props.view === 'collapsed'" :class="[styles.root, styles.strip]">
+    <PlBtnGhost
+      icon="expand-left"
+      size="small"
+      title="Show tensors"
+      aria-label="Show tensors"
+      @click="emit('toggle')"
+    />
+    <span :title="countOf(items.length, 'tensor')">{{ items.length }}</span>
+  </aside>
+  <aside v-else :class="styles.root">
+    <header :class="styles.header">
+      <h2 :class="styles.name">
+        Tensors <span :class="styles.count">{{ items.length }}</span>
+      </h2>
+      <PlBtnGhost
+        icon="expand-right"
+        size="small"
+        title="Hide tensors"
+        aria-label="Hide tensors"
+        @click="emit('toggle')"
+      />
+    </header>
+    <div :class="styles.body">
+      <p v-if="props.error !== undefined" :class="styles.error" :data-error="props.error">
+        This drawing is not a valid design.
+      </p>
+      <p v-else-if="grouped.length === 0" :class="styles.empty">No samples in this dataset.</p>
+      <section v-for="section in grouped" :key="section.type" :class="styles.section">
+        <h3 :class="styles.heading">{{ section.title }} ({{ section.items.length }})</h3>
+        <div
+          v-for="item in section.items"
+          :key="item.row.id"
+          :class="[styles.tensor, marked(item) && styles.marked]"
+          @mouseenter="emit('hover', item.members)"
+          @mouseleave="emit('hover', [])"
+        >
+          <div :class="styles.title">{{ item.title }}</div>
+          <div v-if="item.row.by !== ''" :class="styles.by">by {{ item.row.by }}</div>
+          <ol :class="styles.groups">
+            <li
+              v-for="(group, slot) in item.row.groups"
+              :key="slot"
+              :class="[styles.group, item.order && styles.draggable]"
+              :draggable="item.order !== undefined"
+              @dragstart="dragging = { tensor: item.row.id, from: slot }"
+              @dragover.prevent
+              @drop.prevent="drop(item, slot)"
+            >
+              {{ group.name }}
+            </li>
+          </ol>
+        </div>
+      </section>
+    </div>
   </aside>
 </template>
 
@@ -133,10 +160,46 @@ function drop(item: Item, to: number) {
 .root {
   display: flex;
   flex-direction: column;
+  min-block-size: 0;
+  color: var(--txt-01);
+  font-size: 13px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px 6px 12px;
+  border-block-end: 1px solid var(--border-color-div-grey);
+}
+
+.name {
+  flex: 1;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.count {
+  color: var(--txt-03);
+  font-weight: 500;
+}
+
+.body {
+  flex: 1;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
   gap: 16px;
   padding: 12px;
   overflow-y: auto;
-  font-size: 13px;
+}
+
+.strip {
+  align-items: center;
+  gap: 8px;
+  padding-block: 6px;
+  color: var(--txt-03);
 }
 
 .heading {
