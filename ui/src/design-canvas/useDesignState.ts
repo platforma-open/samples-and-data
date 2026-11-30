@@ -12,6 +12,7 @@ import {
 import { useEventListener, useTimeoutFn } from "@vueuse/core";
 import { computed, onBeforeUnmount, shallowRef, toRaw, watch } from "vue";
 import { useApp } from "../app";
+import { conflictOf } from "./conflict";
 import type { History } from "./history";
 import { record, redo, replace, startHistory, undo } from "./history";
 import { syncSamples } from "./sync";
@@ -19,12 +20,6 @@ import { syncSamples } from "./sync";
 /** What the canvas edits and what Apply stored, undone and redone together. */
 export type DesignState = { draft: DesignDraft; applied: DesignApplied | undefined };
 
-/** Why the applied design differs from what the same drawing gives now. */
-export type Conflict =
-  | "invalid"
-  | { removed: number; added: number; relabeled: number; changed: boolean };
-
-const same = (left: unknown, right: unknown) => JSON.stringify(left) === JSON.stringify(right);
 const saveDelayMs = 500;
 
 /** The open design's draft with undo, saving to block data after a pause, and Apply. */
@@ -115,30 +110,12 @@ export function useDesignState(designId: PlId | undefined) {
   );
 
   const applied = computed(() => state.value?.applied);
-  const conflict = computed<Conflict | undefined>(() => {
+  const conflict = computed(() => {
     const current = applied.value;
     if (current === undefined) {
       return undefined;
     }
-    try {
-      const again = applyDesign(current.draft, app.model.data);
-      const before = new Set(current.samples);
-      const after = new Set(again.samples);
-      const result = {
-        removed: before.difference(after).size,
-        added: after.difference(before).size,
-        relabeled: Array.from(before.intersection(after)).filter(
-          (id) => current.labels[id] !== again.labels[id],
-        ).length,
-        changed: !same(again.data, current.data),
-      };
-      if (result.removed === 0 && result.added === 0 && result.relabeled === 0 && !result.changed) {
-        return undefined;
-      }
-      return result;
-    } catch {
-      return "invalid";
-    }
+    return conflictOf(current, app.model.data);
   });
 
   const withDraft = (draft: DesignDraft) => {

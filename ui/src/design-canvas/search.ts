@@ -1,3 +1,4 @@
+import { escapeRegExp } from "../string_utils";
 import type { MetaPair } from "./details";
 
 /** A sample as search reads it: its label and its metadata by column name. */
@@ -34,15 +35,16 @@ export function search(
     .values()
     .filter(holds)
     .toArray();
-  return { nodes: new Map([...sampleHits, ...namedHits]), columns };
+  return { nodes: new Map([...namedHits, ...sampleHits]), columns };
 }
 
 /** The text around the first match of the query, and the match itself; the whole text when it does not match. */
 export function splitAtMatch(text: string, query: string): [string, string, string] {
-  const needle = query.trim().toLocaleLowerCase();
-  const at = needle === "" ? -1 : text.toLocaleLowerCase().indexOf(needle);
-  if (at < 0) {
+  const needle = query.trim();
+  const match = needle === "" ? null : new RegExp(escapeRegExp(needle), "iu").exec(text);
+  if (match === null) {
     return [text, "", ""];
   }
-  return [text.slice(0, at), text.slice(at, at + needle.length), text.slice(at + needle.length)];
+  const end = match.index + match[0].length;
+  return [text.slice(0, match.index), text.slice(match.index, end), text.slice(end)];
 }

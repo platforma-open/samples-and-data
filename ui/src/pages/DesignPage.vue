@@ -121,12 +121,14 @@ const marks = computed(() => {
 });
 
 const metaById = computed(() => new Map(sampleRows.value.map((row) => [row.id, row.meta])));
+const shownMaterials = computed(() => shown.value?.materials);
+const placedIds = computed(() => (shown.value?.layout ?? []).map((place) => place.id).join("\n"));
 const differences = computed(() =>
-  shown.value === undefined
+  shownMaterials.value === undefined
     ? new Map<string, MetaPair[]>()
     : distinctPairs(
-        shown.value,
-        shown.value.layout.map((place) => place.id),
+        { materials: shownMaterials.value },
+        placedIds.value === "" ? [] : placedIds.value.split("\n"),
         metaById.value,
         columnNames(app.model.data.metadata),
       ),

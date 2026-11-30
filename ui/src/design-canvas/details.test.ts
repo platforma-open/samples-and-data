@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { distinctPairs } from "./details";
 
 const columns = ["Round", "Target", "Donor"];
+const fastEnoughMs = 100;
 const meta = new Map<string, Record<string, string>>([
   ["lib", { Round: "0", Donor: "D1" }],
   ["a1", { Round: "1", Target: "alpha", Donor: "D1" }],
@@ -36,6 +37,78 @@ describe("distinctPairs", () => {
     const pairs = distinctPairs(draft, ids, meta, columns);
     expect(pairs.get("lib")).toEqual([]);
     expect(pairs.get("solo")).toEqual([]);
+  });
+
+  test("compares unconnected nodes with each other, a missing value counting as a value", () => {
+    const pairs = distinctPairs({ materials: [] }, ["lib", "a1", "solo"], meta, columns);
+    expect(pairs.get("lib")).toEqual([
+      { column: "Round", value: "0" },
+      { column: "Donor", value: "D1" },
+    ]);
+    expect(pairs.get("a1")).toEqual([
+      { column: "Round", value: "1" },
+      { column: "Target", value: "alpha" },
+    ]);
+  });
+
+  test("walks a lattice of merges through nodes without metadata once per node", () => {
+    const depth = 40;
+    const level = (at: number) => [`left${at}`, `right${at}`];
+    const lattice = {
+      materials: [
+        ...Array.from({ length: depth }, (_, at) =>
+          level(at + 1).map((id) => ({
+            id,
+            sequenced: false,
+            from: { of: level(at), part: "whole" as const },
+          })),
+        ).flat(),
+        { id: "a2", sequenced: true, from: { of: level(depth), part: "whole" as const } },
+      ],
+    };
+    const latticeIds = ["a1", "left0", "right0", ...lattice.materials.map((item) => item.id)];
+    const linked = {
+      materials: [
+        ...lattice.materials,
+        ...level(0).map((id) => ({
+          id,
+          sequenced: false,
+          from: { of: "a1", part: "whole" as const },
+        })),
+      ],
+    };
+    expect(distinctPairs(linked, latticeIds, meta, columns).get("a2")).toEqual([
+      { column: "Round", value: "2" },
+    ]);
+  });
+
+  test("stays fast for a wide fan and a long chain", () => {
+    const metaOf = (keys: string[]) =>
+      new Map(keys.map((id, at) => [id, { Round: String(at % 7), Target: `t${at % 13}` }]));
+    const fanIds = ["root", ...Array.from({ length: 5000 }, (_, at) => `f${at}`)];
+    const fan = {
+      materials: fanIds.slice(1).map((id) => ({
+        id,
+        sequenced: true,
+        from: { of: "root", part: "slice" as const },
+      })),
+    };
+    const chainIds = Array.from({ length: 2000 }, (_, at) => `c${at}`);
+    const chain = {
+      materials: chainIds.slice(1).map((id, at) => ({
+        id,
+        sequenced: true,
+        from: { of: chainIds[at]!, part: "whole" as const },
+      })),
+    };
+    for (const [shape, shapeIds] of [
+      [fan, fanIds],
+      [chain, chainIds],
+    ] as const) {
+      const start = performance.now();
+      distinctPairs(shape, shapeIds, metaOf(shapeIds), columns);
+      expect(performance.now() - start).toBeLessThan(fastEnoughMs);
+    }
   });
 
   test("compares roots of one part with each other", () => {
