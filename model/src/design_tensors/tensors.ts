@@ -1,4 +1,4 @@
-// Derived from tensor_derivation (src/tensors.ts at 9492e67).
+// Derived from tensor_derivation (src/tensors.ts at fe8084b), the reference implementation.
 // STEP 2: infer tensors. See SPEC.md.
 // pass A walks each component for partitions, recurrences and panels;
 // pass B builds trajectories from a predecessor relation, no traversal.

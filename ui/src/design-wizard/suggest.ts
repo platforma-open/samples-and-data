@@ -93,10 +93,7 @@ export function suggestB(table: Table): ConfigB {
       ...(base.length > 0 &&
         !["source", "copy", "generation"].includes(role) && { baseline: base }),
       ...(role === "series" &&
-        /day|time|week|visit|hour/i.test(column) && {
-          step: "timecourse" as const,
-          part: "whole" as const,
-        }),
+        /day|time|week|visit|hour/i.test(column) && { part: "later" as const }),
     };
     columns[column] = col;
   }
