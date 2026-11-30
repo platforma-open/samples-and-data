@@ -8,7 +8,7 @@ import {
   naturalCompare,
 } from "@platforma-open/milaboratories.samples-and-data.model";
 import { PlBtnGhost } from "@platforma-sdk/ui-vue";
-import { computed, shallowRef, useCssModule } from "vue";
+import { computed, ref, shallowRef, useCssModule } from "vue";
 import { countOf } from "../string_utils";
 
 const props = defineProps<{
@@ -53,13 +53,26 @@ const items = computed<Item[]>(() => {
     const names = row.groups.map((group) => group.name);
     let title = names.join(" · ");
     if (row.type === "trajectory") {
-      title = `${names[0] ?? ""} → ${names.at(-1) ?? ""}`;
+      // two arms off one pool give trajectories with the same first and last position, so
+      // the end label is what tells them apart
+      const arm = row.end.map(([, value]) => value).join(" · ");
+      title = `${names[0] ?? ""} → ${names.at(-1) ?? ""}${arm === "" ? "" : ` · ${arm}`}`;
     } else if (row.type === "recurrence") {
       title = countOf(names.length, "part");
     }
     return { row, title, members: [...row.members, ...(order?.flat() ?? [])], cutMaterial, order };
   });
 });
+
+/** What is true of this tensor beyond the axis its groups differ by. */
+const holds = (row: TensorRow): [string, string][] => [...row.constant, ...row.end];
+
+const open = ref(new Set<string>());
+function toggle(id: string) {
+  const next = new Set(open.value);
+  if (!next.delete(id)) next.add(id);
+  open.value = next;
+}
 
 const grouped = computed(() =>
   sections
@@ -137,9 +150,27 @@ function drop(item: Item, to: number) {
           @mouseenter="emit('hover', item.members)"
           @mouseleave="emit('hover', [])"
         >
-          <div :class="styles.title">{{ item.title }}</div>
-          <div v-if="item.row.by !== ''" :class="styles.by">by {{ item.row.by }}</div>
-          <ol :class="styles.groups">
+          <button
+            type="button"
+            :class="styles.summary"
+            :aria-expanded="open.has(item.row.id)"
+            @click="toggle(item.row.id)"
+          >
+            <span :class="[styles.chevron, open.has(item.row.id) && styles.chevronOpen]"
+              >&#9656;</span
+            >
+            <span :class="styles.summaryText">
+              <span :class="styles.title">{{ item.title }}</span>
+              <span v-if="item.row.by !== ''" :class="styles.by">by {{ item.row.by }}</span>
+              <span v-if="holds(item.row).length > 0" :class="styles.holds">
+                <span v-for="[column, value] in holds(item.row)" :key="column" :class="styles.hold">
+                  {{ column }}: {{ value }}
+                </span>
+              </span>
+            </span>
+            <span :class="styles.count">{{ item.row.groups.length }}</span>
+          </button>
+          <ol v-if="open.has(item.row.id)" :class="styles.groups">
             <li
               v-for="(group, slot) in item.row.groups"
               :key="slot"
@@ -239,6 +270,57 @@ function drop(item: Item, to: number) {
 .by {
   color: var(--txt-03);
   font-size: 12px;
+}
+
+.summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.summaryText {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.chevron {
+  font-size: 10px;
+  line-height: 18px;
+  color: var(--txt-03);
+  transition: transform 0.12s ease;
+}
+
+.chevronOpen {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}
+
+.holds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-top: 4px;
+}
+
+.hold {
+  color: var(--txt-03);
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 .groups {

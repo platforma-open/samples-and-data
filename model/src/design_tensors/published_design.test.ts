@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { DesignDraft, DesignMaterial, DesignMaterialFrom, ExperimentDesign } from "../args";
+import type { DesignDraft, DesignMaterial, ExperimentDesign } from "../args";
 import { emptyDraft } from "../args";
 import type { DesignSource } from "./index";
 import { applyDesign, deriveDesign, designObjects } from "./index";
@@ -145,27 +145,27 @@ describe("the samples of a draft", () => {
   });
 });
 
-describe("the kind of a step", () => {
-  const steps = (child: DesignMaterial["from"]) => {
+describe("what an edge does to a trajectory", () => {
+  const paths = (child: DesignMaterial["from"]) => {
     const materials = [sample("A"), sample("B", child)];
     return Object.values(derived(materials, samplesOf(materials)).trajectories).map(
-      (trajectory) => trajectory.steps,
+      (trajectory) => trajectory.positions,
     );
   };
 
-  test("is `later` for a material taken later, whatever made it later", () => {
-    expect(steps({ of: "A", part: "later" })).toEqual([["later"]]);
+  test("a later edge puts its child in a position of its own", () => {
+    expect(paths({ of: "A", part: "later" })).toEqual([[["A"], ["B"]]]);
   });
 
-  test("is nothing for a portion, because a portion edge fuses its two ends", () => {
-    expect(steps({ of: "A", part: "portion" })).toEqual([]);
+  test("a portion edge fuses its two ends, so there is no step at all", () => {
+    expect(paths({ of: "A", part: "portion" })).toEqual([]);
   });
 
-  test("is a selection for a slice", () => {
-    expect(steps({ of: "A", part: "slice" })).toEqual([["selection"]]);
+  test("a slice edge is a step", () => {
+    expect(paths({ of: "A", part: "slice" })).toEqual([[["A"], ["B"]]]);
   });
 
-  test("does not depend on the order of a merge's parents", () => {
+  test("a merge does not depend on the order of its parents", () => {
     const merged = (of: string[]) => {
       const materials = [
         sample("S"),
@@ -176,26 +176,9 @@ describe("the kind of a step", () => {
       return derived(materials, samplesOf(materials)).trajectories;
     };
     expect(merged(["X", "Y"])).toEqual({
-      "trajectory:M": { positions: [["S"], ["M"]], steps: ["later"], pieceOf: [null, null] },
+      "trajectory:M": { positions: [["S"], ["M"]], pieceOf: [null, null] },
     });
     expect(merged(["Y", "X"])).toEqual(merged(["X", "Y"]));
-  });
-
-  test("is a portion through a merge only when every path is a plain portion", () => {
-    const merged = (second: DesignMaterialFrom) => {
-      const materials = [
-        sample("S"),
-        node("X", { of: "S", part: "portion" }),
-        node("Y", second),
-        sample("M", { of: ["X", "Y"], part: "portion" }),
-      ];
-      return Object.values(derived(materials, samplesOf(materials)).trajectories).map(
-        (trajectory) => trajectory.steps,
-      );
-    };
-    expect(merged({ of: "S", part: "portion" })).toEqual([["portion"]]);
-    expect(merged({ of: "S", part: "slice" })).toEqual([["selection"]]);
-    expect(merged({ of: "S", part: "later" })).toEqual([["later"]]);
   });
 });
 
