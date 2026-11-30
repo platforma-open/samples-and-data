@@ -41,7 +41,6 @@ import type { Tool } from "../design-canvas/DesignCanvas.vue";
 import DesignCanvas from "../design-canvas/DesignCanvas.vue";
 import TensorSidebar from "../design-canvas/TensorSidebar.vue";
 import ToolButtons from "../design-canvas/ToolButtons.vue";
-import { looseIds } from "../design-canvas/arrows";
 import type { MetaPair } from "../design-canvas/details";
 import { detailsKey, distinctPairs, shownPairs } from "../design-canvas/details";
 import { search } from "../design-canvas/search";
@@ -198,8 +197,6 @@ function onSearchKey(event: KeyboardEvent) {
 }
 
 watch(query, closeSearchIfEmpty);
-
-const looseCount = computed(() => (shown.value === undefined ? 0 : looseIds(shown.value).size));
 
 const derived = computed<{ design?: DerivedDesign; error?: string }>(() => {
   const current = shown.value;
@@ -593,13 +590,6 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
                 :disabled="wizardOpen"
                 @update:model-value="pickDataset"
               />
-              <span
-                v-if="looseCount > 0"
-                :class="styles.loose"
-                title="Nodes without a sample and without arrows"
-              >
-                {{ countOf(looseCount, "empty node") }}
-              </span>
               <div
                 ref="searchBox"
                 :class="styles.search"
@@ -747,12 +737,6 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 .dataset {
   inline-size: 220px;
   min-inline-size: 0;
-}
-
-.loose {
-  color: var(--txt-02);
-  font-size: 12px;
-  white-space: nowrap;
 }
 
 .warning {
