@@ -19,6 +19,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   toggle: [];
+  resize: [width: number];
   hover: [ids: string[]];
   orderPieces: [parent: string, pieces: string[]];
   orderParts: [parts: string[][]];
@@ -75,6 +76,22 @@ const marked = (members: string[]) => members.some((id) => props.selected.has(id
 
 const dragging = shallowRef<{ tensor: string; from: number }>();
 
+const self = shallowRef<HTMLElement>();
+/** Dragging the panel's edge trades width with the canvas, as the 146 panel traded height. */
+function startResize(event: PointerEvent) {
+  const el = self.value;
+  if (el === undefined) return;
+  const handle = event.currentTarget as HTMLElement;
+  const startX = event.clientX;
+  const start = el.offsetWidth;
+  handle.setPointerCapture(event.pointerId);
+  const move = (moved: PointerEvent) => emit("resize", start + (startX - moved.clientX));
+  handle.addEventListener("pointermove", move);
+  handle.addEventListener("pointerup", () => handle.removeEventListener("pointermove", move), {
+    once: true,
+  });
+}
+
 function drop(row: TensorRow, to: number) {
   const current = dragging.value;
   dragging.value = undefined;
@@ -104,7 +121,14 @@ function drop(row: TensorRow, to: number) {
     />
     <span :title="counts">{{ rows.length }}</span>
   </aside>
-  <aside v-else :class="styles.root">
+  <aside v-else ref="self" :class="styles.root">
+    <div
+      :class="styles.resizer"
+      title="Drag to resize"
+      role="separator"
+      aria-orientation="vertical"
+      @pointerdown="startResize"
+    />
     <header :class="styles.header">
       <h2 :class="styles.name">Comparisons</h2>
       <span :class="styles.note">{{ counts }}</span>
@@ -142,20 +166,22 @@ function drop(row: TensorRow, to: number) {
                   : section.lead.type
               }}
             </span>
-            <span :class="styles.note">{{ section.lead.by || "no axis" }}</span>
             <span :class="styles.summary">
               <span v-if="section.arms.length > 0" :class="styles.chip">{{
                 section.arms.join(" · ")
               }}</span>
               {{ summary(section.lead) }}
             </span>
-            <span :class="styles.note">
-              {{
-                [
-                  ...(section.factors.length ? ["one per " + section.factors.join(" · ")] : []),
-                  ...section.shared.map(([column, value]) => `${column}: ${value}`),
-                ].join(", ")
-              }}
+            <span :class="styles.under">
+              <span :class="styles.note">{{ section.lead.by || "no axis" }}</span>
+              <span :class="styles.note">
+                {{
+                  [
+                    ...(section.factors.length ? ["one per " + section.factors.join(" · ")] : []),
+                    ...section.shared.map(([column, value]) => `${column}: ${value}`),
+                  ].join(", ")
+                }}
+              </span>
             </span>
           </li>
           <template v-if="open.has(section.key)">
@@ -166,8 +192,9 @@ function drop(row: TensorRow, to: number) {
               @mouseenter="emit('hover', row.members)"
               @mouseleave="emit('hover', [])"
             >
-              <span :class="styles.kind">{{ row.type }}</span>
-              <span :class="styles.note">{{ row.factorValues }}</span>
+              <span v-if="row.factorValues !== ''" :class="styles.note">{{
+                row.factorValues
+              }}</span>
               <span :class="styles.groups">
                 <template v-for="(group, slot) in row.groups" :key="slot">
                   <span v-if="slot > 0 && row.type === 'trajectory'" :class="styles.note">
@@ -194,11 +221,21 @@ function drop(row: TensorRow, to: number) {
 
 <style module>
 .root {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-block-size: 0;
   color: var(--txt-01);
   font-size: 13px;
+}
+
+.resizer {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: -3px;
+  inline-size: 7px;
+  cursor: col-resize;
+  touch-action: none;
 }
 
 .header {
@@ -250,15 +287,33 @@ function drop(row: TensorRow, to: number) {
 
 .row {
   display: grid;
-  grid-template-columns: 104px minmax(72px, 128px) 1fr minmax(0, 28%);
-  gap: 12px;
-  align-items: center;
-  padding: 4px 12px;
+  grid-template-columns: minmax(84px, auto) minmax(0, 1fr);
+  gap: 2px 12px;
+  align-items: baseline;
+  padding: 5px 12px;
   cursor: pointer;
+}
+
+/* the kind runs down the left of the table; everything else lines up beside it */
+.kind {
+  grid-row: span 2;
 }
 
 /* a collapsed comparison stays on one line however long its labels are */
 .row > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the axis and what holds still share the second line, under the summary */
+.under {
+  display: flex;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.under > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -273,6 +328,7 @@ function drop(row: TensorRow, to: number) {
 }
 
 .row.child {
+  grid-template-columns: minmax(0, 1fr);
   padding-inline-start: 32px;
   font-size: 13px;
 }

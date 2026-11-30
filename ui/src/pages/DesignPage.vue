@@ -322,6 +322,22 @@ function openWizard() {
 }
 
 const sidebarStorageKey = "design-tensor-panel";
+const sidebarWidthKey = "design-tensor-panel-width";
+const SIDEBAR_MIN = 320;
+const SIDEBAR_MAX = 900;
+function storedSidebarWidth(): number {
+  const saved = Number(localStorage.getItem(sidebarWidthKey));
+  return Number.isFinite(saved) && saved >= SIDEBAR_MIN ? Math.min(saved, SIDEBAR_MAX) : 460;
+}
+const sidebarWidth = shallowRef(storedSidebarWidth());
+function resizeSidebar(width: number) {
+  sidebarWidth.value = Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, Math.round(width)));
+  try {
+    localStorage.setItem(sidebarWidthKey, String(sidebarWidth.value));
+  } catch {
+    // a browser with storage blocked keeps the width for this session only
+  }
+}
 
 function storedSidebarView() {
   try {
@@ -550,6 +566,7 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
       v-else-if="shown !== undefined"
       ref="mainBox"
       :class="[styles.main, sidebarView === 'collapsed' && styles.sidebarCollapsed]"
+      :style="{ '--sidebar-width': `${sidebarWidth}px` }"
     >
       <div ref="canvasArea" :class="styles.canvas">
         <DesignCanvas
@@ -696,6 +713,7 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
         :selected="selected"
         :view="sidebarView"
         @toggle="toggleSidebar"
+        @resize="resizeSidebar"
         @hover="(ids) => (hovered = ids)"
         @order-pieces="orderPieces"
         @order-parts="orderParts"
@@ -741,7 +759,7 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 
 .main {
   --motion: 150ms ease-out;
-  /* the comparisons list is a four-column table; it needs the room */
+  /* a starting width for the comparisons table; the panel's edge drags it wider */
   --sidebar-width: 460px;
   --strip-width: 36px;
 
