@@ -693,22 +693,10 @@ function arrangeSelected() {
     })
     .filter((entry) => entry !== undefined);
   const places = arrangeInGrid(selected.map(({ box }) => box));
-  const from = new Map(selected.map(({ id, box }) => [id, { x: box.x, y: box.y }]));
-  const to = new Map(selected.map(({ id }, index) => [id, places[index]!]));
-  const moved = selected.some(({ box }, index) => {
-    const place = places[index]!;
-    return Math.hypot(place.x - box.x, place.y - box.y) >= leastMove;
-  });
-  if (moved) {
-    glide(move(props.draft, to), from, to);
+  const draft = move(props.draft, new Map(selected.map(({ id }, index) => [id, places[index]!])));
+  if (shiftedPlaces(draft.layout).length > 0) {
+    glideTo(draft);
   }
-}
-
-function glide(draft: DesignDraft, from: Map<string, Point>, to: Map<string, Point>) {
-  stopTidying();
-  emit("change", draft);
-  const stop = tween(from, to, placeNodes, () => (tidying.value = undefined));
-  tidying.value = { stop, to, draft };
 }
 
 function shiftedPlaces(layout: DesignPlace[]) {
@@ -726,21 +714,25 @@ function shiftedPlaces(layout: DesignPlace[]) {
 
 function glideTo(draft: DesignDraft) {
   const shifted = shiftedPlaces(draft.layout);
+  stopTidying();
+  emit("change", draft);
   if (shifted.length === 0) {
-    emit("change", draft);
     return;
   }
-  glide(
-    draft,
+  const to = new Map(shifted.map(({ id, to }) => [id, { x: to.x, y: to.y }]));
+  const stop = tween(
     new Map(shifted.map(({ id, from }) => [id, { x: from.x, y: from.y }])),
-    new Map(shifted.map(({ id, to }) => [id, { x: to.x, y: to.y }])),
+    to,
+    placeNodes,
+    () => (tidying.value = undefined),
   );
+  tidying.value = { stop, to, draft };
 }
 
 function cleanUp() {
-  const layout = cleanedUp(props.draft);
-  if (shiftedPlaces(layout).length > 0) {
-    glideTo({ ...props.draft, layout });
+  const draft = { ...props.draft, layout: cleanedUp(props.draft) };
+  if (shiftedPlaces(draft.layout).length > 0) {
+    glideTo(draft);
   }
 }
 
@@ -902,7 +894,7 @@ watch(
 );
 
 function insertAt(arrow: Arrow) {
-  const room = roomBetween(props.draft.layout, arrow.parent, arrow.child);
+  const room = roomBetween(props.draft, arrow.parent, arrow.child);
   inserted.value = `node-${crypto.randomUUID()}`;
   glideTo(
     insertNode({ ...props.draft, layout: room.layout }, arrow, {
@@ -989,7 +981,6 @@ defineExpose({
       :pan-on-drag="editing ? [1] : true"
       pan-on-scroll
       zoom-on-pinch
-      only-render-visible-elements
       :min-zoom="0.1"
       :max-zoom="2"
       :delete-key-code="null"

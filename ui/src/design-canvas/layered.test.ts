@@ -288,20 +288,29 @@ describe("cleanedUp", () => {
 });
 
 describe("roomBetween", () => {
+  const materials = [
+    sample("p"),
+    sample("q", "p"),
+    sample("sibling", "p"),
+    sample("beyond", "q"),
+    sample("loose"),
+  ];
   const row = [
     { id: "p", x: 0, y: 0 },
     { id: "q", x: nodeSize.width + 100, y: 0 },
+    { id: "sibling", x: nodeSize.width + 100, y: -200 },
     { id: "beyond", x: 2 * nodeSize.width + 200, y: 200 },
-    { id: "above", x: 0, y: -200 },
+    { id: "loose", x: 2 * nodeSize.width + 200, y: 600 },
   ];
 
-  test("pushes the child and everything beyond it away until the node and two arrows fit", () => {
-    const { layout, at } = roomBetween(row, "p", "q");
+  test("pushes the child and the connected drawing beyond it away until the node and two arrows fit", () => {
+    const { layout, at } = roomBetween({ materials, layout: row }, "p", "q");
     const left = new Map(layout.map((place) => [place.id, place.x]));
     const shift = nodeSize.width + 2 * arrowRoom - 100;
     expect(left.get("q")).toBe(row[1]!.x + shift);
-    expect(left.get("beyond")).toBe(row[2]!.x + shift);
-    expect(left.get("above")).toBe(0);
+    expect(left.get("sibling")).toBe(row[2]!.x + shift);
+    expect(left.get("beyond")).toBe(row[3]!.x + shift);
+    expect(left.get("loose")).toBe(row[4]!.x);
     expect(left.get("p")).toBe(0);
     expect(at).toEqual({ x: nodeSize.width + arrowRoom, y: 0 });
     expect(overlaps([...layout, { id: "new", ...at }])).toBe(false);
@@ -309,13 +318,13 @@ describe("roomBetween", () => {
 
   test("moves nothing when the gap already fits, and centers the node in it", () => {
     const wide = row.map((place) => (place.id === "q" ? { ...place, x: 1000 } : place));
-    const { layout, at } = roomBetween(wide, "p", "q");
+    const { layout, at } = roomBetween({ materials, layout: wide }, "p", "q");
     expect(layout).toEqual(wide);
     expect(at).toEqual({ x: 500, y: 0 });
   });
 
   test("works against the arrow direction too", () => {
-    const { layout, at } = roomBetween(row, "q", "p");
+    const { layout, at } = roomBetween({ materials, layout: row }, "q", "p");
     const left = new Map(layout.map((place) => [place.id, place.x]));
     expect(left.get("q")).toBe(row[1]!.x);
     expect(left.get("p")! + nodeSize.width + arrowRoom).toBe(at.x);

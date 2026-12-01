@@ -51,6 +51,11 @@ describe("syncSamples", () => {
     expect(next.materials).toEqual([]);
   });
 
+  test("lines a new sample up with the drawing's left edge", () => {
+    const moved = { ...base, layout: base.layout.map((place) => ({ ...place, x: place.x + 500 })) };
+    expect(syncSamples(moved, ["A", "B", "C", "D"]).layout.at(-1)!.x).toBe(500);
+  });
+
   test("keeps an unsequenced node", () => {
     const withNode = addNode(base, { id: "n1", x: 0, y: 0 });
     expect(syncSamples(withNode, ["A"]).materials.map((material) => material.id)).toEqual(["n1"]);

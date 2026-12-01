@@ -20,7 +20,7 @@ function usualGap(gaps: number[]) {
     .map(([gap]) => gap)
     .toArray()
     .sort((first, second) => first - second);
-  return common[(common.length - 1) >> 1]!;
+  return common[Math.floor((common.length - 1) / 2)]!;
 }
 
 function rowsOf(boxes: Box[]) {

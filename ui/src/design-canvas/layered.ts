@@ -61,23 +61,50 @@ export function layered(ids: string[], draft: Pick<DesignDraft, "materials">): D
   return ids.map((id) => ({ id, x: depthOf(id) * step.x, y: rows.get(id)! * step.y }));
 }
 
-/** Moves the child and the nodes beyond it until a node fits between `parent` and `child`, and returns that node's place. */
+/** Moves the child and the nodes beyond it, in the rows of the child's connected drawing, until a node fits between `parent` and `child`; returns that node's place. */
 export function roomBetween(
-  layout: DesignPlace[],
+  draft: Pick<DesignDraft, "materials" | "layout">,
   parent: string,
   child: string,
 ): { layout: DesignPlace[]; at: Point } {
+  const { layout } = draft;
   const from = layout.find((place) => place.id === parent)!;
   const to = layout.find((place) => place.id === child)!;
   const box = (place: DesignPlace) => ({ ...place, ...nodeSize });
   const [side] = facingSides(box(from), box(to));
   const axis = side === "left" || side === "right" ? "x" : "y";
+  const cross = axis === "x" ? "y" : "x";
   const size = axis === "x" ? nodeSize.width : nodeSize.height;
+  const crossSize = axis === "x" ? nodeSize.height : nodeSize.width;
   const away = to[axis] >= from[axis] ? 1 : -1;
   const gap = away * (to[axis] - from[axis]) - size;
   const shift = away * Math.max(0, size + 2 * arrowRoom - gap);
+  const neighbors = Map.groupBy(
+    arrowsOf(draft).flatMap((arrow) => [
+      [arrow.parent, arrow.child],
+      [arrow.child, arrow.parent],
+    ]),
+    ([id]) => id,
+  );
+  const reach = (ids: Set<string>): Set<string> => {
+    const next = ids.union(
+      new Set(
+        ids
+          .values()
+          .flatMap((id) => neighbors.get(id) ?? [])
+          .map(([, other]) => other),
+      ),
+    );
+    return next.size === ids.size ? ids : reach(next);
+  };
+  const lineage = reach(new Set([child]));
+  const spans = layout.filter((place) => lineage.has(place.id)).map((place) => place[cross]);
+  const band = { start: Math.min(...spans), end: Math.max(...spans) + crossSize };
   const moved = layout.map((place) =>
-    place.id !== parent && away * (place[axis] - to[axis]) >= 0
+    place.id !== parent &&
+    away * (place[axis] - to[axis]) >= 0 &&
+    place[cross] < band.end &&
+    place[cross] + crossSize > band.start
       ? { ...place, [axis]: place[axis] + shift }
       : place,
   );
