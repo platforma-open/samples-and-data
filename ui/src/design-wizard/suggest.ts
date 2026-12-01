@@ -89,9 +89,10 @@ export function suggestB(table: Table): ConfigB {
     const base = baselineCandidates(table, column);
     const col: ColumnB = {
       role,
-      // a replicate or a generation takes none: neither is the material the others were made from
+      // a replicate or a generation takes none: neither is the material the others were made from.
+      // a series takes none either: its input value is ordered first instead.
       ...(base.length > 0 &&
-        !["source", "copy", "generation"].includes(role) && { baseline: base }),
+        !["source", "copy", "generation", "series"].includes(role) && { baseline: base }),
       ...(role === "series" &&
         /day|time|week|visit|hour/i.test(column) && { part: "later" as const }),
     };

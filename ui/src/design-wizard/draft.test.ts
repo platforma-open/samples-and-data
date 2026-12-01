@@ -38,3 +38,20 @@ describe.each(studies as unknown as Study[])("$slug", (study) => {
     }
   });
 });
+
+// `Library` carries no number, so a series holding it has nothing to sort by and falls back to the
+// order the rows were met in. The suggestion names the order instead, where the wizard shows it.
+test("suggests the order of a series whose input round carries no number", () => {
+  const rows = ["R2", "Library", "R1", "R3"];
+  const samples: Sample[] = rows.map((round) => ({ id: round, name: round, meta: { round } }));
+  const answers = suggestedAnswers(samples, ["round"]);
+  expect(answers.orders).toEqual({ round: ["Library", "R1", "R2", "R3"] });
+  const parents = new Map(
+    arrowsOf(wizardDraft(samples, ["round"], answers)).map((arrow) => [arrow.child, arrow.parent]),
+  );
+  expect([parents.get("R1"), parents.get("R2"), parents.get("R3")]).toEqual([
+    "Library",
+    "R1",
+    "R2",
+  ]);
+});
