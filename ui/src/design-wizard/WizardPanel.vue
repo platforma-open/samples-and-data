@@ -96,6 +96,10 @@ const values = (column: string) =>
     new Set(table.value.rows.map((row) => row.meta[column]).filter((value) => value !== undefined)),
   );
 const valueOptions = (column: string) => values(column).map((value) => ({ value, label: value }));
+const carryOptions = (column: string) => [
+  { value: "each", label: "Each on its own" },
+  ...valueOptions(column).filter(({ value }) => !columnOf(column).baseline?.includes(value)),
+];
 
 const seriesKinds = [
   { value: "selected", label: "A selected part went on" },
@@ -250,7 +254,7 @@ const reset = () => emit("change", suggestedAnswers(props.samples, props.columns
           <PlDropdown
             v-if="roleOf(column) === 'fraction'"
             :model-value="columnOf(column).carry ?? 'each'"
-            :options="[{ value: 'each', label: 'Each on its own' }, ...valueOptions(column)]"
+            :options="carryOptions(column)"
             label="Went on to the next round"
             @update:model-value="(carry) => setCarry(column, carry)"
           />

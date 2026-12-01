@@ -76,8 +76,6 @@ export function suggestRoleB(table: Table, c: string): RoleB {
   // values that count up: a series
   if (vals.filter((v) => !BASELINE.test(v)).every((v) => ordinalOf(v) !== null) && vals.length >= 3)
     return "series";
-  // one value per row: an identifier, not a structure
-  if (vals.length === table.rows.length) return "label";
   return "label";
 }
 
