@@ -50,12 +50,14 @@ const counts = computed(() => {
     .join(", ");
 });
 
-/** The one collapsed line: where a trajectory runs from and to, or how wide a panel is. */
-function summary(row: TensorRow): string {
-  const count = row.groups.length;
-  if (row.type !== "trajectory") return countOf(count, "arm");
-  const ends = [row.groups[0]?.name, row.groups[count - 1]?.name].filter(Boolean).join(" → ");
-  return count > 2 ? `${ends} (${count} positions)` : ends;
+/**
+ * The one collapsed line: the column the members are told apart by, which is what picks this
+ * analysis out of the list. Where one member has nothing to be told apart from, the axis it runs
+ * over says the most. What it runs from and to shows when the line is opened.
+ */
+function summary(section: DesignAnalysis): string {
+  if (section.factors.length > 0) return section.factors.join(" \u00b7 ");
+  return section.lead.by || "no axis";
 }
 
 /** The pieces a tensor's groups may be reordered by dragging, where it has any. */
@@ -170,17 +172,11 @@ function drop(row: TensorRow, to: number) {
                    many tensors it holds; the columns beside this one say which analysis it is. -->
               {{ section.lead.type }}
             </span>
-            <span :class="styles.summary">{{ summary(section.lead) }}</span>
+            <span :class="styles.summary">{{ summary(section) }}</span>
             <span :class="styles.under">
-              <span :class="styles.note">{{ section.lead.by || "no axis" }}</span>
-              <span :class="styles.note">
-                {{
-                  [
-                    ...(section.factors.length ? ["one per " + section.factors.join(" · ")] : []),
-                    ...section.shared.map(([column, value]) => `${column}: ${value}`),
-                  ].join(", ")
-                }}
-              </span>
+              <span :class="styles.note">{{
+                section.shared.map(([column, value]) => `${column}: ${value}`).join(", ")
+              }}</span>
             </span>
           </li>
           <template v-if="open.has(section.key)">
