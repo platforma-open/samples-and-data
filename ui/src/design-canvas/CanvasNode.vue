@@ -1,8 +1,8 @@
 <script lang="ts" setup>
 import { PlIcon16, PlTooltip } from "@platforma-sdk/ui-vue";
 import { Handle, Position } from "@vue-flow/core";
-import { computed, inject, nextTick, shallowRef, useCssModule, useTemplateRef } from "vue";
-import { busyKey, detailsKey } from "./details";
+import { computed, inject, nextTick, shallowRef, useCssModule, useTemplateRef, watch } from "vue";
+import { busyKey, detailsKey, namingKey } from "./details";
 import { marksKey } from "./marks";
 import { splitAtMatch } from "./search";
 import { nodeSize } from "./sync";
@@ -31,6 +31,7 @@ const busy = inject(
   busyKey,
   computed(() => false),
 );
+const naming = inject(namingKey);
 const mark = computed(() => marks?.value.get(props.id));
 const editing = shallowRef(false);
 const input = useTemplateRef<HTMLInputElement>("input");
@@ -65,6 +66,16 @@ function finish(event: Event) {
   editing.value = false;
   emit("rename", (event.target as HTMLInputElement).value);
 }
+
+watch(
+  () => naming?.value === props.id,
+  (named) => {
+    if (named && naming !== undefined) {
+      naming.value = undefined;
+      void startEdit();
+    }
+  },
+);
 </script>
 
 <template>

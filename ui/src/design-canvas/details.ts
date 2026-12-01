@@ -1,5 +1,5 @@
 import type { DesignDraft } from "@platforma-open/milaboratories.samples-and-data.model";
-import type { ComputedRef, InjectionKey } from "vue";
+import type { ComputedRef, InjectionKey, ShallowRef } from "vue";
 import { arrowsOf } from "./arrows";
 
 /** One metadata value of a node, by column name. */
@@ -17,6 +17,9 @@ export const detailsKey: InjectionKey<ComputedRef<NodeDetails>> = Symbol("detail
 
 /** Whether the canvas is busy with a gesture, so node cards stay closed. */
 export const busyKey: InjectionKey<ComputedRef<boolean>> = Symbol("busy");
+
+/** The id of a new node that opens its name field when it appears. */
+export const namingKey: InjectionKey<ShallowRef<string | undefined>> = Symbol("naming");
 
 /** How many metadata values a node shows on its second line. */
 export const shownPairs = 2;

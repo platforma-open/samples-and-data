@@ -1,11 +1,13 @@
 import type { DesignDraft } from "@platforma-open/milaboratories.samples-and-data.model";
 import { describe, expect, test } from "vitest";
-import { arrowsOf } from "./arrows";
+import type { ArrowKind } from "./arrows";
+import { arrowKinds, arrowsOf, incomingRefusal, parentsOf } from "./arrows";
 import type { EditResult } from "./edit";
 import {
   addNode,
   connect,
   disconnect,
+  insertNode,
   raise,
   reattach,
   remove,
@@ -194,6 +196,64 @@ describe("edits", () => {
     const named = rename(addNode(base, { id: "n1", x: 0, y: 0 }), "n1", "  day 5 ");
     expect(named.materials[0]!.name).toBe("day 5");
     expect(rename(named, "n1", " ").materials[0]!.name).toBeUndefined();
+  });
+
+  describe("insertNode", () => {
+    const place = { id: "n1", x: 10, y: 20 };
+    const followsRules = (draft: DesignDraft) =>
+      draft.materials.every((material) => {
+        const kinds = new Set(
+          arrowsOf(draft)
+            .filter((arrow) => arrow.child === material.id)
+            .map((arrow) => arrow.kind),
+        );
+        const [kind] = kinds;
+        return (
+          kinds.size <= 1 &&
+          (kind === undefined || incomingRefusal(parentsOf(draft, material.id), kind) === undefined)
+        );
+      });
+
+    test.each(arrowKinds)("a %s arrow keeps its kind into the node", (kind: ArrowKind) => {
+      const line = drawn(connect(base, { parent: "A", child: "B", kind }));
+      const split = insertNode(line, { parent: "A", child: "B" }, place);
+      expect(arrowsOf(split)).toEqual([
+        { parent: "n1", child: "B", kind: "portion" },
+        { parent: "A", child: "n1", kind },
+      ]);
+      expect(split.materials.at(-1)).toMatchObject({ id: "n1", sequenced: false });
+      expect(split.layout.at(-1)).toEqual(place);
+      expect(followsRules(split)).toBe(true);
+    });
+
+    test.each(["portion", "remade"] as const)(
+      "splits one arrow of a %s merge and keeps the merge's kind",
+      (kind) => {
+        const one = drawn(connect(base, { parent: "A", child: "C", kind }));
+        const merged = drawn(connect(one, { parent: "B", child: "C", kind }));
+        const split = insertNode(merged, { parent: "A", child: "C" }, place);
+        expect(parentsOf(split, "C")).toEqual(["n1", "B"]);
+        expect(arrowsOf(split)).toEqual([
+          { parent: "n1", child: "C", kind },
+          { parent: "B", child: "C", kind },
+          { parent: "A", child: "n1", kind: "portion" },
+        ]);
+        expect(followsRules(split)).toBe(true);
+      },
+    );
+
+    test("the node takes the child's place in the parent's cut", () => {
+      const fan = drawn(connect(chain, { parent: "A", child: "C", kind: "slice" }));
+      const ordered = { ...fan, pieceOrder: { A: ["C", "B"] } };
+      const split = insertNode(ordered, { parent: "A", child: "B" }, place);
+      expect(split.pieceOrder).toEqual({ A: ["C", "n1"] });
+      expect(insertNode(chain, { parent: "A", child: "B" }, place).pieceOrder).toEqual({});
+    });
+
+    test("a missing arrow changes nothing", () => {
+      expect(insertNode(chain, { parent: "C", child: "B" }, place)).toBe(chain);
+      expect(insertNode(chain, { parent: "B", child: "A" }, place)).toBe(chain);
+    });
   });
 
   test("raise moves nodes to the top", () => {

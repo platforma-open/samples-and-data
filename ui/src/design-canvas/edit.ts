@@ -124,6 +124,45 @@ export function addNode(draft: DesignDraft, place: DesignPlace): DesignDraft {
   return { ...draft, materials: [...draft.materials, material], layout: [...draft.layout, place] };
 }
 
+/** Splits an arrow with a new node: the node keeps the kind and the child is a Portion of it; into a merge, the reverse. */
+export function insertNode(
+  draft: DesignDraft,
+  arrow: Pick<Arrow, "parent" | "child">,
+  place: DesignPlace,
+): DesignDraft {
+  const kind = kindInto(draft, arrow.child);
+  const parents = parentsOf(draft, arrow.child);
+  if (kind === undefined || !parents.includes(arrow.parent)) {
+    return draft;
+  }
+  const merge = parents.length > 1;
+  const node: DesignMaterial = {
+    id: place.id,
+    sequenced: false,
+    from: { of: arrow.parent, ...stepOf(merge ? "portion" : kind) },
+  };
+  const of = merge ? parents.map((id) => (id === arrow.parent ? place.id : id)) : place.id;
+  const pieces = draft.pieceOrder[arrow.parent];
+  return {
+    ...draft,
+    materials: [
+      ...draft.materials.map((material) =>
+        material.id === arrow.child
+          ? { ...material, from: { of, ...stepOf(merge ? kind : "portion") } }
+          : material,
+      ),
+      node,
+    ],
+    layout: [...draft.layout, place],
+    ...(pieces !== undefined && {
+      pieceOrder: {
+        ...draft.pieceOrder,
+        [arrow.parent]: pieces.map((id) => (id === arrow.child ? place.id : id)),
+      },
+    }),
+  };
+}
+
 /** Names an unsequenced node; an empty name removes it. The same name changes nothing. */
 export function rename(draft: DesignDraft, id: string, name: string): DesignDraft {
   const trimmed = name.trim();

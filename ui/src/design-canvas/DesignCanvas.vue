@@ -28,12 +28,13 @@ import CanvasNode from "./CanvasNode.vue";
 import SnapMarks from "./SnapMarks.vue";
 import type { Arrow, ArrowKind, Refusal } from "./arrows";
 import { arrowKey, arrowsOf, looseIds } from "./arrows";
-import { busyKey } from "./details";
+import { busyKey, namingKey } from "./details";
 import type { EditResult } from "./edit";
 import {
   addNode,
   connect,
   disconnect,
+  insertNode,
   move,
   raise,
   reattach,
@@ -53,6 +54,7 @@ import {
   facingSides,
   linkEnds,
   nodeBox,
+  pointAt,
   pointBox,
   sideEnd,
 } from "./geometry";
@@ -706,6 +708,39 @@ function onNodeMenu({ event, node }: NodeMouseEvent) {
   ]);
 }
 
+const inserted = shallowRef<string>();
+const naming = shallowRef<string>();
+provide(namingKey, naming);
+watch(
+  () => boxOf(inserted.value) !== undefined,
+  (measured) => {
+    const node = findNode(inserted.value);
+    if (measured && node !== undefined) {
+      removeSelectedElements();
+      addSelectedElements([node]);
+      naming.value = node.id;
+      inserted.value = undefined;
+    }
+  },
+);
+
+function insertAt(arrow: Arrow, id: string) {
+  const placed = ends.value.get(id);
+  if (placed === undefined) {
+    return;
+  }
+  const middle = pointAt(curve(placed.from, placed.to), 0.5);
+  inserted.value = `node-${crypto.randomUUID()}`;
+  emit(
+    "change",
+    insertNode(props.draft, arrow, {
+      id: inserted.value,
+      x: middle.x - nodeSize.width / 2,
+      y: middle.y - nodeSize.height / 2,
+    }),
+  );
+}
+
 function onEdgeMenu({ event, edge }: EdgeMouseEvent) {
   event.preventDefault();
   const arrow = shownArrows.value.get(edge.id);
@@ -717,6 +752,7 @@ function onEdgeMenu({ event, edge }: EdgeMouseEvent) {
     event,
     arrowMenu(arrow.kind, {
       reverse: () => apply(reverse(props.draft, arrow.parent, arrow.child), event),
+      insertNode: () => insertAt(arrow, edge.id),
       setKind: (kind) => apply(setKind(props.draft, arrow.child, kind), event),
       remove: () => emit("change", disconnect(props.draft, arrow.parent, arrow.child)),
     }),
