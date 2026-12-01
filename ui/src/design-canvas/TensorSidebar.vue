@@ -192,9 +192,9 @@ function drop(row: TensorRow, to: number) {
               }}</span>
               <span :class="styles.groups">
                 <template v-for="(group, slot) in row.groups" :key="slot">
-                  <span v-if="slot > 0 && row.type === 'trajectory'" :class="styles.note">
-                    &#8594;
-                  </span>
+                  <span v-if="slot > 0 && row.type === 'trajectory'" :class="styles.arrow"
+                    >&#8594;</span
+                  >
                   <span
                     :class="[styles.chip, ordering.has(row.id) && styles.draggable]"
                     :draggable="ordering.has(row.id)"
@@ -350,6 +350,11 @@ function drop(row: TensorRow, to: number) {
   gap: 4px;
   overflow: visible;
   white-space: normal;
+}
+
+/* sized to its glyph: a growing arrow spreads the chips across the row and reads as a gap */
+.arrow {
+  color: var(--txt-03);
 }
 
 .chip {
