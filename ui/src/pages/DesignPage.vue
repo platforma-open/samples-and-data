@@ -540,6 +540,15 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
           <div>Apply again to publish the change.</div>
         </template>
       </PlTooltip>
+      <PlDropdown
+        v-if="datasetOptions.length > 1"
+        :class="styles.dataset"
+        :model-value="datasetId"
+        :options="datasetOptions"
+        label="Dataset"
+        :disabled="wizardOpen"
+        @update:model-value="pickDataset"
+      />
       <PlBtnGhost icon="delete-bin" :disabled="wizardOpen" @click="deleteOpen = true">
         Delete design
       </PlBtnGhost>
@@ -581,15 +590,6 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
         <div :class="[styles.chrome, wizardOpen && styles.besideWizard]">
           <div :class="styles.stack">
             <div ref="topBar" :class="[styles.panel, styles.topBar]">
-              <PlDropdown
-                v-if="datasetOptions.length > 1"
-                :class="styles.dataset"
-                :model-value="datasetId"
-                :options="datasetOptions"
-                label="Dataset"
-                :disabled="wizardOpen"
-                @update:model-value="pickDataset"
-              />
               <div
                 ref="searchBox"
                 :class="styles.search"
@@ -737,6 +737,7 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 .dataset {
   inline-size: 220px;
   min-inline-size: 0;
+  margin-inline-start: 8px;
 }
 
 .warning {
@@ -816,8 +817,6 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 .topBar {
   box-sizing: border-box;
   display: flex;
-  align-items: center;
-  gap: 12px;
   padding: 4px 8px;
 }
 
