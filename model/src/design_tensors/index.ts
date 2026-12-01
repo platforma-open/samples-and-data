@@ -39,7 +39,11 @@ export type TensorJson =
 
 // The published shapes belong to the SDK, so every block reads one design the same way.
 // Re-exported because this module is what the block's own UI imports from.
-import { designLabelTag, EXPERIMENT_DESIGN_SCHEMA_VERSION } from "@platforma-sdk/model";
+import {
+  designLabelTag,
+  designPositionKey,
+  EXPERIMENT_DESIGN_SCHEMA_VERSION,
+} from "@platforma-sdk/model";
 import type {
   DesignLabels,
   DesignPanel,
@@ -223,8 +227,6 @@ export function applyDesign(draft: DesignDraft, source: DesignSource): DesignApp
   return { draft, samples, labels, data: derived.design };
 }
 
-const key = (p: string[]) => JSON.stringify([...p].sort());
-
 type TensorIds = {
   trajectories: string[];
   partitions: string[];
@@ -356,13 +358,13 @@ function toJson(
     partitions.flatMap(([id, partition]) =>
       partition.positions
         .filter((position) => position.length > 0)
-        .map((position) => [key(position), id] as const),
+        .map((position) => [designPositionKey(position), id] as const),
     ),
   );
 
   const trajectories = tensors.trajectories.map((positions, at) => {
     const id = ids.trajectories[at]!;
-    const pieceOf = positions.map((position) => partitionOf.get(key(position)) ?? null);
+    const pieceOf = positions.map((position) => partitionOf.get(designPositionKey(position)) ?? null);
     return [id, { ...base(id), type: "trajectory" as const, positions, pieceOf }] as const;
   });
 
@@ -370,11 +372,11 @@ function toJson(
     const id = ids.panels[at]!;
     const arms = Object.entries(panel.arms).map(([material, positions]) => {
       const keys = new Set(
-        positions.filter((position) => position.length > 0).map((position) => key(position)),
+        positions.filter((position) => position.length > 0).map((position) => designPositionKey(position)),
       );
       const through = trajectories
         .filter(([, trajectory]) =>
-          trajectory.positions.some((position) => keys.has(key(position))),
+          trajectory.positions.some((position) => keys.has(designPositionKey(position))),
         )
         .map(([trajectoryId]) => trajectoryId);
       return { material, positions, trajectories: through };
