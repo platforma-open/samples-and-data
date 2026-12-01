@@ -39,7 +39,7 @@ export type TensorJson =
 
 // The published shapes belong to the SDK, so every block reads one design the same way.
 // Re-exported because this module is what the block's own UI imports from.
-import { EXPERIMENT_DESIGN_SCHEMA_VERSION } from "@platforma-sdk/model";
+import { designLabelTag, EXPERIMENT_DESIGN_SCHEMA_VERSION } from "@platforma-sdk/model";
 import type {
   DesignLabels,
   DesignPanel,
@@ -585,12 +585,7 @@ export function designTensorRows(
       constant: label.constant,
       end: tensor.type === "trajectory" ? label.end : [],
       // what sets sibling tensors of the same shape apart, once the axis is one set of columns
-      varies: label.mixed.map((axis) => [
-        axis.cols.join("+"),
-        [
-          ...new Set(axis.values.flatMap((cells) => cells ?? []).filter((cell) => cell !== "")),
-        ].join(" \u00b7 "),
-      ]),
+      varies: label.mixed.map(designLabelTag),
       arms: (arms.get(id) ?? []).map((arm) => arm.name),
       armKeys: (arms.get(id) ?? []).map((arm) => arm.key),
       members: [...(tensor.type === "panel" ? tensor.anchor.reads : []), ...members.flat()],
