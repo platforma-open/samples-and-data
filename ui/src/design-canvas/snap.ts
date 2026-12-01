@@ -36,35 +36,60 @@ const nearest = (boxes: Box[], score: (box: Box) => number) =>
     undefined,
   );
 
-function nextOf(boxes: Box[], box: Box, axis: Axis) {
-  return nearest(
-    boxes.filter((other) => other[axis] >= endOf(box, axis) && overlap(box, other, across[axis])),
-    (other) => other[axis],
-  );
+const gapOf = ([first, second]: [Box, Box], axis: Axis) => second[axis] - endOf(first, axis);
+const visibleGap = (pair: [Box, Box], axis: Axis) => gapOf(pair, axis) >= 0.5;
+
+function nextOf(sorted: Box[], box: Box, axis: Axis) {
+  let low = 0;
+  let high = sorted.length;
+  while (low < high) {
+    const middleIndex = (low + high) >> 1;
+    if (sorted[middleIndex]![axis] < endOf(box, axis)) {
+      low = middleIndex + 1;
+    } else {
+      high = middleIndex;
+    }
+  }
+  for (let index = low; index < sorted.length; index++) {
+    if (overlap(box, sorted[index]!, across[axis])) {
+      return sorted[index];
+    }
+  }
+  return undefined;
 }
 
-/** The snap targets among boxes by node id, without the `moving` ones; built once when a drag starts. */
-export function snapTargets(placed: Map<string, Box>, moving: Set<string>): SnapTargets {
+function pairsOn(boxes: Box[], axis: Axis) {
+  const sorted = boxes.toSorted((first, second) => first[axis] - second[axis]);
+  return boxes
+    .map((box) => {
+      const next = nextOf(sorted, box, axis);
+      if (next === undefined || !visibleGap([box, next], axis)) {
+        return undefined;
+      }
+      return [box, next] as [Box, Box];
+    })
+    .filter((pair) => pair !== undefined);
+}
+
+/** The snap targets among boxes by node id inside `within`, without the `moving` ones; built once when a drag starts. */
+export function snapTargets(
+  placed: Map<string, Box>,
+  moving: Set<string>,
+  within: Box,
+): SnapTargets {
   const boxes = placed
     .entries()
-    .filter(([id]) => !moving.has(id))
+    .filter(
+      ([id, box]) => !moving.has(id) && overlap(box, within, "x") && overlap(box, within, "y"),
+    )
     .map(([, box]) => box)
     .toArray();
-  const pairsOn = (axis: Axis) =>
-    boxes
-      .map((box) => {
-        const next = nextOf(boxes, box, axis);
-        if (next === undefined) {
-          return undefined;
-        }
-        return [box, next] as [Box, Box];
-      })
-      .filter((pair) => pair !== undefined);
-  return { boxes, pairs: { x: pairsOn("x"), y: pairsOn("y") } };
+  return { boxes, pairs: { x: pairsOn(boxes, "x"), y: pairsOn(boxes, "y") } };
 }
 
 function neighbors(targets: SnapTargets, moving: Box, axis: Axis) {
   const inRow = targets.boxes.filter((box) => overlap(box, moving, across[axis]));
+  const under = (box: Box) => overlap(box, moving, axis) && overlap(box, moving, across[axis]);
   return {
     before: nearest(
       inRow.filter((box) => endOf(box, axis) <= moving[axis]),
@@ -76,34 +101,69 @@ function neighbors(targets: SnapTargets, moving: Box, axis: Axis) {
     ),
     pairs: targets.pairs[axis].filter(
       ([first, second]) =>
-        overlap(first, moving, across[axis]) && overlap(second, moving, across[axis]),
+        overlap(first, moving, across[axis]) &&
+        overlap(second, moving, across[axis]) &&
+        !under(first) &&
+        !under(second),
     ),
   };
 }
 
-const gapOf = ([first, second]: [Box, Box], axis: Axis) => second[axis] - endOf(first, axis);
-
-function shifts(targets: SnapTargets, moving: Box, axis: Axis) {
-  const aligned = targets.boxes.flatMap((box) =>
+function alignedShifts(targets: SnapTargets, moving: Box, axis: Axis) {
+  return targets.boxes.flatMap((box) =>
     lines(box, axis).flatMap((line) => lines(moving, axis).map((own) => line - own)),
   );
+}
+
+function spacedShifts(targets: SnapTargets, moving: Box, axis: Axis) {
   const { before, after, pairs } = neighbors(targets, moving, axis);
   const gaps = pairs.map((pair) => gapOf(pair, axis));
-  const spaced = [
+  return [
     ...(before === undefined ? [] : gaps.map((gap) => endOf(before, axis) + gap - moving[axis])),
     ...(after === undefined ? [] : gaps.map((gap) => after[axis] - gap - endOf(moving, axis))),
     ...(before === undefined || after === undefined
       ? []
       : [(endOf(before, axis) + after[axis] - sizeOf(moving, axis)) / 2 - moving[axis]]),
   ];
-  return [...aligned, ...spaced];
 }
 
-function bestShift(targets: SnapTargets, moving: Box, axis: Axis, threshold: number) {
-  const best = shifts(targets, moving, axis)
+const closest = (shifts: number[], threshold: number) =>
+  shifts
     .filter((shift) => Math.abs(shift) <= threshold)
-    .reduce((closest, shift) => (Math.abs(shift) < Math.abs(closest) ? shift : closest), Infinity);
-  return Number.isFinite(best) ? best : 0;
+    .reduce<number | undefined>(
+      (best, shift) => (best === undefined || Math.abs(shift) < Math.abs(best) ? shift : best),
+      undefined,
+    );
+
+type Choice = { shift: number; kind: "aligned" | "spaced" };
+
+function choose(targets: SnapTargets, moving: Box, axis: Axis, threshold: number): Choice {
+  const aligned = closest(alignedShifts(targets, moving, axis), threshold);
+  const spaced = closest(spacedShifts(targets, moving, axis), threshold);
+  if (spaced !== undefined && (aligned === undefined || Math.abs(spaced) < Math.abs(aligned))) {
+    return { shift: spaced, kind: "spaced" };
+  }
+  return { shift: aligned ?? 0, kind: "aligned" };
+}
+
+function settle(
+  targets: SnapTargets,
+  moving: Box,
+  threshold: number,
+  choice: Record<Axis, Choice>,
+): Box {
+  const placed = { ...moving, x: moving.x + choice.x.shift, y: moving.y + choice.y.shift };
+  const unmarked = axes.find(
+    (axis) => choice[axis].kind === "spaced" && gapsOf(targets, placed, axis).length === 0,
+  );
+  if (unmarked === undefined) {
+    return placed;
+  }
+  const aligned = closest(alignedShifts(targets, moving, unmarked), threshold) ?? 0;
+  return settle(targets, moving, threshold, {
+    ...choice,
+    [unmarked]: { shift: aligned, kind: "aligned" },
+  });
 }
 
 function guidesOf(targets: SnapTargets, moving: Box, axis: Axis): Guide[] {
@@ -130,7 +190,7 @@ function gapsOf(targets: SnapTargets, moving: Box, axis: Axis): Gap[] {
   const own = [
     ...(before === undefined ? [] : [[before, moving] as [Box, Box]]),
     ...(after === undefined ? [] : [[moving, after] as [Box, Box]]),
-  ];
+  ].filter((pair) => visibleGap(pair, axis));
   const all = [...own, ...pairs];
   const matched = own.filter((pair) =>
     all.some((other) => other !== pair && same(gapOf(other, axis), gapOf(pair, axis))),
@@ -148,13 +208,12 @@ function gapsOf(targets: SnapTargets, moving: Box, axis: Axis): Gap[] {
 
 /** Snaps `moving` to the edges, centers and equal gaps of the targets within `threshold`, in canvas units. */
 export function snap(targets: SnapTargets, moving: Box, threshold: number): Snap {
-  const shift = {
-    x: bestShift(targets, moving, "x", threshold),
-    y: bestShift(targets, moving, "y", threshold),
-  };
-  const placed = { ...moving, x: moving.x + shift.x, y: moving.y + shift.y };
+  const placed = settle(targets, moving, threshold, {
+    x: choose(targets, moving, "x", threshold),
+    y: choose(targets, moving, "y", threshold),
+  });
   return {
-    shift,
+    shift: { x: placed.x - moving.x, y: placed.y - moving.y },
     guides: axes.flatMap((axis) => guidesOf(targets, placed, axis)),
     gaps: axes.flatMap((axis) => gapsOf(targets, placed, axis)),
   };
@@ -212,14 +271,14 @@ export function lineupGaps(boxes: Box[], { axis, order }: Lineup): Gap[] {
 
 /** The positions of a lineup's boxes with every gap set to `gap`; the first box stays. */
 export function spread(boxes: Box[], { axis, order }: Lineup, gap: number): Point[] {
-  const start = boxes[order[0]!]![axis];
-  const rankOf = new Map(order.map((index, rank) => [index, rank]));
+  const starts = new Map<number, number>();
+  let at = boxes[order[0]!]![axis];
+  for (const index of order) {
+    starts.set(index, at);
+    at += sizeOf(boxes[index]!, axis) + gap;
+  }
   return boxes.map((box, index) => {
-    const rank = rankOf.get(index)!;
-    const before = order
-      .slice(0, rank)
-      .reduce((sum, earlier) => sum + sizeOf(boxes[earlier]!, axis), 0);
-    const at = start + before + rank * gap;
-    return axis === "x" ? { x: at, y: box.y } : { x: box.x, y: at };
+    const start = starts.get(index)!;
+    return axis === "x" ? { x: start, y: box.y } : { x: box.x, y: start };
   });
 }

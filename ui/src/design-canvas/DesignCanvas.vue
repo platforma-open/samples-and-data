@@ -98,6 +98,7 @@ const root = useTemplateRef<HTMLElement>("root");
 const {
   addSelectedElements,
   applyEdgeChanges,
+  dimensions,
   edges: flowEdges,
   findNode,
   fitView,
@@ -429,7 +430,13 @@ function onDragStart({ nodes: dragged }: NodeDragEvent) {
   for (const [index, node] of dragged.entries()) {
     updateNode(node.id, { zIndex: props.draft.layout.length + index });
   }
-  snapTo = snapTargets(placedBoxes.value, new Set(dragged.map((node) => node.id)));
+  const { x: panX, y: panY, zoom } = viewport.value;
+  snapTo = snapTargets(placedBoxes.value, new Set(dragged.map((node) => node.id)), {
+    x: -panX / zoom - nodeSize.width,
+    y: -panY / zoom - nodeSize.height,
+    width: dimensions.value.width / zoom + 2 * nodeSize.width,
+    height: dimensions.value.height / zoom + 2 * nodeSize.height,
+  });
 }
 
 function onDrag({ event, nodes: dragged }: NodeDragEvent) {

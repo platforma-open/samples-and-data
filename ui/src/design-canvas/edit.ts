@@ -136,24 +136,21 @@ export function insertNode(
     return draft;
   }
   const merge = parents.length > 1;
-  const node: DesignMaterial = {
-    id: place.id,
-    sequenced: false,
-    from: { of: arrow.parent, ...stepOf(merge ? "portion" : kind) },
-  };
-  const of = merge ? parents.map((id) => (id === arrow.parent ? place.id : id)) : place.id;
+  const added = withParents(
+    addNode(draft, place),
+    place.id,
+    [arrow.parent],
+    merge ? "portion" : kind,
+  );
+  const split = withParents(
+    added,
+    arrow.child,
+    merge ? parents.map((id) => (id === arrow.parent ? place.id : id)) : [place.id],
+    merge ? kind : "portion",
+  );
   const pieces = draft.pieceOrder[arrow.parent];
   return {
-    ...draft,
-    materials: [
-      ...draft.materials.map((material) =>
-        material.id === arrow.child
-          ? { ...material, from: { of, ...stepOf(merge ? kind : "portion") } }
-          : material,
-      ),
-      node,
-    ],
-    layout: [...draft.layout, place],
+    ...split,
     ...(pieces !== undefined && {
       pieceOrder: {
         ...draft.pieceOrder,

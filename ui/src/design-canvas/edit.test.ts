@@ -1,6 +1,10 @@
-import type { DesignDraft } from "@platforma-open/milaboratories.samples-and-data.model";
+import type {
+  DesignDraft,
+  DesignSource,
+} from "@platforma-open/milaboratories.samples-and-data.model";
+import { deriveDesign } from "@platforma-open/milaboratories.samples-and-data.model";
 import { describe, expect, test } from "vitest";
-import type { ArrowKind } from "./arrows";
+import type { Arrow, ArrowKind } from "./arrows";
 import { arrowKinds, arrowsOf, incomingRefusal, parentsOf } from "./arrows";
 import type { EditResult } from "./edit";
 import {
@@ -218,10 +222,12 @@ describe("edits", () => {
       const line = drawn(connect(base, { parent: "A", child: "B", kind }));
       const split = insertNode(line, { parent: "A", child: "B" }, place);
       expect(arrowsOf(split)).toEqual([
-        { parent: "n1", child: "B", kind: "portion" },
         { parent: "A", child: "n1", kind },
+        { parent: "n1", child: "B", kind: "portion" },
       ]);
-      expect(split.materials.at(-1)).toMatchObject({ id: "n1", sequenced: false });
+      expect(split.materials.find((material) => material.id === "n1")).toMatchObject({
+        sequenced: false,
+      });
       expect(split.layout.at(-1)).toEqual(place);
       expect(followsRules(split)).toBe(true);
     });
@@ -234,9 +240,9 @@ describe("edits", () => {
         const split = insertNode(merged, { parent: "A", child: "C" }, place);
         expect(parentsOf(split, "C")).toEqual(["n1", "B"]);
         expect(arrowsOf(split)).toEqual([
+          { parent: "A", child: "n1", kind: "portion" },
           { parent: "n1", child: "C", kind },
           { parent: "B", child: "C", kind },
-          { parent: "A", child: "n1", kind: "portion" },
         ]);
         expect(followsRules(split)).toBe(true);
       },
@@ -253,6 +259,67 @@ describe("edits", () => {
     test("a missing arrow changes nothing", () => {
       expect(insertNode(chain, { parent: "C", child: "B" }, place)).toBe(chain);
       expect(insertNode(chain, { parent: "B", child: "A" }, place)).toBe(chain);
+    });
+
+    const samples = ["A", "B", "C", "D", "S"];
+    const source: DesignSource = {
+      sampleIds: samples as DesignSource["sampleIds"],
+      sampleLabels: Object.fromEntries(samples.map((id) => [id, id])),
+      metadata: [],
+      datasets: [],
+    };
+    const published = (draft: DesignDraft) => deriveDesign(draft, source).design;
+    const drawAll = (start: DesignDraft, arrows: Arrow[]) =>
+      arrows.reduce((draft, arrow) => drawn(connect(draft, arrow)), start);
+    const withNode = addNode(syncSamples(empty, samples), { id: "U", x: 0, y: 0 });
+    const fanOf = (parent: string, kind: ArrowKind) =>
+      drawAll(withNode, [
+        ...(parent === "U" ? [{ parent: "S", child: "U", kind: "later" as const }] : []),
+        { parent, child: "B", kind },
+        { parent, child: "C", kind },
+        { parent: "B", child: "D", kind: "later" },
+      ]);
+
+    describe.each([
+      ["a sample", "A"],
+      ["a node", "U"],
+    ])("publishes the same design after an insert under %s", (_, parent) => {
+      test.each(arrowKinds)("on a %s arrow", (kind) => {
+        const fan = fanOf(parent, kind);
+        expect(published(insertNode(fan, { parent, child: "B" }, place))).toEqual(published(fan));
+      });
+    });
+
+    describe.each(["portion", "remade"] as const)(
+      "publishes the same design after an insert on one arrow of a %s merge",
+      (kind) => {
+        test.each([
+          ["of two samples", []],
+          ["of two pieces of one sample", ["A", "B"].map((child) => ({ parent: "S", child }))],
+        ])("%s", (_, above) => {
+          const merged = drawAll(withNode, [
+            ...above.map((arrow) => ({ ...arrow, kind: "slice" as const })),
+            { parent: "A", child: "C", kind },
+            { parent: "B", child: "C", kind },
+          ]);
+          expect(published(insertNode(merged, { parent: "A", child: "C" }, place))).toEqual(
+            published(merged),
+          );
+        });
+      },
+    );
+
+    test("drops the panel when an aliquot with its own cut gets a node above it (open decision)", () => {
+      const panel = drawAll(withNode, [
+        { parent: "S", child: "A", kind: "slice" },
+        { parent: "S", child: "B", kind: "slice" },
+        { parent: "S", child: "U", kind: "portion" },
+        { parent: "U", child: "C", kind: "slice" },
+        { parent: "U", child: "D", kind: "slice" },
+      ]);
+      expect(Object.keys(published(panel).panels)).toEqual(["panel:S"]);
+      const split = insertNode(panel, { parent: "S", child: "U" }, place);
+      expect(published(split).panels).toEqual({});
     });
   });
 
