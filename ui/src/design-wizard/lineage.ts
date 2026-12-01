@@ -25,7 +25,7 @@
  */
 
 import type { StudySpec } from "./table";
-import { naturalOrder, ordinalOf, type Table } from "./table";
+import { naturalOrder, type Table } from "./table";
 
 export const ROLES_B = [
   "label",
@@ -79,13 +79,6 @@ export interface ColumnB {
   // ----- series
   /** What moving along this column did to the material; see `DesignWizardColumn`. */
   readonly part?: "slice" | "later";
-  /**
-   * Insert never-sequenced intermediates for missing integer positions (R1 ... R6).
-   * Off by default, and never pre-filled: it adds no tensor, it guesses (days,
-   * passages and per-method numbering are not rounds), and it currently inserts
-   * the missing rounds above an arm's separation, which empties panel arms.
-   */
-  readonly fillGaps?: boolean;
   // ----- fraction
   /** Which fraction went on to the next step of a series. Absent / `each` = every fraction became its own line. */
   readonly carry?: string;
@@ -454,33 +447,6 @@ export function buildB(
           cur = virtual(kk, stepEdge(cur, kk), `${c}=${at}`);
         }
         step = null;
-      }
-
-      // missing integer positions become unsequenced steps
-      if (step && cfg.columns[step.col]!.fillGaps) {
-        const c = step.col;
-        const toO = ordinalOf(step.to);
-        let fromO = step.from !== undefined ? ordinalOf(step.from) : null;
-        if (step.from === undefined) {
-          const base = cfg.columns[c]!.baseline?.map(ordinalOf).find((x) => x !== null);
-          const known = orders
-            .get(c)!
-            .map(ordinalOf)
-            .filter((x): x is number => x !== null);
-          fromO = base ?? (known.length ? Math.min(...known) - 1 : null);
-        }
-        if (
-          toO !== null &&
-          fromO !== null &&
-          Number.isInteger(toO) &&
-          Number.isInteger(fromO) &&
-          toO - fromO <= 12
-        ) {
-          for (let k = fromO + 1; k < toO; k += 1) {
-            const kk = `${cur}|${c}=${k}|${key.join(",")}`;
-            cur = virtual(kk, stepEdge(cur, kk), `${c}${k}`);
-          }
-        }
       }
 
       // what else this edge does. Copies listed before any treatment happen first
