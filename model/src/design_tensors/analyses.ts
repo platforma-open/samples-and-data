@@ -12,9 +12,9 @@ export type Tag = [string, string];
  */
 export type DesignAnalysis = {
   key: string;
-  /** The line's own row: a member that is not the panel, where the analysis has one. */
+  /** The line's own row: the first one listed. */
   lead: TensorRow;
-  /** Members, the panel first, each carrying its values of the factor columns. */
+  /** Members, each carrying its values of the factor columns. */
   rows: (TensorRow & { factorValues: string })[];
   /** Columns whose value changes from member to member. */
   factors: string[];
@@ -42,20 +42,23 @@ export function designAnalysisRows(derived: DerivedDesign, rows: TensorRow[]): D
     const members = analysis.tensors
       .map(rowOf)
       .filter((row): row is TensorRow => row !== undefined);
-    const lead = members.find((row) => row.type !== "panel") ?? members[0];
+    // the panel's own line would only repeat the arms, which the trajectories through them
+    // already name; a panel no trajectory covers is still the analysis and stays
+    const shown = members.length > 1 ? members.filter((row) => row.type !== "panel") : members;
+    const lead = shown[0];
     if (lead === undefined) return [];
     const factors = designFactors(derived.design, analysis);
     const held = (tag: Tag) =>
-      members.every((row) =>
+      shown.every((row) =>
         row.constant.some(([column, value]) => column === tag[0] && value === tag[1]),
       );
     return [
       {
-        key: members.map((row) => row.id).join("\u0000"),
+        key: shown.map((row) => row.id).join("\u0000"),
         lead,
         factors,
         shared: lead.constant.filter((tag) => !factors.includes(tag[0]) && held(tag)),
-        rows: members.map((row) => ({
+        rows: shown.map((row) => ({
           ...row,
           factorValues: tags(row)
             .filter((tag) => factors.includes(tag[0]))

@@ -54,16 +54,20 @@ test("a panel and the trajectories through its arms are one analysis, named by t
   // the line reads as the trajectory it is, not as the panel the arms hang off
   expect(analysis!.lead.type).toBe("trajectory");
   expect(analysis!.factors).toEqual(["target"]);
-  // the panel comes first, so the arm with no trajectory of its own is still listed
-  expect(analysis!.rows.map((row) => row.type)).toEqual(["panel", "trajectory", "trajectory"]);
-  // a panel carries the arm column as its axis, not as a value of its own, and names its arms there
-  expect(analysis!.rows.map((row) => row.factorValues)).toEqual(["", "A", "B"]);
-  expect(analysis!.rows[0]!.groups.map((group) => group.name)).toEqual(["A", "B", "Control"]);
+  // the panel's own line would only repeat the arms its trajectories already name
+  expect(analysis!.rows.map((row) => row.type)).toEqual(["trajectory", "trajectory"]);
+  expect(analysis!.rows.map((row) => row.factorValues)).toEqual(["A", "B"]);
 });
 
 test("names every column the arms differ by", () => {
   const [analysis] = analysesOf("synthetic-06-confounded-arms");
   expect(analysis!.factors).toEqual(["generation", "chemistry"]);
+});
+
+test("keeps a panel no trajectory covers, since nothing else names its arms", () => {
+  const [analysis] = analysesOf("synthetic-03-bins-by-concentration");
+  expect(analysis!.rows.map((row) => row.type)).toEqual(["panel"]);
+  expect(analysis!.rows[0]!.groups.map((group) => group.name)).toEqual(["0.1", "1", "10", "100"]);
 });
 
 test("a tensor no panel covers is an analysis of its own", () => {
