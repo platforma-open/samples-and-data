@@ -4,7 +4,7 @@
  *
  * Only the table is read: column names, values, blanks, and how values are
  * distributed over rows. Every suggestion is a default the user can override,
- * and the evaluation counts how many overrides each study needs.
+ * and the fewer of them a table needs, the better the pre-fill.
  */
 
 import type { ColumnB, ConfigB, RoleB } from "./lineage";
@@ -45,7 +45,7 @@ const words = (c: string): string[] =>
  * Values meaning "this step had not happened yet", and the usual suffixes (`input library`,
  * `day 0`). The field's own words come first, then the ways a table writes round or day zero. A
  * control arm (`mock`, `untreated`, `none`, `unstimulated`) is deliberately absent: it was run
- * beside the others, not before them. `nt` stays because a FACS study uses it for the untouched
+ * beside the others, not before them. `nt` stays because FACS tables use it for the untouched
  * population, though it can also read as non-targeting.
  */
 const BASELINE = new RegExp(

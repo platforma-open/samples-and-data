@@ -527,11 +527,11 @@ export type TensorRow = {
   by: string;
   /** Per group (position, or panel arm): its name and the sample labels in it. */
   groups: { name: string; samples: string[] }[];
-  /** True of every position of this tensor, as `Antigen: PSMA`. Empty when nothing is. */
+  /** True of every position of this tensor, as `Antigen: A`. Empty when nothing is. */
   constant: [string, string][];
   /** Trajectories: what names the last position, and so which arm the comparison is on. */
   end: [string, string][];
-  /** Columns that change inside the tensor without telling its groups apart, `Antigen: FP8v1`. */
+  /** Columns that change inside the tensor without telling its groups apart, `Antigen: B`. */
   varies: [string, string][];
   /** Trajectories only: the panel arms it runs through, named as the panel names them. */
   arms: string[];

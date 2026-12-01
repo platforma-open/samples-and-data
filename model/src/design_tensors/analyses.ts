@@ -2,7 +2,7 @@ import { designAnalyses, designFactors, parseDesignTensorId } from "@platforma-s
 import type { DesignTensorId } from "@platforma-sdk/model";
 import type { DerivedDesign, TensorRow } from "./index";
 
-/** A column and its value, as the labels give them: `["Antigen", "PSMA"]`. */
+/** A column and its value, as the labels give them: `["Antigen", "A"]`. */
 export type Tag = [string, string];
 
 /**

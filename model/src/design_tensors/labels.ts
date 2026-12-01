@@ -1,6 +1,6 @@
 // Copied from tensor_derivation (src/labels.ts at 9492e67). Only import paths changed.
 // STEP 3: label tensors. See LABELS.md.
-// Reads only the tensors and metadata.tsv; never the graph or study.yaml.
+// Reads only the tensors and metadata.tsv; never the graph.
 import type { Panel, Position, Tensors } from "./tensors";
 
 export type Table = Map<string, Record<string, string>>; // sampleId -> column -> value ('' if blank)
@@ -138,8 +138,8 @@ function armSamples(panel: Panel, trajectories: Position[][]): string[][] {
  * A panel's label, preferring a column that holds still along each arm.
  *
  * Seeing the whole arm is a preference and not a rule, because a column can name the arms well at
- * the point they part and still change later: synthetic-07's three arms are 5, 250 and 1 nM, which
- * is what they are, and the concentration changes again only at arm A's final gate. Demanding
+ * the point they part and still change later: three arms run at 5, 250 and 1 nM, which is what
+ * they are, and the concentration changes again only at one arm's final gate. Demanding
  * constancy there would leave those arms with no name at all. So the whole arm is tried first, and
  * where it names nothing the first positions are used as before.
  */

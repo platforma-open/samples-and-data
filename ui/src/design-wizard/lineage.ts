@@ -189,7 +189,7 @@ export function buildB(
   // A subject sampled again over time is a line of its own, and every draw is taken off
   // that line: the day-5 bleed was not made from the day-0 bleed, both came from the
   // animal. So the answer alone decides this, whether a time point holds one sample or
-  // three; letting the table's shape decide built a different graph for the same study.
+  // three; letting the table's shape decide built a different graph for the same design.
   const spined = new Set(ofRole("series").filter((c) => cfg.columns[c]!.part === "later"));
 
   // ---- orders of series / generation values

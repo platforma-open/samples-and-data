@@ -210,7 +210,7 @@ describe("the published axis", () => {
 });
 
 describe("an axis the table mostly leaves blank", () => {
-  // vfp1602's ladder column: four samples of its table carry a value, exactly one gate's lineage
+  // a ladder column: four samples of the table carry a value, exactly one gate's lineage
   const table: Table = new Map([
     ["presort", { population: "presort", round: "", ladder: "" }],
     ["display", { population: "display-positive", round: "", ladder: "0-display" }],
@@ -330,8 +330,8 @@ describe("a design limited to one dataset", () => {
 
 describe("naming a panel's arms", () => {
   // Two arms off one library. `round` tells their first positions apart but goes on changing
-  // inside each arm; `path` holds still along each. This is the alpaca shape, where the arms came
-  // out called R1 and R2, which are rounds rather than what the arms are.
+  // inside each arm; `path` holds still along each. Named by their first positions the arms
+  // come out as R1 and R2, which are rounds rather than what the arms are.
   const tensors = {
     trajectories: [
       [["LIB"], ["T_R1"], ["T_R2"]],
