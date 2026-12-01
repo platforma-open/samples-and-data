@@ -60,7 +60,8 @@ const groups = computed(() => {
 
 const hasBaseline = (column: string) => {
   const role = roleOf(column);
-  if (role === "label" || role === "copy" || role === "generation") {
+  // a series orders its values instead: the input round is dragged to the top of the order list.
+  if (role === "label" || role === "copy" || role === "generation" || role === "series") {
     return false;
   }
   return role !== "source" || (columnOf(column).baseline?.length ?? 0) > 0;
@@ -85,7 +86,8 @@ const setColumn = (column: string, next: DesignWizardColumn) =>
 
 function setRole(column: string, role: RoleB) {
   const { baseline } = columnOf(column);
-  const keeps = role !== "copy" && role !== "generation" && baseline !== undefined;
+  const keeps =
+    role !== "copy" && role !== "generation" && role !== "series" && baseline !== undefined;
   setColumn(column, { role, ...(keeps && { baseline }) });
 }
 
