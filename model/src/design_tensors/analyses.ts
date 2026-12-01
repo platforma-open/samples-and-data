@@ -29,6 +29,19 @@ function tags(row: TensorRow): Tag[] {
   return [...byColumn.values()];
 }
 
+/**
+ * A member's values of the factor columns. Where none tells it from its siblings, its last
+ * sample's label does, so two members never read alike just because the table lacks the column.
+ */
+function factorValues(row: TensorRow, factors: string[], siblings: boolean): string {
+  const values = tags(row)
+    .filter((tag) => factors.includes(tag[0]))
+    .map((tag) => tag[1])
+    .join(" · ");
+  if (values !== "" || !siblings) return values;
+  return row.groups.at(-1)?.samples.join(", ") ?? "";
+}
+
 /** The design's analyses, each with the rows it holds. Members the viewer has no row for are skipped. */
 export function designAnalysisRows(derived: DerivedDesign, rows: TensorRow[]): DesignAnalysis[] {
   const byId = new Map(rows.map((row) => [row.id, row]));
@@ -60,10 +73,7 @@ export function designAnalysisRows(derived: DerivedDesign, rows: TensorRow[]): D
         shared: lead.constant.filter((tag) => !factors.includes(tag[0]) && held(tag)),
         rows: shown.map((row) => ({
           ...row,
-          factorValues: tags(row)
-            .filter((tag) => factors.includes(tag[0]))
-            .map((tag) => tag[1])
-            .join(" · "),
+          factorValues: factorValues(row, factors, shown.length > 1),
         })),
       },
     ];

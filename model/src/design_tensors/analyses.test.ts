@@ -20,7 +20,7 @@ const studies: Study[] = JSON.parse(
   readFileSync(join(import.meta.dirname, "synthetic-studies.json"), "utf8"),
 );
 
-function analysesOf(slug: string) {
+function analysesOf(slug: string, drop: string[] = []) {
   const study = studies.find((one) => one.slug === slug)!;
   const sampleIds = Object.keys(study.table) as DesignSource["sampleIds"];
   const draft: DesignDraft = {
@@ -34,13 +34,15 @@ function analysesOf(slug: string) {
   const source: DesignSource = {
     sampleIds,
     sampleLabels: Object.fromEntries(sampleIds.map((id) => [id, id])),
-    metadata: study.columns.map((column) => ({
-      id: column,
-      label: column,
-      global: false,
-      valueType: "String" as const,
-      data: Object.fromEntries(sampleIds.map((id) => [id, study.table[id]![column]!])),
-    })),
+    metadata: study.columns
+      .filter((column) => !drop.includes(column))
+      .map((column) => ({
+        id: column,
+        label: column,
+        global: false,
+        valueType: "String" as const,
+        data: Object.fromEntries(sampleIds.map((id) => [id, study.table[id]![column]!])),
+      })),
     datasets: [],
   };
   const derived = deriveDesign(draft, source);
@@ -57,6 +59,12 @@ test("a panel and the trajectories through its arms are one analysis, named by t
   // the panel's own line would only repeat the arms its trajectories already name
   expect(analysis!.rows.map((row) => row.type)).toEqual(["trajectory", "trajectory"]);
   expect(analysis!.rows.map((row) => row.factorValues)).toEqual(["A", "B"]);
+});
+
+test("members no column tells apart are told apart by their last sample", () => {
+  const [analysis] = analysesOf("synthetic-02-two-targets-one-control", ["target"]);
+  expect(analysis!.factors).toEqual([]);
+  expect(analysis!.rows.map((row) => row.factorValues)).toEqual(["A_R2", "B_R2"]);
 });
 
 test("names every column the arms differ by", () => {
