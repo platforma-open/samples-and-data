@@ -39,7 +39,6 @@ const styles = useCssModule();
           viewBox="0 0 32 12"
           aria-hidden="true"
         >
-          <path v-if="item.tool === 'remade'" d="M 2 6 L 24 6" :class="styles.outer" />
           <path d="M 2 6 L 24 6" :class="styles.line" />
           <path v-if="item.tool === 'slice'" d="M 8 2 L 8 10" :class="styles.line" />
           <path d="M 30 6 L 23 2.5 L 23 9.5 Z" :class="styles.head" />
@@ -130,14 +129,7 @@ const styles = useCssModule();
   stroke-dasharray: 5 3;
 }
 
-.outer {
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 5;
-}
-
 .remade .line {
-  stroke: var(--bg-elevated-01);
-  stroke-width: 2;
+  stroke-width: 3.5;
 }
 </style>

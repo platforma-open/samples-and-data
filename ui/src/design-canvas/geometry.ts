@@ -138,19 +138,12 @@ export function linkEnds(boxes: Map<string, Box>, links: Link[]): Map<string, Li
   );
 }
 
-const curvePull = { least: 30, shareOfLength: 1 / 3 };
+const leastPull = 30;
 
-/** The control points of the smooth curve from `start` to `end`; it bulges no further out than the gap between the ends. */
+/** The control points of the smooth curve from `start` to `end`. */
 export function curve(start: End, end: End): [Point, Point, Point, Point] {
-  const dx = end.x - start.x;
-  const dy = end.y - start.y;
-  const pull = Math.max(
-    curvePull.least,
-    Math.min(
-      Math.hypot(dx, dy) * curvePull.shareOfLength,
-      Math.abs(dx * start.normal.x + dy * start.normal.y),
-    ),
-  );
+  const gap = (end.x - start.x) * start.normal.x + (end.y - start.y) * start.normal.y;
+  const pull = Math.max(leastPull, Math.abs(gap) / 2);
   return [
     start,
     { x: start.x + start.normal.x * pull, y: start.y + start.normal.y * pull },
@@ -177,14 +170,21 @@ export function pointAt([start, first, second, end]: Point[], t: number): Point 
 /** The length of an arrowhead, in canvas pixels. */
 export const headSize = 8;
 
-/** The arrowhead at the end of a curve, as an SVG path. */
-export function arrowhead(points: Point[]): string {
+/** An end moved out along its normal by `distance`. */
+export const outward = (end: End, distance: number): End => ({
+  ...end,
+  x: end.x + end.normal.x * distance,
+  y: end.y + end.normal.y * distance,
+});
+
+/** The arrowhead of `size` at the end of a curve, as an SVG path; it points along the curve's last control line. */
+export function arrowhead(points: Point[], size = headSize): string {
   const tip = points.at(-1)!;
-  const back = pointAt(points, 0.97);
+  const back = points.at(-2)!;
   const length = Math.hypot(tip.x - back.x, tip.y - back.y) || 1;
   const dx = (tip.x - back.x) / length;
   const dy = (tip.y - back.y) / length;
-  const base = { x: tip.x - dx * headSize, y: tip.y - dy * headSize };
-  const half = headSize / 2;
+  const base = { x: tip.x - dx * size, y: tip.y - dy * size };
+  const half = size / 2;
   return `M ${tip.x} ${tip.y} L ${base.x - dy * half} ${base.y + dx * half} L ${base.x + dy * half} ${base.y - dx * half} Z`;
 }

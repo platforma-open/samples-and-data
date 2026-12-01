@@ -40,9 +40,11 @@ describe("sideEnd", () => {
     expect(pointAt(points, 1)).toEqual({ x: 400, y: 120 });
   });
 
-  test("a long, steep curve bulges no further out than the gap between its ends", () => {
-    const points = curve(sideEnd(box(0, 0), "right"), sideEnd(box(280, 3000), "left"));
-    expect(points.map((point) => point.x)).toEqual([160, 280, 160, 280]);
+  test("pulls by half the gap, however steep the curve, so it stays between its ends", () => {
+    const xs = (top: number) =>
+      curve(sideEnd(box(0, 0), "right"), sideEnd(box(280, top), "left")).map((point) => point.x);
+    expect(xs(3000)).toEqual([160, 220, 220, 280]);
+    expect(xs(40)).toEqual(xs(3000));
   });
 });
 

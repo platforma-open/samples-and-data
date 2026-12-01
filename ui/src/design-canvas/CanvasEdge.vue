@@ -1,8 +1,7 @@
 <script lang="ts" setup>
 import { computed, inject, useCssModule } from "vue";
 import type { ArrowKind } from "./arrows";
-import type { End } from "./geometry";
-import { arrowhead, curve, curvePath, endsKey, headSize, pointAt } from "./geometry";
+import { arrowhead, curve, curvePath, endsKey, headSize, outward, pointAt } from "./geometry";
 import { marksKey } from "./marks";
 
 /** What a canvas arrow carries. */
@@ -10,6 +9,7 @@ export type CanvasEdgeData = { kind: ArrowKind };
 
 const tickAt = { start: 0.12, along: 0.14, halfLength: 7 };
 const handleOffset = 6;
+const remadeHeadSize = 10;
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{
@@ -27,17 +27,15 @@ const hovered = computed(
   () => marks?.value.get(props.source) === "hover" && marks.value.get(props.target) === "hover",
 );
 
-const handleAt = (end: End, offset: number) => ({
-  x: end.x + end.normal.x * offset,
-  y: end.y + end.normal.y * offset,
-});
-
 const shape = computed(() => {
   const placed = ends?.value.get(props.id);
   if (placed === undefined) {
     return undefined;
   }
-  const points = curve(placed.from, placed.to);
+  const head = props.data.kind === "remade" ? remadeHeadSize : headSize;
+  const base = outward(placed.to, head);
+  const points = curve(placed.from, base);
+  const path = curvePath(points);
   const middle = pointAt(points, 0.5);
   const start = pointAt(points, tickAt.start);
   const along = pointAt(points, tickAt.along);
@@ -47,13 +45,14 @@ const shape = computed(() => {
     y: ((along.x - start.x) / length) * tickAt.halfLength,
   };
   return {
-    path: curvePath(points),
-    head: arrowhead(points),
+    path,
+    hit: `${path} L ${placed.to.x} ${placed.to.y}`,
+    head: arrowhead([base, placed.to], head),
     middle,
     tick: `M ${start.x - tick.x} ${start.y - tick.y} L ${start.x + tick.x} ${start.y + tick.y}`,
     handles: [
-      { end: "parent", at: handleAt(placed.from, handleOffset) },
-      { end: "child", at: handleAt(placed.to, headSize + handleOffset) },
+      { end: "parent", at: outward(placed.from, handleOffset) },
+      { end: "child", at: outward(base, handleOffset) },
     ],
   };
 });
@@ -67,8 +66,7 @@ const caption = computed(() => captions[props.data.kind]);
     v-if="shape"
     :class="[styles.root, styles[props.data.kind], (props.selected || hovered) && styles.active]"
   >
-    <path :d="shape.path" :class="styles.hit" />
-    <path v-if="props.data.kind === 'remade'" :d="shape.path" :class="styles.outer" />
+    <path :d="shape.hit" :class="styles.hit" />
     <path :d="shape.path" :class="styles.line" />
     <path v-if="props.data.kind === 'slice'" :d="shape.tick" :class="styles.line" />
     <path :d="shape.head" :class="styles.head" />
@@ -121,15 +119,8 @@ const caption = computed(() => captions[props.data.kind]);
   stroke-dasharray: 8 4;
 }
 
-.outer {
-  fill: none;
-  stroke: var(--edge-color);
-  stroke-width: 5;
-}
-
 .remade .line {
-  stroke: var(--bg-elevated-01);
-  stroke-width: 2;
+  stroke-width: 3.5;
 }
 
 .handle {

@@ -7,7 +7,7 @@ import { suggestedAnswers, wizardDraft } from "../design-wizard/draft";
 import studies from "../design-wizard/synthetic-studies.json";
 import type { Table } from "../design-wizard/table";
 import { arrowsOf } from "./arrows";
-import type { Box } from "./geometry";
+import type { Box, Point } from "./geometry";
 import { curve, linkEnds, pointAt } from "./geometry";
 import { layered } from "./layered";
 import { nodeSize, syncSamples } from "./sync";
@@ -31,7 +31,7 @@ const overlaps = (places: { x: number; y: number }[]) =>
 
 const samplesAlong = 100;
 
-function crossings(draft: Pick<DesignDraft, "materials" | "layout">) {
+function drawn(draft: Pick<DesignDraft, "materials" | "layout">) {
   const boxes = new Map(
     draft.layout.map((place): [string, Box] => [place.id, { ...place, ...nodeSize }]),
   );
@@ -41,11 +41,52 @@ function crossings(draft: Pick<DesignDraft, "materials" | "layout">) {
     target: arrow.child,
   }));
   const ends = linkEnds(boxes, links);
-  return links.filter((link) => {
-    const { from, to } = ends.get(link.id)!;
-    const points = Array.from({ length: samplesAlong - 1 }, (_, index) =>
-      pointAt(curve(from, to), (index + 1) / samplesAlong),
+  const along = (id: string) => {
+    const { from, to } = ends.get(id)!;
+    return Array.from({ length: samplesAlong + 1 }, (_, index) =>
+      pointAt(curve(from, to), index / samplesAlong),
     );
+  };
+  return { boxes, links, along };
+}
+
+const turn = (from: Point, to: Point, point: Point) =>
+  Math.sign((to.x - from.x) * (point.y - from.y) - (to.y - from.y) * (point.x - from.x));
+
+type Segment = [Point, Point];
+
+const segmentsCross = ([start, end]: Segment, [otherStart, otherEnd]: Segment) =>
+  turn(start, end, otherStart) * turn(start, end, otherEnd) < 0 &&
+  turn(otherStart, otherEnd, start) * turn(otherStart, otherEnd, end) < 0;
+
+const segments = (points: Point[]) =>
+  points.slice(1).map((point, index): Segment => [points[index]!, point]);
+
+function siblingCrossings(draft: Pick<DesignDraft, "materials" | "layout">) {
+  const { links, along } = drawn(draft);
+  return Map.groupBy(links, (link) => link.source)
+    .values()
+    .flatMap((siblings) =>
+      siblings.flatMap((link, index) =>
+        siblings
+          .slice(index + 1)
+          .filter((other) =>
+            segments(along(link.id)).some((segment) =>
+              segments(along(other.id)).some((otherSegment) =>
+                segmentsCross(segment, otherSegment),
+              ),
+            ),
+          )
+          .map((other) => `${link.id} x ${other.id}`),
+      ),
+    )
+    .toArray();
+}
+
+function crossings(draft: Pick<DesignDraft, "materials" | "layout">) {
+  const { boxes, links, along } = drawn(draft);
+  return links.filter((link) => {
+    const points = along(link.id).slice(1, -1);
     return boxes
       .entries()
       .some(
@@ -152,6 +193,46 @@ describe("layered", () => {
     expect(draft.layout.length).toBeGreaterThan(200);
     expect(overlaps(draft.layout)).toBe(false);
     expect(crossings(draft)).toEqual([]);
+  });
+
+  test("a root with ten children, each with a chain of three: a clean fan-out", () => {
+    const arms = Array.from({ length: 10 }, (_, index) => `arm${index}`);
+    const materials: DesignMaterial[] = [
+      { id: "root", sequenced: false },
+      ...arms.flatMap((arm) => [
+        { id: arm, sequenced: false, from: { of: "root", part: "portion" as const } },
+        sample(`${arm}.r1`, arm),
+        sample(`${arm}.r2`, `${arm}.r1`),
+        sample(`${arm}.r3`, `${arm}.r2`),
+      ]),
+    ];
+    const ids = materials.map((material) => material.id);
+    const draft = { materials, layout: layered(ids, { materials }) };
+    expect(overlaps(draft.layout)).toBe(false);
+    expect(crossings(draft)).toEqual([]);
+    expect(siblingCrossings(draft)).toEqual([]);
+  });
+
+  test("three arms remade into one library: no arrow crosses a box or a sibling", () => {
+    const arms = ["cross", "human", "mouse"];
+    const materials: DesignMaterial[] = [
+      sample("input"),
+      ...arms.flatMap((arm) => [
+        { id: `aliquot-${arm}`, sequenced: false, from: { of: "input", part: "portion" as const } },
+        sample(`round1-${arm}`, `aliquot-${arm}`),
+        sample(`round2-${arm}`, `round1-${arm}`),
+      ]),
+      {
+        id: "library",
+        sequenced: true,
+        from: { of: arms.map((arm) => `round1-${arm}`), part: "remade" },
+      },
+    ];
+    const ids = materials.map((material) => material.id);
+    const draft = { materials, layout: layered(ids, { materials }) };
+    expect(overlaps(draft.layout)).toBe(false);
+    expect(crossings(draft)).toEqual([]);
+    expect(siblingCrossings(draft)).toEqual([]);
   });
 
   test("with merges, only arrows that skip a column may cross a box", () => {
