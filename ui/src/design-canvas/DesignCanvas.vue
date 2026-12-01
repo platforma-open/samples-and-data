@@ -25,6 +25,7 @@ import CanvasEdge from "./CanvasEdge.vue";
 import CanvasMenu from "./CanvasMenu.vue";
 import type { CanvasNodeData } from "./CanvasNode.vue";
 import CanvasNode from "./CanvasNode.vue";
+import SnapMarks from "./SnapMarks.vue";
 import type { Arrow, ArrowKind, Refusal } from "./arrows";
 import { arrowKey, arrowsOf, looseIds } from "./arrows";
 import { busyKey } from "./details";
@@ -43,7 +44,7 @@ import {
   setKind,
   swap,
 } from "./edit";
-import type { Point } from "./geometry";
+import type { Box, Point } from "./geometry";
 import {
   arrowhead,
   curve,
@@ -59,6 +60,8 @@ import type { Mark } from "./marks";
 import { marksKey } from "./marks";
 import type { MenuSection } from "./menus";
 import { arrowMenu } from "./menus";
+import type { Gap, Guide, Lineup, SnapTargets } from "./snap";
+import { boundsOf, lineupGaps, lineupOf, snap, snapTargets, spread } from "./snap";
 import { nodeSize } from "./sync";
 
 /** The pointer, or an arrow kind to draw. */
@@ -86,6 +89,7 @@ const refusalText: Record<Refusal, string> = {
   mix: "Only Aliquot or Remade arrows can merge.",
 };
 const noticeMs = 3000;
+const snapReach = 6;
 
 const styles = useCssModule();
 const root = useTemplateRef<HTMLElement>("root");
@@ -245,8 +249,8 @@ function nodeIdAt(event: MouseEvent) {
   })?.id;
 }
 
-const ends = computed(() =>
-  linkEnds(
+const placedBoxes = computed(
+  () =>
     new Map(
       props.draft.layout
         .map((place) => {
@@ -258,6 +262,11 @@ const ends = computed(() =>
         })
         .filter((entry) => entry !== undefined),
     ),
+);
+
+const ends = computed(() =>
+  linkEnds(
+    placedBoxes.value,
     edges.value.filter((edge) => edge.id !== reattaching.value),
   ),
 );
@@ -411,16 +420,162 @@ function cancelSwap() {
 
 watch(() => [props.tool, editing.value], cancelSwap);
 
+let snapTo: SnapTargets | undefined;
+const snapped = shallowRef<{ guides: Guide[]; gaps: Gap[] }>();
+
 function onDragStart({ nodes: dragged }: NodeDragEvent) {
   for (const [index, node] of dragged.entries()) {
     updateNode(node.id, { zIndex: props.draft.layout.length + index });
   }
+  snapTo = snapTargets(placedBoxes.value, new Set(dragged.map((node) => node.id)));
+}
+
+function onDrag({ event, nodes: dragged }: NodeDragEvent) {
+  const boxes = dragged.map((node) => ({ ...node.position, ...node.dimensions }));
+  if (snapTo === undefined || event.ctrlKey || event.metaKey) {
+    snapped.value = undefined;
+    return;
+  }
+  const { shift, guides, gaps } = snap(snapTo, boundsOf(boxes), snapReach / viewport.value.zoom);
+  for (const [index, node] of dragged.entries()) {
+    updateNode(node.id, {
+      position: { x: boxes[index]!.x + shift.x, y: boxes[index]!.y + shift.y },
+    });
+  }
+  snapped.value = { guides, gaps };
 }
 
 function onDragStop({ nodes: dragged }: NodeDragEvent) {
+  snapTo = undefined;
+  snapped.value = undefined;
   const places = new Map(dragged.map((node) => [node.id, node.position]));
   emit("change", raise(move(props.draft, places), new Set(places.keys())));
 }
+
+const lineup = computed(() => {
+  const selected = getSelectedNodes.value;
+  const boxes = selected.map((node) => nodeBox(node)).filter((box) => box !== undefined);
+  const order = lineupOf(boxes);
+  if (
+    !editing.value ||
+    props.tool !== "pointer" ||
+    order === undefined ||
+    boxes.length !== selected.length ||
+    selected.some((node) => node.dragging)
+  ) {
+    return undefined;
+  }
+  return { ids: selected.map((node) => node.id), boxes, order };
+});
+
+const overLineup = shallowRef(false);
+
+function trackHover(event: PointerEvent) {
+  const boxes = lineup.value?.boxes;
+  if (boxes === undefined) {
+    overLineup.value = false;
+    return;
+  }
+  const bounds = boundsOf(boxes);
+  const point = flowPoint(event);
+  overLineup.value =
+    point.x >= bounds.x &&
+    point.x <= bounds.x + bounds.width &&
+    point.y >= bounds.y &&
+    point.y <= bounds.y + bounds.height;
+}
+
+type Spacing = { ids: string[]; boxes: Box[]; order: Lineup; pointer: number; gap: number };
+let spacing: Spacing | undefined;
+const spacingGap = shallowRef<number>();
+
+function placeLineup(current: Spacing, gap: number) {
+  const places = spread(current.boxes, current.order, gap);
+  for (const [index, id] of current.ids.entries()) {
+    updateNode(id, { position: places[index]! });
+  }
+  return new Map(current.ids.map((id, index) => [id, places[index]!]));
+}
+
+function stopSpacing() {
+  spacing = undefined;
+  spacingGap.value = undefined;
+  window.removeEventListener("pointermove", moveGap);
+  window.removeEventListener("pointerup", dropGap);
+  window.removeEventListener("pointercancel", cancelSpacing);
+}
+
+function grabGap(index: number, event: PointerEvent) {
+  const current = lineup.value;
+  if (current === undefined || event.button !== 0) {
+    return;
+  }
+  const gap = lineupGaps(current.boxes, current.order)[index];
+  if (gap === undefined) {
+    return;
+  }
+  event.stopPropagation();
+  event.preventDefault();
+  closeMenu();
+  spacing = { ...current, pointer: flowPoint(event)[gap.axis], gap: gap.to - gap.from };
+  window.addEventListener("pointermove", moveGap);
+  window.addEventListener("pointerup", dropGap);
+  window.addEventListener("pointercancel", cancelSpacing);
+}
+
+function moveGap(event: PointerEvent) {
+  if (spacing === undefined) {
+    return;
+  }
+  const axis = spacing.order.axis;
+  const gap = Math.max(0, Math.round(spacing.gap + flowPoint(event)[axis] - spacing.pointer));
+  spacingGap.value = gap;
+  placeLineup(spacing, gap);
+}
+
+function dropGap() {
+  const current = spacing;
+  const gap = spacingGap.value;
+  stopSpacing();
+  if (current === undefined || gap === undefined) {
+    return;
+  }
+  const places = placeLineup(current, gap);
+  const moved = current.ids.some((id, index) => {
+    const place = places.get(id)!;
+    return place.x !== current.boxes[index]!.x || place.y !== current.boxes[index]!.y;
+  });
+  if (moved) {
+    emit("change", move(props.draft, places));
+  }
+}
+
+function cancelSpacing() {
+  const current = spacing;
+  stopSpacing();
+  if (current === undefined) {
+    return false;
+  }
+  for (const [index, id] of current.ids.entries()) {
+    const box = current.boxes[index]!;
+    updateNode(id, { position: { x: box.x, y: box.y } });
+  }
+  return true;
+}
+
+onBeforeUnmount(stopSpacing);
+
+const spacingHandles = computed(() => {
+  const current = lineup.value;
+  if (current === undefined || (!overLineup.value && spacingGap.value === undefined)) {
+    return [];
+  }
+  return lineupGaps(current.boxes, current.order);
+});
+
+const shownGaps = computed(() =>
+  spacingGap.value === undefined ? (snapped.value?.gaps ?? []) : spacingHandles.value,
+);
 
 function onNodesChange(changes: NodeChange[]) {
   const places = new Map(
@@ -492,7 +647,11 @@ function closeMenu() {
 provide(
   busyKey,
   computed(
-    () => drawing.value !== undefined || swapping.value !== undefined || menu.value !== undefined,
+    () =>
+      drawing.value !== undefined ||
+      swapping.value !== undefined ||
+      menu.value !== undefined ||
+      spacingGap.value !== undefined,
   ),
 );
 
@@ -585,7 +744,7 @@ defineExpose({
   cancel: () => {
     const active = drawing.value !== undefined;
     stopDrawing();
-    return [closeMenu(), cancelSwap(), active].includes(true);
+    return [closeMenu(), cancelSwap(), cancelSpacing(), active].includes(true);
   },
   menuOpen: () => menu.value !== undefined,
   swapping: () => swapping.value !== undefined,
@@ -601,6 +760,8 @@ defineExpose({
       swapping !== undefined && styles.swapping,
     ]"
     @pointerdown.capture="startDrawing"
+    @pointermove="trackHover"
+    @pointerleave="overLineup = false"
   >
     <VueFlow
       :nodes="nodes"
@@ -621,6 +782,7 @@ defineExpose({
       :delete-key-code="null"
       @nodes-initialized="emit('measured')"
       @node-drag-start="onDragStart"
+      @node-drag="onDrag"
       @node-drag-stop="onDragStop"
       @nodes-change="onNodesChange"
       @node-click="onNodeClick"
@@ -652,6 +814,13 @@ defineExpose({
         />
       </template>
     </VueFlow>
+    <SnapMarks
+      :guides="snapped?.guides ?? []"
+      :gaps="shownGaps"
+      :handles="spacingHandles"
+      :viewport="viewport"
+      @grab="grabGap"
+    />
     <svg v-if="ghost" :class="[styles.ghost, ghost.refused && styles.refused]">
       <path :d="ghost.path" :class="styles.ghostLine" />
       <path :d="ghost.head" :class="styles.ghostHead" />
