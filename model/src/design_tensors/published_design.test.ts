@@ -45,7 +45,10 @@ describe("a cut", () => {
       sample("C", { of: "P", part: "slice" }),
     ];
     const design = derived(materials, samplesOf(materials));
-    expect(design.partitions).toEqual({ "partition:P": { positions: [["A"], ["B"], ["C"]] } });
+    // the partition says which material it split, so a reader can place it in the design
+    expect(design.partitions).toEqual({
+      "partition:P": { material: "P", positions: [["A"], ["B"], ["C"]] },
+    });
     expect(design.panels).toEqual({});
   });
 

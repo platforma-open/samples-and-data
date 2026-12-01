@@ -33,7 +33,8 @@ type Base = {
  */
 export type TensorJson =
   | (Base & { type: "trajectory" } & DesignTrajectory)
-  | (Base & { type: "partition" | "recurrence" } & DesignPartition)
+  | (Base & { type: "partition" } & DesignPartition)
+  | (Base & { type: "recurrence" } & DesignRecurrence)
   | (Base & { type: "panel" } & DesignPanel);
 
 // The published shapes belong to the SDK, so every block reads one design the same way.
@@ -199,7 +200,7 @@ export function deriveDesign(draft: DesignDraft, source: DesignSource): DerivedD
     schemaVersion: EXPERIMENT_DESIGN_SCHEMA_VERSION,
     label: labels[id]!,
   });
-  const json = toJson(graph, tensors, ids, base);
+  const json = toJson(graph, tensors, ids, base, order.cutMaterial);
   return { tensors, order, labelled, json, design: toDesign(json, names) };
 }
 
@@ -343,11 +344,13 @@ function toJson(
   tensors: Tensors,
   ids: TensorIds,
   base: (id: string) => Base,
+  cutMaterial: Record<string, string>,
 ): Record<string, TensorJson> {
   // partitions first: trajectories point at them
   const partitions = tensors.partitions.map((positions, at) => {
     const id = ids.partitions[at]!;
-    return [id, { ...base(id), type: "partition" as const, positions }] as const;
+    const material = cutMaterial[id]!;
+    return [id, { ...base(id), type: "partition" as const, material, positions }] as const;
   });
   const partitionOf = new Map(
     partitions.flatMap(([id, partition]) =>
@@ -418,7 +421,7 @@ export function toDesign(
       out.trajectories[id] = { positions, pieceOf };
       out.labels.trajectories[id] = tensor.label;
     } else if (tensor.type === "partition") {
-      out.partitions[id] = { positions: tensor.positions };
+      out.partitions[id] = { material: tensor.material, positions: tensor.positions };
       out.labels.partitions[id] = tensor.label;
     } else if (tensor.type === "panel") {
       out.panels[id] = { anchor: tensor.anchor, arms: tensor.arms };
