@@ -597,3 +597,6 @@ export function designTensorRows(
     };
   });
 }
+
+// the SDK groups a design's tensors into analyses; the viewer only renders them
+export * from "./analyses";

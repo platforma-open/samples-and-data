@@ -759,7 +759,7 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 
 .main {
   --motion: 150ms ease-out;
-  /* a starting width for the comparisons table; the panel's edge drags it wider */
+  /* a starting width for the analyses table; the panel's edge drags it wider */
   --sidebar-width: 460px;
   --strip-width: 36px;
 

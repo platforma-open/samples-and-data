@@ -1,0 +1,85 @@
+// Two arms off one library are one analysis, not two trajectories that happen to look alike:
+// the SDK groups a panel with the trajectories through its arms, and names the column that
+// tells those arms apart. The viewer only renders that.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test } from "vitest";
+import type { DesignDraft } from "../args";
+import { emptyDraft } from "../args";
+import { designAnalysisRows } from "./analyses";
+import type { DesignSource } from "./index";
+import { deriveDesign, designTensorRows } from "./index";
+
+type Study = {
+  slug: string;
+  materials: Record<string, { from?: DesignDraft["materials"][number]["from"] }>;
+  columns: string[];
+  table: Record<string, Record<string, string>>;
+};
+const studies: Study[] = JSON.parse(
+  readFileSync(join(import.meta.dirname, "synthetic-studies.json"), "utf8"),
+);
+
+function analysesOf(slug: string) {
+  const study = studies.find((one) => one.slug === slug)!;
+  const sampleIds = Object.keys(study.table) as DesignSource["sampleIds"];
+  const draft: DesignDraft = {
+    ...emptyDraft(),
+    materials: Object.entries(study.materials).map(([id, material]) => ({
+      id,
+      sequenced: id in study.table,
+      ...(material.from !== undefined && { from: material.from }),
+    })) as DesignDraft["materials"],
+  };
+  const source: DesignSource = {
+    sampleIds,
+    sampleLabels: Object.fromEntries(sampleIds.map((id) => [id, id])),
+    metadata: study.columns.map((column) => ({
+      id: column,
+      label: column,
+      global: false,
+      valueType: "String" as const,
+      data: Object.fromEntries(sampleIds.map((id) => [id, study.table[id]![column]!])),
+    })),
+    datasets: [],
+  };
+  const derived = deriveDesign(draft, source);
+  return designAnalysisRows(derived, designTensorRows(derived, source.sampleLabels));
+}
+
+test("a panel and the trajectories through its arms are one analysis, named by the arm column", () => {
+  const analyses = analysesOf("synthetic-02-two-targets-one-control");
+  expect(analyses).toHaveLength(1);
+  const [analysis] = analyses;
+  // the line reads as the trajectory it is, not as the panel the arms hang off
+  expect(analysis!.lead.type).toBe("trajectory");
+  expect(analysis!.factors).toEqual(["target"]);
+  // the panel comes first, so the arm with no trajectory of its own is still listed
+  expect(analysis!.rows.map((row) => row.type)).toEqual(["panel", "trajectory", "trajectory"]);
+  // a panel carries the arm column as its axis, not as a value of its own, and names its arms there
+  expect(analysis!.rows.map((row) => row.factorValues)).toEqual(["", "A", "B"]);
+  expect(analysis!.rows[0]!.groups.map((group) => group.name)).toEqual(["A", "B", "Control"]);
+});
+
+test("names every column the arms differ by", () => {
+  const [analysis] = analysesOf("synthetic-06-confounded-arms");
+  expect(analysis!.factors).toEqual(["generation", "chemistry"]);
+});
+
+test("a tensor no panel covers is an analysis of its own", () => {
+  const analyses = analysesOf("synthetic-03-bins-by-concentration");
+  expect(analyses.map((one) => one.lead.type)).toEqual([
+    "panel",
+    "partition",
+    "partition",
+    "partition",
+    "partition",
+  ]);
+  // one member has nothing to tell apart
+  expect(analyses.every((one) => one.factors.length === 0)).toBe(true);
+});
+
+test("holds a recurrence, which a design has at most one of", () => {
+  const analyses = analysesOf("synthetic-04-in-vivo-cohorts");
+  expect(analyses.map((one) => one.lead.type)).toEqual(["recurrence"]);
+});

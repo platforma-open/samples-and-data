@@ -1,14 +1,16 @@
 <script lang="ts" setup>
 import type {
   DerivedDesign,
+  DesignAnalysis,
   TensorRow,
 } from "@platforma-open/milaboratories.samples-and-data.model";
-import { designTensorRows } from "@platforma-open/milaboratories.samples-and-data.model";
+import {
+  designAnalysisRows,
+  designTensorRows,
+} from "@platforma-open/milaboratories.samples-and-data.model";
 import { PlBtnGhost } from "@platforma-sdk/ui-vue";
 import { computed, ref, shallowRef, useCssModule } from "vue";
 import { countOf } from "../string_utils";
-import type { ComparisonSection } from "./comparisons";
-import { comparisonSections } from "./comparisons";
 
 const props = defineProps<{
   derived: DerivedDesign | undefined;
@@ -30,13 +32,19 @@ const rows = computed<TensorRow[]>(() =>
   props.derived === undefined ? [] : designTensorRows(props.derived, props.sampleLabels),
 );
 
-const sections = computed(() => comparisonSections(rows.value));
+// the SDK groups the tensors into the analyses a block runs; nothing here regroups them
+const sections = computed<DesignAnalysis[]>(() =>
+  props.derived === undefined ? [] : designAnalysisRows(props.derived, rows.value),
+);
 
-/** `2 trajectories, 1 panel`: what the design holds, in the order the types are listed. */
+/** `2 trajectories, 1 panel`: what the list holds, in the order the types are listed. */
 const counts = computed(() => {
   const order: TensorRow["type"][] = ["trajectory", "panel", "partition", "recurrence"];
   return order
-    .map((type) => [type, rows.value.filter((row) => row.type === type).length] as const)
+    .map(
+      (type) =>
+        [type, sections.value.filter((section) => section.lead.type === type).length] as const,
+    )
     .filter(([, count]) => count > 0)
     .map(([type, count]) => countOf(count, type))
     .join(", ");
@@ -71,7 +79,7 @@ function toggle(key: string) {
   open.value = next;
 }
 
-const membersOf = (section: ComparisonSection) => section.rows.flatMap((row) => row.members);
+const membersOf = (section: DesignAnalysis) => section.rows.flatMap((row) => row.members);
 const marked = (members: string[]) => members.some((id) => props.selected.has(id));
 
 const dragging = shallowRef<{ tensor: string; from: number }>();
@@ -114,8 +122,8 @@ function drop(row: TensorRow, to: number) {
     <PlBtnGhost
       icon="expand-left"
       size="small"
-      title="Show comparisons"
-      aria-label="Show comparisons"
+      title="Show analyses"
+      aria-label="Show analyses"
       aria-expanded="false"
       @click="emit('toggle')"
     />
@@ -130,20 +138,20 @@ function drop(row: TensorRow, to: number) {
       @pointerdown="startResize"
     />
     <header :class="styles.header">
-      <h2 :class="styles.name">Comparisons</h2>
+      <h2 :class="styles.name">Analyses</h2>
       <span :class="styles.note">{{ counts }}</span>
       <PlBtnGhost
         icon="expand-right"
         size="small"
-        title="Hide comparisons"
-        aria-label="Hide comparisons"
+        title="Hide analyses"
+        aria-label="Hide analyses"
         aria-expanded="true"
         @click="emit('toggle')"
       />
     </header>
     <div :class="styles.body">
       <p v-if="props.error !== undefined" :class="styles.error" :data-error="props.error">
-        No comparisons: this drawing is not a valid design.
+        No analyses: this drawing is not a valid design.
       </p>
       <p v-else-if="sections.length === 0" :class="styles.empty">No samples in this dataset.</p>
       <ol v-else :class="styles.list">
@@ -158,20 +166,11 @@ function drop(row: TensorRow, to: number) {
             <span :class="styles.kind">
               {{ open.has(section.key) ? "▾" : "▸" }}
               <!-- the kind, never the id: an id is built from the materials and reads as a
-                   sample id, which names nothing to a reader. The columns beside this one say
-                   which comparison it is. -->
-              {{
-                section.rows.length > 1
-                  ? countOf(section.rows.length, section.lead.type)
-                  : section.lead.type
-              }}
+                   sample id, which names nothing to a reader. One analysis is one line however
+                   many tensors it holds; the columns beside this one say which analysis it is. -->
+              {{ section.lead.type }}
             </span>
-            <span :class="styles.summary">
-              <span v-if="section.arms.length > 0" :class="styles.chip">{{
-                section.arms.join(" · ")
-              }}</span>
-              {{ summary(section.lead) }}
-            </span>
+            <span :class="styles.summary">{{ summary(section.lead) }}</span>
             <span :class="styles.under">
               <span :class="styles.note">{{ section.lead.by || "no axis" }}</span>
               <span :class="styles.note">
@@ -299,7 +298,7 @@ function drop(row: TensorRow, to: number) {
   grid-row: span 2;
 }
 
-/* a collapsed comparison stays on one line however long its labels are */
+/* a collapsed analysis stays on one line however long its labels are */
 .row > span {
   overflow: hidden;
   text-overflow: ellipsis;
