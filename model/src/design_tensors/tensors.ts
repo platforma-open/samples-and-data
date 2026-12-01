@@ -119,6 +119,7 @@ export function inferTensors(graph: Graph): Tensors & { sources: TensorSources }
 
   function step_above(start: string): { above: string[]; piece: boolean } | null {
     let current = start;
+    let exit: string | undefined;
     while (true) {
       // every parent of a merge shares one `from`, so the first parent's edge is the merge's edge
       if (
@@ -132,8 +133,11 @@ export function inferTensors(graph: Graph): Tensors & { sources: TensorSources }
         return null;
       }
       // a portion edge stays inside start's own class, so keep walking until we leave it
-      if (class_of[parent]! !== class_of[start]! && sequenced_in(class_of[parent]!).length > 0) {
-        return { above: class_of[parent]!, piece: is_piece(start) };
+      if (class_of[parent]! !== class_of[start]!) {
+        exit ??= current;
+        if (sequenced_in(class_of[parent]!).length > 0) {
+          return { above: class_of[parent]!, piece: is_piece(exit) };
+        }
       }
       current = parent;
     }

@@ -168,6 +168,18 @@ describe("what an edge does to a trajectory", () => {
     expect(paths({ of: "A", part: "slice" })).toEqual([[["A"], ["B"]]]);
   });
 
+  test("a piece taken on through a portion stays a piece, not a step", () => {
+    const materials = [
+      sample("m"),
+      node("n", { of: "m", part: "slice" }),
+      sample("m1", { of: "n", part: "portion" }),
+      sample("m2", { of: "m", part: "slice" }),
+    ];
+    const design = derived(materials, samplesOf(materials));
+    expect(design.trajectories).toEqual({});
+    expect(design.partitions["partition:m"]!.positions).toEqual([["m1"], ["m2"]]);
+  });
+
   test("a merge does not depend on the order of its parents", () => {
     const merged = (of: string[]) => {
       const materials = [
