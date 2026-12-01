@@ -44,7 +44,7 @@ import ToolButtons from "../design-canvas/ToolButtons.vue";
 import type { MetaPair } from "../design-canvas/details";
 import { detailsKey, distinctPairs, shownPairs } from "../design-canvas/details";
 import { search } from "../design-canvas/search";
-import { tools } from "../design-canvas/tools";
+import { onMac, tools } from "../design-canvas/tools";
 import { useDesignState } from "../design-canvas/useDesignState";
 import WizardPanel from "../design-wizard/WizardPanel.vue";
 import { suggestedAnswers, wizardDraft } from "../design-wizard/draft";
@@ -58,7 +58,7 @@ const index = computed(() =>
   (app.model.data.designs ?? []).findIndex((design) => design.id === designId),
 );
 const design = useDesignState(designId);
-const shortcuts = navigator.userAgent.includes("Mac")
+const shortcuts = onMac
   ? { undo: "⌘Z", redo: "⇧⌘Z", find: "⌘F" }
   : { undo: "Ctrl+Z", redo: "Ctrl+Shift+Z", find: "Ctrl+F" };
 const fitMargin = 24;
@@ -736,8 +736,11 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 
 .dataset {
   inline-size: 220px;
-  min-inline-size: 0;
   margin-inline-start: 8px;
+
+  @media (width < 1100px) {
+    inline-size: 160px;
+  }
 }
 
 .warning {

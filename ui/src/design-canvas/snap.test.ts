@@ -172,6 +172,7 @@ describe("spread", () => {
     const boxes = [box(400, 5), box(0, 0), box(150, 10, 60)];
     const lineup = lineupOf(boxes)!;
     expect(lineupGaps(boxes, lineup).map((gap) => gap.to - gap.from)).toEqual([50, 190]);
+    expect(lineupGaps(boxes, lineup).map((gap) => gap.overlapEnd)).toEqual([40, 45]);
     expect(spread(boxes, lineup, 20)).toEqual([
       { x: 200, y: 5 },
       { x: 0, y: 0 },

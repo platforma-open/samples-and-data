@@ -1,16 +1,16 @@
 <script lang="ts" setup>
 import type { ViewportTransform } from "@vue-flow/core";
 import { computed, useCssModule } from "vue";
-import type { Gap, Guide } from "./snap";
+import type { Gap, Guide, LineupGap } from "./snap";
 
-const handle = { length: 16, width: 4, reach: 8 };
+const handle = { length: 16, width: 4, hit: 12, inset: 2 };
 const tick = 4;
 const labelOffset = 6;
 
 const props = defineProps<{
   guides: Guide[];
   gaps: Gap[];
-  handles: Gap[];
+  handles: LineupGap[];
   viewport: ViewportTransform;
 }>();
 const emit = defineEmits<{ grab: [index: number, event: PointerEvent] }>();
@@ -57,17 +57,21 @@ const gapMarks = computed(() =>
 
 const handleBoxes = computed(() =>
   props.handles.map((gap) => {
-    const middle = toScreen(gap.axis, (gap.from + gap.to) / 2, gap.at);
-    const [width, height] =
-      gap.axis === "x" ? [handle.width, handle.length] : [handle.length, handle.width];
-    const bar = { x: middle.x - width / 2, y: middle.y - height / 2, width, height };
+    const end = toScreen(gap.axis, (gap.from + gap.to) / 2, gap.overlapEnd);
+    const start = handle.inset + handle.length;
+    if (gap.axis === "x") {
+      const top = end.y - start;
+      return {
+        axis: gap.axis,
+        bar: { x: end.x - handle.width / 2, y: top, width: handle.width, height: handle.length },
+        hit: { x: end.x - handle.hit / 2, y: top, width: handle.hit, height: handle.length },
+      };
+    }
+    const left = end.x - start;
     return {
       axis: gap.axis,
-      bar,
-      hit:
-        gap.axis === "x"
-          ? { ...bar, y: bar.y - handle.reach, height: height + 2 * handle.reach }
-          : { ...bar, x: bar.x - handle.reach, width: width + 2 * handle.reach },
+      bar: { x: left, y: end.y - handle.width / 2, width: handle.length, height: handle.width },
+      hit: { x: left, y: end.y - handle.hit / 2, width: handle.length, height: handle.hit },
     };
   }),
 );

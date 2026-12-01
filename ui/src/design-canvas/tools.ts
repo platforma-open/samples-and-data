@@ -1,5 +1,8 @@
 import type { Tool } from "./DesignCanvas.vue";
 
+/** Whether the app runs on macOS, where Cmd takes the place of Ctrl. */
+export const onMac = navigator.userAgent.includes("Mac");
+
 /** Each tool's name, key and one-sentence description, in panel order. */
 export const tools: { tool: Tool; name: string; key: string; description: string }[] = [
   { tool: "pointer", name: "Pointer", key: "v", description: "Select and move." },

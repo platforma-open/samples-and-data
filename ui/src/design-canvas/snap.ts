@@ -255,8 +255,11 @@ export function lineupOf(boxes: Box[]): Lineup | undefined {
   );
 }
 
+/** A gap between lineup neighbors, with where their overlap across the lineup ends. */
+export type LineupGap = Gap & { overlapEnd: number };
+
 /** The gaps between neighbors in a lineup, in order. */
-export function lineupGaps(boxes: Box[], { axis, order }: Lineup): Gap[] {
+export function lineupGaps(boxes: Box[], { axis, order }: Lineup): LineupGap[] {
   return order.slice(1).map((index, rank) => {
     const previous = boxes[order[rank]!]!;
     const next = boxes[index]!;
@@ -265,6 +268,7 @@ export function lineupGaps(boxes: Box[], { axis, order }: Lineup): Gap[] {
       from: endOf(previous, axis),
       to: next[axis],
       at: middle(previous, next, across[axis]),
+      overlapEnd: Math.min(endOf(previous, across[axis]), endOf(next, across[axis])),
     };
   });
 }

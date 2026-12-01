@@ -20,6 +20,13 @@ export function nodeBox(
 /** A box of zero size at a point, so a free pointer can stand in for a node. */
 export const pointBox = (point: Point): Box => ({ ...point, width: 0, height: 0 });
 
+/** Whether a point lies in a box, edges included. */
+export const contains = (box: Box, point: Point) =>
+  point.x >= box.x &&
+  point.x <= box.x + box.width &&
+  point.y >= box.y &&
+  point.y <= box.y + box.height;
+
 /** A side of a box. */
 export type Side = "left" | "right" | "top" | "bottom";
 
