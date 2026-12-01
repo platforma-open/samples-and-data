@@ -309,7 +309,7 @@ describe("edits", () => {
       },
     );
 
-    test("drops the panel when an aliquot with its own cut gets a node above it (open decision)", () => {
+    test("drops the panel when an aliquot with its own cut gets a node above it", () => {
       const panel = drawAll(withNode, [
         { parent: "S", child: "A", kind: "slice" },
         { parent: "S", child: "B", kind: "slice" },
