@@ -98,9 +98,9 @@ type Materials = StudySpec["materials"];
 
 /**
  * While the wizard builds, a slice also records which separation of its parent it came
- * out of, because one table column can cut a parent several ways. `oneCutPerParent` turns
- * every separation past the first into a portion node, which is how a design records it,
- * and the name is gone before anything outside this file sees the spec.
+ * out of, because one table column can cut a parent several ways. When a parent is cut more
+ * than one way, `oneCutPerParent` puts each separation under its own portion node, which is
+ * how a design records it, and the name is gone before anything outside this file sees the spec.
  */
 type From = NonNullable<Materials[string]["from"]> & { split?: string };
 type Building = Record<string, { from?: From; meta?: Materials[string]["meta"] }>;
@@ -113,14 +113,19 @@ export interface Trace {
   readonly ties: Map<string, string[]>;
 }
 
-/** The design the answers describe, one cut per parent: further cuts go under aliquots. */
+/** The design the answers describe, one cut per parent: a parent cut several ways gets an aliquot per cut. */
 export function buildDesign(table: Table, config: ConfigB, trace?: Trace): StudySpec {
   const spec = buildB(table, config, trace);
   return { ...spec, materials: oneCutPerParent(spec.materials) };
 }
 
 function oneCutPerParent(materials: Building): Materials {
-  const firstSplit = new Map<string, string | undefined>();
+  const splits = new Map<string, Set<string | undefined>>();
+  for (const { from } of Object.values(materials)) {
+    if (from?.part === "slice" && !Array.isArray(from.of)) {
+      splits.set(from.of, (splits.get(from.of) ?? new Set()).add(from.split));
+    }
+  }
   const aliquots = new Set<string>();
   return Object.fromEntries(
     Object.entries(materials).flatMap(([id, material]): [string, Materials[string]][] => {
@@ -135,8 +140,7 @@ function oneCutPerParent(materials: Building): Materials {
         return [[id, { ...material, from }]];
       }
       const parent = from.of;
-      if (!firstSplit.has(parent)) firstSplit.set(parent, split);
-      if (firstSplit.get(parent) === split) {
+      if (splits.get(parent)!.size === 1) {
         return [[id, { ...material, from }]];
       }
       const aliquot = `${parent}~${split}`;

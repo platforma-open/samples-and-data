@@ -172,9 +172,15 @@
     "designs": {
       "suggested": {
         "~START#1": {},
-        "A_R1": {
+        "~START#1~~START#1|round=1|target=A": {
           "from": {
             "of": "~START#1",
+            "part": "portion"
+          }
+        },
+        "A_R1": {
+          "from": {
+            "of": "~START#1~~START#1|round=1|target=A",
             "part": "slice"
           },
           "meta": {
@@ -237,9 +243,15 @@
       },
       "answered": {
         "~START#1": {},
-        "A_R1": {
+        "~START#1~~START#1|round=1|target=A": {
           "from": {
             "of": "~START#1",
+            "part": "portion"
+          }
+        },
+        "A_R1": {
+          "from": {
+            "of": "~START#1~~START#1|round=1|target=A",
             "part": "slice"
           },
           "meta": {
@@ -449,9 +461,15 @@
     "designs": {
       "suggested": {
         "~START#1": {},
-        "s001_b1": {
+        "~START#1~~START#1||conc_nM=0.1": {
           "from": {
             "of": "~START#1",
+            "part": "portion"
+          }
+        },
+        "s001_b1": {
+          "from": {
+            "of": "~START#1~~START#1||conc_nM=0.1",
             "part": "slice"
           },
           "meta": {
@@ -461,7 +479,7 @@
         },
         "s001_b2": {
           "from": {
-            "of": "~START#1",
+            "of": "~START#1~~START#1||conc_nM=0.1",
             "part": "slice"
           },
           "meta": {
@@ -471,7 +489,7 @@
         },
         "s001_b3": {
           "from": {
-            "of": "~START#1",
+            "of": "~START#1~~START#1||conc_nM=0.1",
             "part": "slice"
           },
           "meta": {
@@ -481,7 +499,7 @@
         },
         "s001_b4": {
           "from": {
-            "of": "~START#1",
+            "of": "~START#1~~START#1||conc_nM=0.1",
             "part": "slice"
           },
           "meta": {
@@ -630,9 +648,15 @@
       },
       "answered": {
         "~START#1": {},
-        "s001_b1": {
+        "~START#1~~START#1||conc_nM=0.1": {
           "from": {
             "of": "~START#1",
+            "part": "portion"
+          }
+        },
+        "s001_b1": {
+          "from": {
+            "of": "~START#1~~START#1||conc_nM=0.1",
             "part": "slice"
           },
           "meta": {
@@ -642,7 +666,7 @@
         },
         "s001_b2": {
           "from": {
-            "of": "~START#1",
+            "of": "~START#1~~START#1||conc_nM=0.1",
             "part": "slice"
           },
           "meta": {
@@ -652,7 +676,7 @@
         },
         "s001_b3": {
           "from": {
-            "of": "~START#1",
+            "of": "~START#1~~START#1||conc_nM=0.1",
             "part": "slice"
           },
           "meta": {
@@ -662,7 +686,7 @@
         },
         "s001_b4": {
           "from": {
-            "of": "~START#1",
+            "of": "~START#1~~START#1||conc_nM=0.1",
             "part": "slice"
           },
           "meta": {
@@ -1038,9 +1062,15 @@
             "round": "1"
           }
         },
-        "dep": {
+        "R1~R1|round=2|": {
           "from": {
             "of": "R1",
+            "part": "portion"
+          }
+        },
+        "dep": {
+          "from": {
+            "of": "R1~R1|round=2|",
             "part": "slice"
           },
           "meta": {
@@ -1050,7 +1080,7 @@
         },
         "str": {
           "from": {
-            "of": "R1",
+            "of": "R1~R1|round=2|",
             "part": "slice"
           },
           "meta": {
@@ -1144,9 +1174,15 @@
     "designs": {
       "suggested": {
         "~START#1": {},
-        "V2_R1": {
+        "~START#1~~START#1|round=1|": {
           "from": {
             "of": "~START#1",
+            "part": "portion"
+          }
+        },
+        "V2_R1": {
+          "from": {
+            "of": "~START#1~~START#1|round=1|",
             "part": "slice"
           },
           "meta": {
@@ -1209,9 +1245,15 @@
       },
       "answered": {
         "~START#1": {},
-        "V2_R1": {
+        "~START#1~~START#1|round=1|generation=V2,chemistry=epPCR": {
           "from": {
             "of": "~START#1",
+            "part": "portion"
+          }
+        },
+        "V2_R1": {
+          "from": {
+            "of": "~START#1~~START#1|round=1|generation=V2,chemistry=epPCR",
             "part": "slice"
           },
           "meta": {
@@ -1437,9 +1479,15 @@
             "round": "0"
           }
         },
-        "A_R1": {
+        "LIB~LIB|round=1|antigen=PSMA,conc_nM=5": {
           "from": {
             "of": "LIB",
+            "part": "portion"
+          }
+        },
+        "A_R1": {
+          "from": {
+            "of": "LIB~LIB|round=1|antigen=PSMA,conc_nM=5",
             "part": "slice"
           },
           "meta": {
@@ -1612,9 +1660,15 @@
             "round": "0"
           }
         },
-        "A_R1": {
+        "LIB~LIB|round=1|antigen=PSMA,conc_nM=5": {
           "from": {
             "of": "LIB",
+            "part": "portion"
+          }
+        },
+        "A_R1": {
+          "from": {
+            "of": "LIB~LIB|round=1|antigen=PSMA,conc_nM=5",
             "part": "slice"
           },
           "meta": {
@@ -1756,9 +1810,15 @@
             "conc_nM": "1"
           }
         },
-        "A_edge": {
+        "A_R4~A_R4|round=5|conc_nM=250,gate=edge": {
           "from": {
             "of": "A_R4",
+            "part": "portion"
+          }
+        },
+        "A_edge": {
+          "from": {
+            "of": "A_R4~A_R4|round=5|conc_nM=250,gate=edge",
             "part": "slice"
           },
           "meta": {
@@ -2129,9 +2189,15 @@
             "bin": "B1"
           }
         },
-        "c1_B1": {
+        "exp_B1~exp_B1||antigen_conc_M=1e-5": {
           "from": {
             "of": "exp_B1",
+            "part": "portion"
+          }
+        },
+        "c1_B1": {
+          "from": {
+            "of": "exp_B1~exp_B1||antigen_conc_M=1e-5",
             "part": "slice"
           },
           "meta": {
@@ -2149,9 +2215,15 @@
             "bin": "B2"
           }
         },
-        "c1_B2": {
+        "exp_B2~exp_B2||antigen_conc_M=1e-5": {
           "from": {
             "of": "exp_B2",
+            "part": "portion"
+          }
+        },
+        "c1_B2": {
+          "from": {
+            "of": "exp_B2~exp_B2||antigen_conc_M=1e-5",
             "part": "slice"
           },
           "meta": {
@@ -2169,9 +2241,15 @@
             "bin": "B3"
           }
         },
-        "c1_B3": {
+        "exp_B3~exp_B3||antigen_conc_M=1e-5": {
           "from": {
             "of": "exp_B3",
+            "part": "portion"
+          }
+        },
+        "c1_B3": {
+          "from": {
+            "of": "exp_B3~exp_B3||antigen_conc_M=1e-5",
             "part": "slice"
           },
           "meta": {
@@ -2189,9 +2267,15 @@
             "bin": "B4"
           }
         },
-        "c1_B4": {
+        "exp_B4~exp_B4||antigen_conc_M=1e-5": {
           "from": {
             "of": "exp_B4",
+            "part": "portion"
+          }
+        },
+        "c1_B4": {
+          "from": {
+            "of": "exp_B4~exp_B4||antigen_conc_M=1e-5",
             "part": "slice"
           },
           "meta": {
@@ -2426,9 +2510,15 @@
       },
       "answered": {
         "~START#1": {},
-        "c1_B1": {
+        "~START#1~~START#1||antigen_conc_M=1e-5": {
           "from": {
             "of": "~START#1",
+            "part": "portion"
+          }
+        },
+        "c1_B1": {
+          "from": {
+            "of": "~START#1~~START#1||antigen_conc_M=1e-5",
             "part": "slice"
           },
           "meta": {
@@ -2438,7 +2528,7 @@
         },
         "c1_B2": {
           "from": {
-            "of": "~START#1",
+            "of": "~START#1~~START#1||antigen_conc_M=1e-5",
             "part": "slice"
           },
           "meta": {
@@ -2448,7 +2538,7 @@
         },
         "c1_B3": {
           "from": {
-            "of": "~START#1",
+            "of": "~START#1~~START#1||antigen_conc_M=1e-5",
             "part": "slice"
           },
           "meta": {
@@ -2458,7 +2548,7 @@
         },
         "c1_B4": {
           "from": {
-            "of": "~START#1",
+            "of": "~START#1~~START#1||antigen_conc_M=1e-5",
             "part": "slice"
           },
           "meta": {
@@ -2964,9 +3054,15 @@
             "bin": "B4"
           }
         },
-        "c2_B1": {
+        "c1_B1~c1_B1||antigen_conc_nM=2.5": {
           "from": {
             "of": "c1_B1",
+            "part": "portion"
+          }
+        },
+        "c2_B1": {
+          "from": {
+            "of": "c1_B1~c1_B1||antigen_conc_nM=2.5",
             "part": "slice"
           },
           "meta": {
@@ -2976,9 +3072,15 @@
             "bin": "B1"
           }
         },
-        "c2_B2": {
+        "c1_B2~c1_B2||antigen_conc_nM=2.5": {
           "from": {
             "of": "c1_B2",
+            "part": "portion"
+          }
+        },
+        "c2_B2": {
+          "from": {
+            "of": "c1_B2~c1_B2||antigen_conc_nM=2.5",
             "part": "slice"
           },
           "meta": {
@@ -2988,9 +3090,15 @@
             "bin": "B2"
           }
         },
-        "c2_B3": {
+        "c1_B3~c1_B3||antigen_conc_nM=2.5": {
           "from": {
             "of": "c1_B3",
+            "part": "portion"
+          }
+        },
+        "c2_B3": {
+          "from": {
+            "of": "c1_B3~c1_B3||antigen_conc_nM=2.5",
             "part": "slice"
           },
           "meta": {
@@ -3000,9 +3108,15 @@
             "bin": "B3"
           }
         },
-        "c2_B4": {
+        "c1_B4~c1_B4||antigen_conc_nM=2.5": {
           "from": {
             "of": "c1_B4",
+            "part": "portion"
+          }
+        },
+        "c2_B4": {
+          "from": {
+            "of": "c1_B4~c1_B4||antigen_conc_nM=2.5",
             "part": "slice"
           },
           "meta": {
@@ -3187,9 +3301,15 @@
             "part": "remade"
           }
         },
-        "c1_B1": {
+        "~stage=2#2~~stage=2#2||antigen_conc_nM=0": {
           "from": {
             "of": "~stage=2#2",
+            "part": "portion"
+          }
+        },
+        "c1_B1": {
+          "from": {
+            "of": "~stage=2#2~~stage=2#2||antigen_conc_nM=0",
             "part": "slice"
           },
           "meta": {
@@ -3201,7 +3321,7 @@
         },
         "c1_B2": {
           "from": {
-            "of": "~stage=2#2",
+            "of": "~stage=2#2~~stage=2#2||antigen_conc_nM=0",
             "part": "slice"
           },
           "meta": {
@@ -3213,7 +3333,7 @@
         },
         "c1_B3": {
           "from": {
-            "of": "~stage=2#2",
+            "of": "~stage=2#2~~stage=2#2||antigen_conc_nM=0",
             "part": "slice"
           },
           "meta": {
@@ -3225,7 +3345,7 @@
         },
         "c1_B4": {
           "from": {
-            "of": "~stage=2#2",
+            "of": "~stage=2#2~~stage=2#2||antigen_conc_nM=0",
             "part": "slice"
           },
           "meta": {
