@@ -8,8 +8,8 @@ import studies from "../design-wizard/synthetic-studies.json";
 import type { Table } from "../design-wizard/table";
 import { arrowsOf } from "./arrows";
 import type { Box, Point } from "./geometry";
-import { curve, linkEnds, pointAt } from "./geometry";
-import { layered } from "./layered";
+import { arrowRoom, curve, linkEnds, pointAt } from "./geometry";
+import { cleanedUp, layered, roomBetween } from "./layered";
 import { nodeSize, syncSamples } from "./sync";
 
 const sample = (id: string, of?: string | string[]): DesignMaterial => ({
@@ -243,6 +243,83 @@ describe("layered", () => {
     );
     expect(overlaps(draft.layout)).toBe(false);
     expect(crossings(draft)).toEqual(skipping);
+  });
+});
+
+describe("cleanedUp", () => {
+  const materials = [sample("root"), sample("a", "root"), sample("b", "root"), sample("c", "a")];
+  const scattered = [
+    { id: "c", x: 900, y: 40 },
+    { id: "loose2", x: 50, y: 700 },
+    { id: "b", x: 300, y: 500 },
+    { id: "root", x: 120, y: 300 },
+    { id: "loose1", x: 600, y: 650 },
+    { id: "a", x: 400, y: 100 },
+  ];
+
+  test("lays out by lineage from the drawing's corner, keeps the top-to-bottom order and the layout order", () => {
+    const layout = cleanedUp({ materials, layout: scattered });
+    const at = new Map(layout.map((place) => [place.id, place]));
+    expect(layout.map((place) => place.id)).toEqual(scattered.map((place) => place.id));
+    expect(overlaps(layout)).toBe(false);
+    expect(crossings({ materials, layout })).toEqual([]);
+    expect(at.get("root")).toMatchObject({
+      x: 50,
+      y: at.get("a")!.y + (at.get("b")!.y - at.get("a")!.y) / 2,
+    });
+    expect(at.get("a")!.y).toBeLessThan(at.get("b")!.y);
+    expect(Math.min(...layout.map((place) => place.y))).toBe(40);
+  });
+
+  test("puts unconnected samples in a grid below, in reading order", () => {
+    const at = new Map(
+      cleanedUp({ materials, layout: scattered }).map((place) => [place.id, place]),
+    );
+    const lowest = Math.max(...["root", "a", "b", "c"].map((id) => at.get(id)!.y));
+    expect(at.get("loose1")!.y).toBeGreaterThan(lowest);
+    expect(at.get("loose1")!.y).toBe(at.get("loose2")!.y);
+    expect(at.get("loose1")!.x).toBeLessThan(at.get("loose2")!.x);
+  });
+
+  test("is stable: a second clean-up moves nothing", () => {
+    const once = cleanedUp({ materials, layout: scattered });
+    expect(cleanedUp({ materials, layout: once })).toEqual(once);
+  });
+});
+
+describe("roomBetween", () => {
+  const row = [
+    { id: "p", x: 0, y: 0 },
+    { id: "q", x: nodeSize.width + 100, y: 0 },
+    { id: "beyond", x: 2 * nodeSize.width + 200, y: 200 },
+    { id: "above", x: 0, y: -200 },
+  ];
+
+  test("pushes the child and everything beyond it away until the node and two arrows fit", () => {
+    const { layout, at } = roomBetween(row, "p", "q");
+    const left = new Map(layout.map((place) => [place.id, place.x]));
+    const shift = nodeSize.width + 2 * arrowRoom - 100;
+    expect(left.get("q")).toBe(row[1]!.x + shift);
+    expect(left.get("beyond")).toBe(row[2]!.x + shift);
+    expect(left.get("above")).toBe(0);
+    expect(left.get("p")).toBe(0);
+    expect(at).toEqual({ x: nodeSize.width + arrowRoom, y: 0 });
+    expect(overlaps([...layout, { id: "new", ...at }])).toBe(false);
+  });
+
+  test("moves nothing when the gap already fits, and centers the node in it", () => {
+    const wide = row.map((place) => (place.id === "q" ? { ...place, x: 1000 } : place));
+    const { layout, at } = roomBetween(wide, "p", "q");
+    expect(layout).toEqual(wide);
+    expect(at).toEqual({ x: 500, y: 0 });
+  });
+
+  test("works against the arrow direction too", () => {
+    const { layout, at } = roomBetween(row, "q", "p");
+    const left = new Map(layout.map((place) => [place.id, place.x]));
+    expect(left.get("q")).toBe(row[1]!.x);
+    expect(left.get("p")! + nodeSize.width + arrowRoom).toBe(at.x);
+    expect(overlaps([...layout, { id: "new", ...at }])).toBe(false);
   });
 });
 

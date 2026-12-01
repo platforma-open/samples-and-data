@@ -3,8 +3,9 @@ import type {
   DesignPlace,
 } from "@platforma-open/milaboratories.samples-and-data.model";
 import { arrowsOf, parentsOf } from "./arrows";
-import { arrowRoom } from "./geometry";
-import { nodeSize } from "./sync";
+import type { Point } from "./geometry";
+import { arrowRoom, facingSides } from "./geometry";
+import { gridBelow, nodeSize } from "./sync";
 
 const step = { x: nodeSize.width + arrowRoom * 1.5, y: nodeSize.height + 24 };
 
@@ -58,4 +59,62 @@ export function layered(ids: string[], draft: Pick<DesignDraft, "materials">): D
     place(id);
   }
   return ids.map((id) => ({ id, x: depthOf(id) * step.x, y: rows.get(id)! * step.y }));
+}
+
+/** Moves the child and the nodes beyond it until a node fits between `parent` and `child`, and returns that node's place. */
+export function roomBetween(
+  layout: DesignPlace[],
+  parent: string,
+  child: string,
+): { layout: DesignPlace[]; at: Point } {
+  const from = layout.find((place) => place.id === parent)!;
+  const to = layout.find((place) => place.id === child)!;
+  const box = (place: DesignPlace) => ({ ...place, ...nodeSize });
+  const [side] = facingSides(box(from), box(to));
+  const axis = side === "left" || side === "right" ? "x" : "y";
+  const size = axis === "x" ? nodeSize.width : nodeSize.height;
+  const away = to[axis] >= from[axis] ? 1 : -1;
+  const gap = away * (to[axis] - from[axis]) - size;
+  const shift = away * Math.max(0, size + 2 * arrowRoom - gap);
+  const moved = layout.map((place) =>
+    place.id !== parent && away * (place[axis] - to[axis]) >= 0
+      ? { ...place, [axis]: place[axis] + shift }
+      : place,
+  );
+  return {
+    layout: moved,
+    at: {
+      x: (from.x + to.x) / 2,
+      y: (from.y + to.y) / 2,
+      [axis]: (from[axis] + to[axis] + shift) / 2,
+    },
+  };
+}
+
+/** The drawing laid out again from its top-left corner, as the wizard lays out its drafts. */
+export function cleanedUp(draft: Pick<DesignDraft, "materials" | "layout">): DesignPlace[] {
+  const linked = new Set(arrowsOf(draft).flatMap((arrow) => [arrow.parent, arrow.child]));
+  const unsequenced = new Set(
+    draft.materials.filter((material) => !material.sequenced).map((material) => material.id),
+  );
+  const reading = draft.layout
+    .toSorted((upper, lower) => upper.y - lower.y || upper.x - lower.x)
+    .map((place) => place.id);
+  const kept = (id: string) => linked.has(id) || unsequenced.has(id);
+  const lineage = layered(reading.filter(kept), draft);
+  const loose = gridBelow(
+    lineage,
+    reading.filter((id) => !kept(id)),
+  );
+  const corner = {
+    x: Math.min(...draft.layout.map((place) => place.x)),
+    y: Math.min(...draft.layout.map((place) => place.y)),
+  };
+  const placed = new Map(
+    [...lineage, ...loose].map((place) => [
+      place.id,
+      { id: place.id, x: place.x + corner.x, y: place.y + corner.y },
+    ]),
+  );
+  return draft.layout.map((place) => placed.get(place.id)!);
 }

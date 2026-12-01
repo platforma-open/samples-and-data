@@ -9,11 +9,17 @@ export const nodeSize = { width: 160, height: 48 };
 const step = { x: nodeSize.width + 40, y: nodeSize.height + 40 };
 const gridAspect = 2;
 
-/** Grid places for `ids` in order, in rows below `top`. */
-export function gridPlaces(ids: string[], columns: number, top: number): DesignPlace[] {
+/** Grid places for `ids` in order, in rows below the lowest place of `layout`; wider than tall when the layout has places. */
+export function gridBelow(layout: DesignPlace[], ids: string[]): DesignPlace[] {
+  const top = layout.length === 0 ? 0 : Math.max(...layout.map((place) => place.y)) + step.y;
+  const left = layout.length === 0 ? 0 : Math.min(...layout.map((place) => place.x));
+  const columns = Math.max(
+    1,
+    Math.ceil(Math.sqrt(layout.length === 0 ? ids.length : ids.length * gridAspect)),
+  );
   return ids.map((id, index) => ({
     id,
-    x: (index % columns) * step.x,
+    x: left + (index % columns) * step.x,
     y: top + Math.floor(index / columns) * step.y,
   }));
 }
@@ -46,15 +52,10 @@ export function syncSamples(draft: DesignDraft, samples: string[]): DesignDraft 
     })
     .filter(needsEntry);
   const layout = draft.layout.filter((place) => alive(place.id));
-  const top = layout.length === 0 ? 0 : Math.max(...layout.map((place) => place.y)) + step.y;
-  const columns = Math.max(
-    1,
-    Math.ceil(Math.sqrt(layout.length === 0 ? added.length : added.length * gridAspect)),
-  );
   return {
     ...draft,
     materials,
-    layout: [...layout, ...gridPlaces(added, columns, top)],
+    layout: [...layout, ...gridBelow(layout, added)],
     pieceOrder: Object.fromEntries(
       Object.entries(draft.pieceOrder)
         .filter(([parent]) => alive(parent))

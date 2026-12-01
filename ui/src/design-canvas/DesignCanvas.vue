@@ -1,5 +1,8 @@
 <script lang="ts" setup>
-import type { DesignDraft } from "@platforma-open/milaboratories.samples-and-data.model";
+import type {
+  DesignDraft,
+  DesignPlace,
+} from "@platforma-open/milaboratories.samples-and-data.model";
 import type {
   Edge,
   EdgeMouseEvent,
@@ -56,10 +59,10 @@ import {
   facingSides,
   linkEnds,
   nodeBox,
-  pointAt,
   pointBox,
   sideEnd,
 } from "./geometry";
+import { cleanedUp, roomBetween } from "./layered";
 import type { Mark } from "./marks";
 import { marksKey } from "./marks";
 import type { MenuSection } from "./menus";
@@ -696,13 +699,49 @@ function arrangeSelected() {
     const place = places[index]!;
     return Math.hypot(place.x - box.x, place.y - box.y) >= leastMove;
   });
-  if (!moved) {
-    return;
+  if (moved) {
+    glide(move(props.draft, to), from, to);
   }
-  const draft = move(props.draft, to);
+}
+
+function glide(draft: DesignDraft, from: Map<string, Point>, to: Map<string, Point>) {
+  stopTidying();
   emit("change", draft);
   const stop = tween(from, to, placeNodes, () => (tidying.value = undefined));
   tidying.value = { stop, to, draft };
+}
+
+function shiftedPlaces(layout: DesignPlace[]) {
+  const before = new Map(props.draft.layout.map((place) => [place.id, place]));
+  return layout
+    .map((place) => {
+      const old = before.get(place.id);
+      if (old === undefined || Math.hypot(place.x - old.x, place.y - old.y) < leastMove) {
+        return undefined;
+      }
+      return { id: place.id, from: findNode(place.id)?.position ?? old, to: place };
+    })
+    .filter((shift) => shift !== undefined);
+}
+
+function glideTo(draft: DesignDraft) {
+  const shifted = shiftedPlaces(draft.layout);
+  if (shifted.length === 0) {
+    emit("change", draft);
+    return;
+  }
+  glide(
+    draft,
+    new Map(shifted.map(({ id, from }) => [id, { x: from.x, y: from.y }])),
+    new Map(shifted.map(({ id, to }) => [id, { x: to.x, y: to.y }])),
+  );
+}
+
+function cleanUp() {
+  const layout = cleanedUp(props.draft);
+  if (shiftedPlaces(layout).length > 0) {
+    glideTo({ ...props.draft, layout });
+  }
 }
 
 function onNodesChange(changes: NodeChange[]) {
@@ -805,6 +844,7 @@ function onPaneMenu(event: MouseEvent) {
               }),
             ),
         },
+        ...(props.draft.layout.length > 1 ? [{ text: "Clean up", run: cleanUp }] : []),
       ],
     },
   ]);
@@ -861,19 +901,13 @@ watch(
   },
 );
 
-function insertAt(arrow: Arrow, id: string) {
-  const placed = ends.value.get(id);
-  if (placed === undefined) {
-    return;
-  }
-  const middle = pointAt(curve(placed.from, placed.to), 0.5);
+function insertAt(arrow: Arrow) {
+  const room = roomBetween(props.draft.layout, arrow.parent, arrow.child);
   inserted.value = `node-${crypto.randomUUID()}`;
-  emit(
-    "change",
-    insertNode(props.draft, arrow, {
+  glideTo(
+    insertNode({ ...props.draft, layout: room.layout }, arrow, {
       id: inserted.value,
-      x: middle.x - nodeSize.width / 2,
-      y: middle.y - nodeSize.height / 2,
+      ...room.at,
     }),
   );
 }
@@ -889,7 +923,7 @@ function onEdgeMenu({ event, edge }: EdgeMouseEvent) {
     event,
     arrowMenu(arrow.kind, {
       reverse: () => apply(reverse(props.draft, arrow.parent, arrow.child), event),
-      insertNode: () => insertAt(arrow, edge.id),
+      insertNode: () => insertAt(arrow),
       setKind: (kind) => apply(setKind(props.draft, arrow.child, kind), event),
       remove: () => emit("change", disconnect(props.draft, arrow.parent, arrow.child)),
     }),
