@@ -26,6 +26,7 @@ import CanvasMenu from "./CanvasMenu.vue";
 import type { CanvasNodeData } from "./CanvasNode.vue";
 import CanvasNode from "./CanvasNode.vue";
 import SnapMarks from "./SnapMarks.vue";
+import { arrangeInGrid } from "./arrange";
 import type { Arrow, ArrowKind, Refusal } from "./arrows";
 import { arrowKey, arrowsOf, looseIds } from "./arrows";
 import { busyKey, namingKey } from "./details";
@@ -63,10 +64,11 @@ import type { Mark } from "./marks";
 import { marksKey } from "./marks";
 import type { MenuSection } from "./menus";
 import { arrowMenu } from "./menus";
-import type { Gap, Guide, Lineup, SnapTargets } from "./snap";
-import { boundsOf, lineupGaps, lineupOf, snap, snapTargets, spread } from "./snap";
+import type { Axis, Gap, Grid, Guide, SnapTargets } from "./snap";
+import { bandGap, boundsOf, gridGaps, gridOf, snap, snapTargets, spread } from "./snap";
 import { nodeSize } from "./sync";
 import { onMac } from "./tools";
+import { tween } from "./tween";
 
 /** The pointer, or an arrow kind to draw. */
 export type Tool = "pointer" | ArrowKind;
@@ -503,62 +505,83 @@ function onDragStop({ nodes: dragged }: NodeDragEvent) {
   }
 }
 
-const lineup = computed(() => {
+const tidying = shallowRef<{
+  stop: () => void;
+  to: Map<string, Point>;
+  draft: DesignDraft;
+}>();
+
+const selectionGrid = computed(() => {
   const selected = getSelectedNodes.value;
-  const boxes = selected.map((node) => nodeBox(node)).filter((box) => box !== undefined);
-  const order = lineupOf(boxes);
   if (
     !editing.value ||
     props.tool !== "pointer" ||
     userSelectionActive.value ||
     drawing.value !== undefined ||
     swapping.value !== undefined ||
-    order === undefined ||
-    boxes.length !== selected.length ||
+    tidying.value !== undefined ||
+    selected.length < 2 ||
     selected.some((node) => node.dragging)
   ) {
     return undefined;
   }
-  return { ids: selected.map((node) => node.id), boxes, order };
+  const boxes = selected.map((node) => nodeBox(node)).filter((box) => box !== undefined);
+  const grid = gridOf(boxes);
+  if (grid === undefined || boxes.length !== selected.length) {
+    return undefined;
+  }
+  return { ids: selected.map((node) => node.id), boxes, grid };
 });
 
-const overLineup = shallowRef(false);
+const overGrid = shallowRef(false);
 
 function trackHover(event: PointerEvent) {
-  const boxes = lineup.value?.boxes;
+  const boxes = selectionGrid.value?.boxes;
   if (boxes === undefined) {
-    overLineup.value = false;
+    overGrid.value = false;
     return;
   }
-  overLineup.value = contains(boundsOf(boxes), flowPoint(event));
+  overGrid.value = contains(boundsOf(boxes), flowPoint(event));
 }
 
-type Spacing = { ids: string[]; boxes: Box[]; order: Lineup; pointer: number; gap: number };
+type Spacing = {
+  ids: string[];
+  boxes: Box[];
+  grid: Grid;
+  axis: Axis;
+  pointer: number;
+  gap: number;
+};
 let spacing: Spacing | undefined;
-const spacingGap = shallowRef<number>();
+const spaced = shallowRef<{ axis: Axis; gap: number }>();
 
-function placeLineup(current: Spacing, gap: number) {
-  const places = spread(current.boxes, current.order, gap);
-  for (const [index, id] of current.ids.entries()) {
-    updateNode(id, { position: places[index]! });
+const placeNodes = (places: Map<string, Point>) => {
+  for (const [id, position] of places) {
+    updateNode(id, { position });
   }
-  return new Map(current.ids.map((id, index) => [id, places[index]!]));
+};
+
+function placeGrid(current: Spacing, gap: number) {
+  const spreadOut = spread(current.boxes, current.grid, current.axis, gap);
+  const places = new Map(current.ids.map((id, index) => [id, spreadOut[index]!]));
+  placeNodes(places);
+  return places;
 }
 
 function stopSpacing() {
   spacing = undefined;
-  spacingGap.value = undefined;
+  spaced.value = undefined;
   window.removeEventListener("pointermove", moveGap);
   window.removeEventListener("pointerup", dropGap);
   window.removeEventListener("pointercancel", cancelSpacing);
 }
 
 function grabGap(index: number, event: PointerEvent) {
-  const current = lineup.value;
+  const current = selectionGrid.value;
   if (current === undefined || event.button !== 0) {
     return;
   }
-  const gap = lineupGaps(current.boxes, current.order)[index];
+  const gap = gridGaps(current.boxes, current.grid)[index];
   if (gap === undefined) {
     return;
   }
@@ -568,7 +591,12 @@ function grabGap(index: number, event: PointerEvent) {
   if (document.activeElement instanceof HTMLElement) {
     document.activeElement.blur();
   }
-  spacing = { ...current, pointer: flowPoint(event)[gap.axis], gap: gap.to - gap.from };
+  spacing = {
+    ...current,
+    axis: gap.axis,
+    pointer: flowPoint(event)[gap.axis],
+    gap: bandGap(current.boxes, current.grid, gap.axis, gap.band),
+  };
   window.addEventListener("pointermove", moveGap);
   window.addEventListener("pointerup", dropGap);
   window.addEventListener("pointercancel", cancelSpacing);
@@ -578,20 +606,20 @@ function moveGap(event: PointerEvent) {
   if (spacing === undefined) {
     return;
   }
-  const axis = spacing.order.axis;
+  const axis = spacing.axis;
   const gap = Math.max(0, Math.round(spacing.gap + flowPoint(event)[axis] - spacing.pointer));
-  spacingGap.value = gap;
-  placeLineup(spacing, gap);
+  spaced.value = { axis, gap };
+  placeGrid(spacing, gap);
 }
 
 function dropGap() {
   const current = spacing;
-  const gap = spacingGap.value;
+  const gap = spaced.value?.gap;
   stopSpacing();
   if (current === undefined || gap === undefined) {
     return;
   }
-  const places = placeLineup(current, gap);
+  const places = placeGrid(current, gap);
   const moved = current.ids.some((id, index) => {
     const place = places.get(id)!;
     return place.x !== current.boxes[index]!.x || place.y !== current.boxes[index]!.y;
@@ -617,16 +645,65 @@ function cancelSpacing() {
 onBeforeUnmount(stopSpacing);
 
 const spacingHandles = computed(() => {
-  const current = lineup.value;
-  if (current === undefined || (!overLineup.value && spacingGap.value === undefined)) {
+  const current = selectionGrid.value;
+  const axis = spaced.value?.axis;
+  if (current === undefined || (!overGrid.value && axis === undefined)) {
     return [];
   }
-  return lineupGaps(current.boxes, current.order);
+  const gaps = gridGaps(current.boxes, current.grid);
+  return axis === undefined ? gaps : gaps.filter((gap) => gap.axis === axis);
 });
 
 const shownGaps = computed(() =>
-  spacingGap.value === undefined ? (snapped.value?.gaps ?? []) : spacingHandles.value,
+  spaced.value === undefined ? (snapped.value?.gaps ?? []) : spacingHandles.value,
 );
+
+function stopTidying() {
+  const current = tidying.value;
+  tidying.value = undefined;
+  current?.stop();
+  return current;
+}
+
+function finishTidying() {
+  placeNodes(stopTidying()?.to ?? new Map());
+}
+
+watch(
+  () => props.draft,
+  (draft) => {
+    if (draft !== tidying.value?.draft) {
+      stopTidying();
+    }
+  },
+);
+onBeforeUnmount(stopTidying);
+
+function arrangeSelected() {
+  const selected = getSelectedNodes.value
+    .map((node) => {
+      const box = nodeBox(node);
+      if (box === undefined) {
+        return undefined;
+      }
+      return { id: node.id, box };
+    })
+    .filter((entry) => entry !== undefined);
+  const places = arrangeInGrid(selected.map(({ box }) => box));
+  const from = new Map(selected.map(({ id, box }) => [id, { x: box.x, y: box.y }]));
+  const to = new Map(selected.map(({ id }, index) => [id, places[index]!]));
+  const moved = selected.some(({ box }, index) => {
+    const place = places[index]!;
+    return Math.hypot(place.x - box.x, place.y - box.y) >= leastMove;
+  });
+  if (!moved) {
+    return;
+  }
+  const draft = move(props.draft, to);
+  emit("change", draft);
+  const stop = tween(from, to, placeNodes, () => (tidying.value = undefined));
+  tidying.value = { stop, to, draft };
+}
 
 function onNodesChange(changes: NodeChange[]) {
   const places = new Map(
@@ -702,7 +779,8 @@ provide(
       drawing.value !== undefined ||
       swapping.value !== undefined ||
       menu.value !== undefined ||
-      spacingGap.value !== undefined,
+      spaced.value !== undefined ||
+      tidying.value !== undefined,
   ),
 );
 
@@ -748,7 +826,7 @@ function onNodeMenu({ event, node }: NodeMouseEvent) {
       items: [
         ...(chosen.size === 1
           ? [{ text: "Swap with…", run: () => (swapping.value = node.id) }]
-          : []),
+          : [{ text: "Arrange in grid", run: arrangeSelected }]),
         ...(deletable.size > 0
           ? [{ text: "Delete", run: () => emit("change", remove(props.draft, deletable)) }]
           : []),
@@ -854,9 +932,15 @@ defineExpose({
       props.tool !== 'pointer' && editing && styles.drawing,
       swapping !== undefined && styles.swapping,
     ]"
-    @pointerdown.capture="startDrawing"
+    @pointerdown.capture="
+      (event) => {
+        finishTidying();
+        startDrawing(event);
+      }
+    "
+    @keydown.capture="finishTidying"
     @pointermove="trackHover"
-    @pointerleave="overLineup = false"
+    @pointerleave="overGrid = false"
   >
     <VueFlow
       :nodes="nodes"

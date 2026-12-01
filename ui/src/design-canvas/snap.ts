@@ -231,14 +231,7 @@ export function boundsOf(boxes: Box[]): Box {
   };
 }
 
-/** Boxes that stand in one row or column: the axis, and the box indices in order along it. */
-export type Lineup = { axis: Axis; order: number[] };
-
-/** The row or column that two or more boxes form, each overlapping the next across it; none otherwise. */
-export function lineupOf(boxes: Box[]): Lineup | undefined {
-  if (boxes.length < 2) {
-    return undefined;
-  }
+function lineupOf(boxes: Box[]) {
   const lineups = axes.map((axis) => ({
     axis,
     order: boxes
@@ -255,34 +248,113 @@ export function lineupOf(boxes: Box[]): Lineup | undefined {
   );
 }
 
-/** A gap between lineup neighbors, with where their overlap across the lineup ends. */
-export type LineupGap = Gap & { overlapEnd: number };
+/** Box indices in bands along each axis, in order: each column is an `x` band, each row a `y` band. */
+export type Grid = Record<Axis, number[][]>;
 
-/** The gaps between neighbors in a lineup, in order. */
-export function lineupGaps(boxes: Box[], { axis, order }: Lineup): LineupGap[] {
-  return order.slice(1).map((index, rank) => {
-    const previous = boxes[order[rank]!]!;
-    const next = boxes[index]!;
-    return {
-      axis,
-      from: endOf(previous, axis),
-      to: next[axis],
-      at: middle(previous, next, across[axis]),
-      overlapEnd: Math.min(endOf(previous, across[axis]), endOf(next, across[axis])),
-    };
+function bandsOf(boxes: Box[], axis: Axis) {
+  const bands: number[][] = [];
+  let end = -Infinity;
+  for (const index of boxes
+    .keys()
+    .toArray()
+    .sort((first, second) => boxes[first]![axis] - boxes[second]![axis])) {
+    if (boxes[index]![axis] >= end) {
+      bands.push([]);
+    }
+    bands.at(-1)!.push(index);
+    end = Math.max(end, endOf(boxes[index]!, axis));
+  }
+  return bands;
+}
+
+/** The rank of each box's band, by box index. */
+export const ranksOf = (bands: number[][]) =>
+  new Map(bands.flatMap((band, rank) => band.map((index) => [index, rank])));
+
+const spanOf = (boxes: Box[], band: number[], axis: Axis) => ({
+  start: Math.min(...band.map((index) => boxes[index]![axis])),
+  end: Math.max(...band.map((index) => endOf(boxes[index]!, axis))),
+});
+
+/** A gap between neighbors in a grid: the band after it on its axis, and where the neighbors' overlap across it ends. */
+export type GridGap = Gap & { band: number; overlapEnd: number };
+
+/** The gaps between neighbors in adjacent bands of a grid, axis by axis. */
+export function gridGaps(boxes: Box[], grid: Grid): GridGap[] {
+  return axes.flatMap((axis) => {
+    const bandOf = ranksOf(grid[axis]);
+    return grid[across[axis]].flatMap((line) => {
+      const order = line.toSorted((first, second) => bandOf.get(first)! - bandOf.get(second)!);
+      return order
+        .slice(1)
+        .map((index, rank) => {
+          const previous = boxes[order[rank]!]!;
+          const next = boxes[index]!;
+          const band = bandOf.get(index)!;
+          if (band !== bandOf.get(order[rank]!)! + 1) {
+            return undefined;
+          }
+          return {
+            axis,
+            from: endOf(previous, axis),
+            to: next[axis],
+            at: middle(previous, next, across[axis]),
+            band,
+            overlapEnd: Math.min(endOf(previous, across[axis]), endOf(next, across[axis])),
+          };
+        })
+        .filter((gap) => gap !== undefined);
+    });
   });
 }
 
-/** The positions of a lineup's boxes with every gap set to `gap`; the first box stays. */
-export function spread(boxes: Box[], { axis, order }: Lineup, gap: number): Point[] {
-  const starts = new Map<number, number>();
-  let at = boxes[order[0]!]![axis];
-  for (const index of order) {
-    starts.set(index, at);
-    at += sizeOf(boxes[index]!, axis) + gap;
+/** The gap before band `band` on `axis`. */
+export const bandGap = (boxes: Box[], grid: Grid, axis: Axis, band: number) =>
+  spanOf(boxes, grid[axis][band]!, axis).start - spanOf(boxes, grid[axis][band - 1]!, axis).end;
+
+/** The row, column or grid of rows and columns that two or more boxes form, at most one box per cell; none otherwise. */
+export function gridOf(boxes: Box[]): Grid | undefined {
+  if (boxes.length < 2) {
+    return undefined;
+  }
+  const lineup = lineupOf(boxes);
+  if (lineup !== undefined) {
+    const each = lineup.order.map((index) => [index]);
+    return lineup.axis === "x" ? { x: each, y: [lineup.order] } : { x: [lineup.order], y: each };
+  }
+  const grid = { x: bandsOf(boxes, "x"), y: bandsOf(boxes, "y") };
+  if (grid.x.length < 2 || grid.y.length < 2) {
+    return undefined;
+  }
+  const columnOf = ranksOf(grid.x);
+  const cells = new Set(
+    grid.y.flatMap((band, row) => band.map((index) => `${columnOf.get(index)},${row}`)),
+  );
+  const gaps = gridGaps(boxes, grid);
+  const bridged = axes.every(
+    (axis) =>
+      new Set(gaps.filter((gap) => gap.axis === axis).map((gap) => gap.band)).size ===
+      grid[axis].length - 1,
+  );
+  if (cells.size !== boxes.length || !bridged) {
+    return undefined;
+  }
+  return grid;
+}
+
+/** The positions of a grid's boxes with every gap on `axis` set to `gap`; the first band stays. */
+export function spread(boxes: Box[], grid: Grid, axis: Axis, gap: number): Point[] {
+  const shifts = new Map<number, number>();
+  let at = spanOf(boxes, grid[axis][0]!, axis).start;
+  for (const band of grid[axis]) {
+    const span = spanOf(boxes, band, axis);
+    for (const index of band) {
+      shifts.set(index, at - span.start);
+    }
+    at += span.end - span.start + gap;
   }
   return boxes.map((box, index) => {
-    const start = starts.get(index)!;
-    return axis === "x" ? { x: start, y: box.y } : { x: box.x, y: start };
+    const shift = shifts.get(index)!;
+    return axis === "x" ? { x: box.x + shift, y: box.y } : { x: box.x, y: box.y + shift };
   });
 }

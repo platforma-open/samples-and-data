@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Box } from "./geometry";
-import { boundsOf, lineupGaps, lineupOf, snap, snapTargets, spread } from "./snap";
+import { bandGap, boundsOf, gridGaps, gridOf, snap, snapTargets, spread } from "./snap";
 
 const box = (left: number, top: number, width = 100, height = 40): Box => ({
   x: left,
@@ -141,39 +141,63 @@ describe("snap", () => {
   });
 });
 
-describe("lineupOf", () => {
+const grid3 = (gapX: number, gapY: number) =>
+  [0, 1, 2].flatMap((row) =>
+    [0, 1, 2].map((column) => box(column * (100 + gapX), row * (40 + gapY))),
+  );
+
+describe("gridOf", () => {
   test("finds a row in order along x", () => {
-    expect(lineupOf([box(300, 10), box(0, 0), box(150, 20)])).toEqual({
-      axis: "x",
-      order: [1, 2, 0],
+    expect(gridOf([box(300, 10), box(0, 0), box(150, 20)])).toEqual({
+      x: [[1], [2], [0]],
+      y: [[1, 2, 0]],
     });
   });
 
   test("finds a column", () => {
-    expect(lineupOf([box(0, 100), box(20, 0)])).toEqual({ axis: "y", order: [1, 0] });
+    expect(gridOf([box(0, 100), box(20, 0)])).toEqual({ x: [[1, 0]], y: [[1], [0]] });
   });
 
   test("finds a staircase, each box overlapping the next across the row", () => {
-    expect(lineupOf([box(0, 0), box(150, 30), box(300, 60)])).toEqual({
-      axis: "x",
-      order: [0, 1, 2],
+    expect(gridOf([box(0, 0), box(150, 30), box(300, 60)])).toEqual({
+      x: [[0], [1], [2]],
+      y: [[0, 1, 2]],
     });
   });
 
-  test("finds none for one box, overlapping boxes or a diagonal", () => {
-    expect(lineupOf([box(0, 0)])).toBeUndefined();
-    expect(lineupOf([box(0, 0), box(50, 20)])).toBeUndefined();
-    expect(lineupOf([box(0, 0), box(200, 200)])).toBeUndefined();
+  test("finds rows and columns of a grid, also with a short last row", () => {
+    expect(gridOf(grid3(30, 20))).toEqual({
+      x: [
+        [0, 3, 6],
+        [1, 4, 7],
+        [2, 5, 8],
+      ],
+      y: [
+        [0, 1, 2],
+        [3, 4, 5],
+        [6, 7, 8],
+      ],
+    });
+    expect(gridOf(grid3(30, 20).slice(0, 7))?.y).toHaveLength(3);
+  });
+
+  test("finds none for one box, overlapping boxes, a diagonal or two boxes in one cell", () => {
+    expect(gridOf([box(0, 0)])).toBeUndefined();
+    expect(gridOf([box(0, 0), box(50, 20)])).toBeUndefined();
+    expect(gridOf([box(0, 0), box(200, 200)])).toBeUndefined();
+    expect(
+      gridOf([box(0, 0), box(200, 0), box(0, 100), box(200, 100), box(20, 10)]),
+    ).toBeUndefined();
   });
 });
 
 describe("spread", () => {
   test("sets every gap of a row and keeps the first box", () => {
     const boxes = [box(400, 5), box(0, 0), box(150, 10, 60)];
-    const lineup = lineupOf(boxes)!;
-    expect(lineupGaps(boxes, lineup).map((gap) => gap.to - gap.from)).toEqual([50, 190]);
-    expect(lineupGaps(boxes, lineup).map((gap) => gap.overlapEnd)).toEqual([40, 45]);
-    expect(spread(boxes, lineup, 20)).toEqual([
+    const grid = gridOf(boxes)!;
+    expect(gridGaps(boxes, grid).map((gap) => gap.to - gap.from)).toEqual([50, 190]);
+    expect(gridGaps(boxes, grid).map((gap) => gap.overlapEnd)).toEqual([40, 45]);
+    expect(spread(boxes, grid, "x", 20)).toEqual([
       { x: 200, y: 5 },
       { x: 0, y: 0 },
       { x: 120, y: 10 },
@@ -182,9 +206,21 @@ describe("spread", () => {
 
   test("sets every gap of a column", () => {
     const boxes = [box(0, 0), box(10, 100)];
-    expect(spread(boxes, lineupOf(boxes)!, 8)).toEqual([
+    expect(spread(boxes, gridOf(boxes)!, "y", 8)).toEqual([
       { x: 0, y: 0 },
       { x: 10, y: 48 },
     ]);
+  });
+
+  test("sets the gaps of a grid on one axis and moves whole columns", () => {
+    const boxes = grid3(30, 20);
+    const grid = gridOf(boxes)!;
+    const gaps = gridGaps(boxes, grid);
+    expect(gaps.filter((gap) => gap.axis === "x")).toHaveLength(6);
+    expect(gaps.filter((gap) => gap.axis === "y")).toHaveLength(6);
+    expect(bandGap(boxes, grid, "y", 2)).toBe(20);
+    const places = spread(boxes, grid, "x", 10);
+    expect(places.map((place) => place.x)).toEqual([0, 110, 220, 0, 110, 220, 0, 110, 220]);
+    expect(places.map((place) => place.y)).toEqual(boxes.map((each) => each.y));
   });
 });
