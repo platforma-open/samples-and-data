@@ -40,6 +40,7 @@ export type TensorJson =
 // The published shapes belong to the SDK, so every block reads one design the same way.
 // Re-exported because this module is what the block's own UI imports from.
 import {
+  designGroupName,
   designLabelTag,
   designPositionKey,
   EXPERIMENT_DESIGN_SCHEMA_VERSION,
@@ -364,7 +365,9 @@ function toJson(
 
   const trajectories = tensors.trajectories.map((positions, at) => {
     const id = ids.trajectories[at]!;
-    const pieceOf = positions.map((position) => partitionOf.get(designPositionKey(position)) ?? null);
+    const pieceOf = positions.map(
+      (position) => partitionOf.get(designPositionKey(position)) ?? null,
+    );
     return [id, { ...base(id), type: "trajectory" as const, positions, pieceOf }] as const;
   });
 
@@ -372,7 +375,9 @@ function toJson(
     const id = ids.panels[at]!;
     const arms = Object.entries(panel.arms).map(([material, positions]) => {
       const keys = new Set(
-        positions.filter((position) => position.length > 0).map((position) => designPositionKey(position)),
+        positions
+          .filter((position) => position.length > 0)
+          .map((position) => designPositionKey(position)),
       );
       const through = trajectories
         .filter(([, trajectory]) =>
@@ -536,14 +541,6 @@ export type TensorRow = {
   members: string[];
 };
 
-/** What the label calls group `k`, from every axis it has. */
-function groupName(label: Label, k: number): string {
-  return label.axes
-    .map((axis) => axis.values[k]?.filter((cell) => cell !== "").join(" · ") ?? "")
-    .filter((value) => value !== "")
-    .join(" · ");
-}
-
 /** The design's tensors for the viewer, with sample labels for sample ids. */
 /** Per trajectory, the panel arms it runs through, named as the panel names them. */
 function armsByTrajectory(
@@ -554,7 +551,7 @@ function armsByTrajectory(
     if (tensor.type !== "panel") continue;
     tensor.arms.forEach((arm, slot) => {
       const found = {
-        name: groupName(tensor.label, slot) || arm.material,
+        name: designGroupName(tensor.label, slot) || arm.material,
         key: `${panelId}/${arm.material}`,
       };
       for (const id of arm.trajectories) out.set(id, [...(out.get(id) ?? []), found]);
@@ -574,9 +571,11 @@ export function designTensorRows(
       tensor.type === "panel" ? tensor.arms.map((arm) => arm.positions.flat()) : tensor.positions;
     const groups = members.map((samples, slot) => {
       const samplesShown = samples.map((sample) => sampleLabels[sample] ?? sample);
-      const name = [groupName(label, slot), samplesShown.join(", "), "(not sequenced)"].find(
-        (candidate) => candidate !== "",
-      )!;
+      const name = [
+        designGroupName(label, slot) ?? "",
+        samplesShown.join(", "),
+        "(not sequenced)",
+      ].find((candidate) => candidate !== "")!;
       return { name, samples: samplesShown };
     });
     return {

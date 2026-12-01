@@ -67,7 +67,14 @@ test("names every column the arms differ by", () => {
 test("keeps a panel no trajectory covers, since nothing else names its arms", () => {
   const [analysis] = analysesOf("synthetic-03-bins-by-concentration");
   expect(analysis!.rows.map((row) => row.type)).toEqual(["panel"]);
-  expect(analysis!.rows[0]!.groups.map((group) => group.name)).toEqual(["0.1", "1", "10", "100"]);
+  // a bare number is shown with its column, since a reader away from the canvas has no other
+  // way to know what 0.1 is
+  expect(analysis!.rows[0]!.groups.map((group) => group.name)).toEqual([
+    "conc_nM 0.1",
+    "conc_nM 1",
+    "conc_nM 10",
+    "conc_nM 100",
+  ]);
 });
 
 test("a tensor no panel covers is an analysis of its own", () => {
