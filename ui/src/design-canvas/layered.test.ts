@@ -9,7 +9,7 @@ import type { Table } from "../design-wizard/table";
 import { arrowsOf } from "./arrows";
 import type { Box, Point } from "./geometry";
 import { arrowRoom, curve, linkEnds, pointAt } from "./geometry";
-import { cleanedUp, layered, roomBetween } from "./layered";
+import { arrangedByArrows, cleanedUp, layered, roomBetween } from "./layered";
 import { nodeSize, syncSamples } from "./sync";
 
 const sample = (id: string, of?: string | string[]): DesignMaterial => ({
@@ -284,6 +284,49 @@ describe("cleanedUp", () => {
   test("is stable: a second clean-up moves nothing", () => {
     const once = cleanedUp({ materials, layout: scattered });
     expect(cleanedUp({ materials, layout: once })).toEqual(once);
+  });
+});
+
+describe("arrangedByArrows", () => {
+  const pairs = ["a", "b", "c"];
+  const materials = pairs.map((pair) => sample(`${pair}2`, `${pair}1`));
+  const diagonal = pairs.flatMap((pair, index) => [
+    { id: `${pair}1`, x: 300 + 20 * index, y: 100 + 150 * index },
+    { id: `${pair}2`, x: 560 - 30 * index, y: 170 + 150 * index },
+  ]);
+  const all = new Set(diagonal.map((place) => place.id));
+
+  test("lays each parent and child out in one row, rows in their vertical order, from the selection's corner", () => {
+    const at = new Map(
+      arrangedByArrows({ materials, layout: diagonal }, all)!.map((place) => [place.id, place]),
+    );
+    const rows = pairs.map((pair) => at.get(`${pair}1`)!.y);
+    for (const pair of pairs) {
+      expect(at.get(`${pair}2`)!.y).toBe(at.get(`${pair}1`)!.y);
+      expect(at.get(`${pair}2`)!.x).toBeGreaterThan(at.get(`${pair}1`)!.x + nodeSize.width);
+      expect(at.get(`${pair}1`)!.x).toBe(300);
+    }
+    expect(rows[0]).toBe(100);
+    expect(rows[2]! - rows[1]!).toBe(rows[1]! - rows[0]!);
+    expect(rows[1]! - rows[0]!).toBeGreaterThan(nodeSize.height);
+  });
+
+  test("keeps a node with no arrow inside the selection in the first column, in its vertical order", () => {
+    const lone = { id: "lone", x: 900, y: 260 };
+    const at = new Map(
+      arrangedByArrows({ materials, layout: [...diagonal, lone] }, new Set([...all, "lone"]))!.map(
+        (place) => [place.id, place],
+      ),
+    );
+    expect(at.get("lone")!.x).toBe(300);
+    expect(at.get("lone")!.y).toBeGreaterThan(at.get("b1")!.y);
+    expect(at.get("lone")!.y).toBeLessThan(at.get("c1")!.y);
+  });
+
+  test("ignores arrows that leave the selection, and gives nothing without an arrow inside it", () => {
+    expect(arrangedByArrows({ materials, layout: diagonal }, new Set(["a1", "b1", "c2"]))).toBe(
+      undefined,
+    );
   });
 });
 

@@ -3,6 +3,7 @@ import type {
   DesignDraft,
   DesignPlace,
 } from "@platforma-open/milaboratories.samples-and-data.model";
+import { PlBtnGhost } from "@platforma-sdk/ui-vue";
 import type {
   Edge,
   EdgeMouseEvent,
@@ -62,7 +63,7 @@ import {
   pointBox,
   sideEnd,
 } from "./geometry";
-import { cleanedUp, roomBetween } from "./layered";
+import { arrangedByArrows, cleanedUp, roomBetween } from "./layered";
 import type { Mark } from "./marks";
 import { marksKey } from "./marks";
 import type { MenuSection } from "./menus";
@@ -100,6 +101,7 @@ const refusalText: Record<Refusal, string> = {
 const noticeMs = 3000;
 const snapReach = 6;
 const leastMove = 0.5;
+const barRoom = 52;
 
 const styles = useCssModule();
 const root = useTemplateRef<HTMLElement>("root");
@@ -514,7 +516,7 @@ const tidying = shallowRef<{
   draft: DesignDraft;
 }>();
 
-const selectionGrid = computed(() => {
+const calmSelection = computed(() => {
   const selected = getSelectedNodes.value;
   if (
     !editing.value ||
@@ -526,6 +528,28 @@ const selectionGrid = computed(() => {
     selected.length < 2 ||
     selected.some((node) => node.dragging)
   ) {
+    return undefined;
+  }
+  return selected;
+});
+
+const arrangeBar = computed(() => {
+  const selected = calmSelection.value;
+  const boxes = (selected ?? []).map((node) => nodeBox(node)).filter((box) => box !== undefined);
+  if (boxes.length < 2 || spaced.value !== undefined || menu.value !== undefined) {
+    return undefined;
+  }
+  const bounds = boundsOf(boxes);
+  const { x: panX, y: panY, zoom } = viewport.value;
+  return {
+    left: `${(bounds.x + bounds.width / 2) * zoom + panX}px`,
+    top: `${Math.max(barRoom, bounds.y * zoom + panY)}px`,
+  };
+});
+
+const selectionGrid = computed(() => {
+  const selected = calmSelection.value;
+  if (selected === undefined) {
     return undefined;
   }
   const boxes = selected.map((node) => nodeBox(node)).filter((box) => box !== undefined);
@@ -682,7 +706,7 @@ watch(
 );
 onBeforeUnmount(stopTidying);
 
-function arrangeSelected() {
+function gridPlaces() {
   const selected = getSelectedNodes.value
     .map((node) => {
       const box = nodeBox(node);
@@ -693,7 +717,17 @@ function arrangeSelected() {
     })
     .filter((entry) => entry !== undefined);
   const places = arrangeInGrid(selected.map(({ box }) => box));
-  const draft = move(props.draft, new Map(selected.map(({ id }, index) => [id, places[index]!])));
+  return new Map(selected.map(({ id }, index) => [id, places[index]!]));
+}
+
+function arrangeSelected() {
+  const byArrows = arrangedByArrows(props.draft, new Set(selectedIds.value));
+  const draft = move(
+    props.draft,
+    byArrows === undefined
+      ? gridPlaces()
+      : new Map(byArrows.map((place) => [place.id, { x: place.x, y: place.y }])),
+  );
   if (shiftedPlaces(draft.layout).length > 0) {
     glideTo(draft);
   }
@@ -858,7 +892,7 @@ function onNodeMenu({ event, node }: NodeMouseEvent) {
       items: [
         ...(chosen.size === 1
           ? [{ text: "Swap with…", run: () => (swapping.value = node.id) }]
-          : [{ text: "Arrange in grid", run: arrangeSelected }]),
+          : [{ text: "Arrange", run: arrangeSelected }]),
         ...(deletable.size > 0
           ? [{ text: "Delete", run: () => emit("change", remove(props.draft, deletable)) }]
           : []),
@@ -1025,6 +1059,11 @@ defineExpose({
       :viewport="viewport"
       @grab="grabGap"
     />
+    <div v-if="arrangeBar" :class="styles.selectionBar" :style="arrangeBar">
+      <PlBtnGhost size="small" title="Lay out by arrows, or in a grid" @click="arrangeSelected">
+        Arrange
+      </PlBtnGhost>
+    </div>
     <svg v-if="ghost" :class="[styles.ghost, ghost.refused && styles.refused]">
       <path :d="ghost.path" :class="styles.ghostLine" />
       <path :d="ghost.head" :class="styles.ghostHead" />
@@ -1075,6 +1114,17 @@ defineExpose({
 
 .root :global(.vue-flow__nodesselection-rect) {
   display: none;
+}
+
+.selectionBar {
+  position: absolute;
+  z-index: 5;
+  translate: -50% calc(-100% - 8px);
+  padding: 2px;
+  background: var(--bg-elevated-01);
+  border: 1px solid var(--border-color-div-grey);
+  border-radius: 8px;
+  box-shadow: var(--shadow-m);
 }
 
 .ghost {

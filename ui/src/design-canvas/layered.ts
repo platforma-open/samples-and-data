@@ -124,24 +124,38 @@ export function cleanedUp(draft: Pick<DesignDraft, "materials" | "layout">): Des
   const unsequenced = new Set(
     draft.materials.filter((material) => !material.sequenced).map((material) => material.id),
   );
-  const reading = draft.layout
-    .toSorted((upper, lower) => upper.y - lower.y || upper.x - lower.x)
-    .map((place) => place.id);
+  const reading = readingOrder(draft.layout);
   const kept = (id: string) => linked.has(id) || unsequenced.has(id);
   const lineage = layered(reading.filter(kept), draft);
   const loose = gridBelow(
     lineage,
     reading.filter((id) => !kept(id)),
   );
-  const corner = {
-    x: Math.min(...draft.layout.map((place) => place.x)),
-    y: Math.min(...draft.layout.map((place) => place.y)),
-  };
   const placed = new Map(
-    [...lineage, ...loose].map((place) => [
-      place.id,
-      { id: place.id, x: place.x + corner.x, y: place.y + corner.y },
-    ]),
+    fromCorner([...lineage, ...loose], draft.layout).map((place) => [place.id, place]),
   );
   return draft.layout.map((place) => placed.get(place.id)!);
+}
+
+/** The places of `ids` laid out by the arrows between them from their top-left corner, as Clean up does; none when no arrow joins two of them. */
+export function arrangedByArrows(
+  draft: Pick<DesignDraft, "materials" | "layout">,
+  ids: Set<string>,
+): DesignPlace[] | undefined {
+  if (!arrowsOf(draft).some((arrow) => ids.has(arrow.parent) && ids.has(arrow.child))) {
+    return undefined;
+  }
+  const chosen = draft.layout.filter((place) => ids.has(place.id));
+  return fromCorner(layered(readingOrder(chosen), draft), chosen);
+}
+
+const readingOrder = (places: DesignPlace[]) =>
+  places
+    .toSorted((upper, lower) => upper.y - lower.y || upper.x - lower.x)
+    .map((place) => place.id);
+
+function fromCorner(places: DesignPlace[], before: DesignPlace[]): DesignPlace[] {
+  const left = Math.min(...before.map((place) => place.x));
+  const top = Math.min(...before.map((place) => place.y));
+  return places.map((place) => ({ id: place.id, x: place.x + left, y: place.y + top }));
 }
