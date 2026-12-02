@@ -78,12 +78,15 @@ const emit = defineEmits<{
   measured: [];
 }>();
 
+// a mix of kinds and a merge of slices or later states break one rule, so they read alike
+const mergeRule =
+  "Multiple arrows into one node must all be Aliquot, or all Remade. Draw any other step through its own node, and pool with Aliquot arrows.";
 const refusalText: Record<Refusal, string> = {
   self: "",
   exists: "Already connected.",
   cycle: "This would make a loop.",
-  kind: "Arrows into one node share one kind. Give the other step its own node, then pool both with Aliquot arrows.",
-  mix: "Slice and Later arrows can't merge. Pool the parents into one node with Aliquot arrows, then Slice or Later from it.",
+  kind: mergeRule,
+  mix: mergeRule,
 };
 const noticeMs = 5000;
 
