@@ -828,8 +828,8 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 
 .panel {
   --edge-radius: 7px;
-  --control-size: 32px;
-  --icon-size: 16px;
+  --control-size: 36px;
+  --icon-size: 18px;
   --icon-inset: calc((var(--control-size) - var(--icon-size)) / 2);
 
   background: var(--bg-elevated-01);
