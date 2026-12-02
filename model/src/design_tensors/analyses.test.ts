@@ -20,8 +20,9 @@ const studies: Study[] = JSON.parse(
   readFileSync(join(import.meta.dirname, "synthetic-studies.json"), "utf8"),
 );
 
-function analysesOf(slug: string, drop: string[] = []) {
-  const study = studies.find((one) => one.slug === slug)!;
+function analysesOf(slug: string, drop: string[] = [], materials?: Study["materials"]) {
+  const found = studies.find((one) => one.slug === slug)!;
+  const study = materials === undefined ? found : { ...found, materials };
   const sampleIds = Object.keys(study.table) as DesignSource["sampleIds"];
   const draft: DesignDraft = {
     ...emptyDraft(),
@@ -65,6 +66,22 @@ test("members no column tells apart are told apart by their last sample", () => 
   const [analysis] = analysesOf("synthetic-02-two-targets-one-control", ["target"]);
   expect(analysis!.factors).toEqual([]);
   expect(analysis!.rows.map((row) => row.factorValues)).toEqual(["A_R2", "B_R2"]);
+});
+
+test("a column blank at the anchor and set on each arm still tells the arms apart", () => {
+  // the fork-and-merge sorts drawn as a panel: round and sort both name each line's positions,
+  // and the one not published as the axis must still reach the factors
+  const [analysis] = analysesOf("synthetic-05-fork-and-merge", [], {
+    LIB: {},
+    R1: { from: { of: "LIB", part: "slice" } },
+    "R1~dep": { from: { of: "R1", part: "portion" } },
+    "R1~str": { from: { of: "R1", part: "portion" } },
+    dep: { from: { of: "R1~dep", part: "slice" } },
+    str: { from: { of: "R1~str", part: "slice" } },
+    R3: { from: { of: ["dep", "str"], part: "slice" } },
+  });
+  expect(analysis!.factors).toEqual(["sort"]);
+  expect(analysis!.rows.map((row) => row.factorValues)).toEqual(["depletion", "stringent"]);
 });
 
 test("names every column the arms differ by", () => {

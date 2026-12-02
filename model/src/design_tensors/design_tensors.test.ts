@@ -199,6 +199,7 @@ describe("the published axis", () => {
       end: [],
     });
     expect(picked.axes.map((a) => a.cols)).toEqual([["ladder"]]);
+    expect(picked.mixed.map((a) => a.cols)).toEqual([["population", "condition"]]);
   });
 
   test("keeps the earlier set on a tie, and a lone axis untouched", () => {

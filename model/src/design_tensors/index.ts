@@ -460,13 +460,16 @@ export function toDesign(
 /**
  * The one axis a tensor is published with. STEP 3 keeps every smallest set of columns that tells
  * the groups apart, and a table often has several; the fewest blank cells wins, since a blank
- * means "this step had not happened yet" and names nothing. Ties keep the earlier set.
+ * means "this step had not happened yet" and names nothing. Ties keep the earlier set. The sets
+ * not picked still differ across the groups, so they stay as mixed rather than being lost.
  */
 export function oneAxis(label: Label): Label {
   if (label.axes.length < 2) return label;
   const blanks = (axis: Column) =>
     axis.values.reduce((n, cells) => n + (cells?.filter((cell) => cell === "").length ?? 0), 0);
-  return { ...label, axes: [label.axes.reduce((a, b) => (blanks(b) < blanks(a) ? b : a))] };
+  const kept = label.axes.reduce((a, b) => (blanks(b) < blanks(a) ? b : a));
+  const dropped = label.axes.filter((axis) => axis !== kept);
+  return { ...label, axes: [kept], mixed: [...dropped, ...label.mixed] };
 }
 
 /** Labels by tensor id, with the same ids and group order as toJson. */
