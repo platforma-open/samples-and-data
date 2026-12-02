@@ -384,7 +384,7 @@ describe("the designs a block publishes", () => {
     expect(applied.samples).toEqual(["S1", "S2"]);
     expect(applied.labels).toEqual({ S1: "Day 1", S2: "Day 2" });
     expect(designObjects([design("", "applied"), design("Second", "draft only")])).toEqual([
-      { id: "D-", label: "Design 1", samples: ["S1", "S2"], data: applied.data },
+      { id: "D-", label: "Design 1", data: applied.data },
     ]);
   });
 

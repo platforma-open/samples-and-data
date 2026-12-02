@@ -92,7 +92,6 @@ wf.body(func(args) {
 		designExports["design." + d.id] = design.publish({
 			label: d.label,
 			sampleAxis: sampleIdAxis,
-			samples: d.samples,
 			domain: domain,
 			data: d.data
 		})
