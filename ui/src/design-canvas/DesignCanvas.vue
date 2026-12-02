@@ -101,7 +101,7 @@ const refusalText: Record<Refusal, string> = {
 const noticeMs = 3000;
 const snapReach = 6;
 const leastMove = 0.5;
-const barRoom = 52;
+const barRoom = 40;
 
 const styles = useCssModule();
 const root = useTemplateRef<HTMLElement>("root");
@@ -542,8 +542,8 @@ const arrangeBar = computed(() => {
   const bounds = boundsOf(boxes);
   const { x: panX, y: panY, zoom } = viewport.value;
   return {
-    left: `${(bounds.x + bounds.width / 2) * zoom + panX}px`,
-    top: `${Math.max(barRoom, bounds.y * zoom + panY)}px`,
+    left: `${Math.max(barRoom, (bounds.x + bounds.width) * zoom + panX)}px`,
+    top: `${Math.min(dimensions.value.height - barRoom, (bounds.y + bounds.height) * zoom + panY)}px`,
   };
 });
 
@@ -1059,11 +1059,16 @@ defineExpose({
       :viewport="viewport"
       @grab="grabGap"
     />
-    <div v-if="arrangeBar" :class="styles.selectionBar" :style="arrangeBar">
-      <PlBtnGhost size="small" title="Lay out by arrows, or in a grid" @click="arrangeSelected">
-        Arrange
-      </PlBtnGhost>
-    </div>
+    <PlBtnGhost
+      v-if="arrangeBar"
+      :class="styles.arrange"
+      :style="arrangeBar"
+      icon="template"
+      size="small"
+      title="Arrange"
+      aria-label="Arrange"
+      @click="arrangeSelected"
+    />
     <svg v-if="ghost" :class="[styles.ghost, ghost.refused && styles.refused]">
       <path :d="ghost.path" :class="styles.ghostLine" />
       <path :d="ghost.head" :class="styles.ghostHead" />
@@ -1116,13 +1121,11 @@ defineExpose({
   display: none;
 }
 
-.selectionBar {
+.arrange {
   position: absolute;
   z-index: 5;
-  translate: -50% calc(-100% - 8px);
-  padding: 2px;
+  translate: -100% 8px;
   background: var(--bg-elevated-01);
-  border: 1px solid var(--border-color-div-grey);
   border-radius: 8px;
   box-shadow: var(--shadow-m);
 }
