@@ -605,16 +605,14 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
                   </div>
                 </Transition>
                 <PlBtnGhost
+                  icon="search"
                   size="small"
-                  round
                   :class="styles.searchButton"
                   :inert="searchOpen"
                   :title="`Search (${shortcuts.find})`"
                   aria-label="Search"
                   @click="openSearch"
-                >
-                  <template #icon><PlIcon24 name="search" /></template>
-                </PlBtnGhost>
+                />
                 <PlTooltip
                   v-if="searchOpen && query.trim() !== ''"
                   position="bottom"
@@ -858,11 +856,6 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 .searchButton {
   grid-area: 1 / 1;
   transition: background-color var(--motion);
-
-  /* Two classes to outrank uikit's round radius. */
-  .search > & {
-    border-radius: 6px;
-  }
 }
 
 .reveal {

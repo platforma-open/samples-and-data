@@ -56,7 +56,7 @@ const styles = useCssModule();
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 4px;
+  padding: 2px;
 }
 
 .tip {
