@@ -140,7 +140,7 @@ export function addNode(draft: DesignDraft, place: DesignPlace): DesignDraft {
   return { ...draft, materials: [...draft.materials, material], layout: [...draft.layout, place] };
 }
 
-/** Splits an arrow with a new node: the node keeps the kind and the child is a Portion of it; into a merge, the reverse. */
+/** Splits an arrow with a new node: the node keeps the kind and the child is an Aliquot of it; into a merge, the reverse. */
 export function insertNode(
   draft: DesignDraft,
   arrow: Pick<Arrow, "parent" | "child">,
