@@ -83,7 +83,7 @@ const refusalText: Record<Refusal, string> = {
   exists: "Already connected.",
   cycle: "This would make a loop.",
   kind: "Arrows into a node share one kind.",
-  mix: "Only Portion or Remade arrows can merge.",
+  mix: "Only Aliquot or Remade arrows can merge.",
 };
 const noticeMs = 3000;
 

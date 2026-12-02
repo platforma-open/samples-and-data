@@ -3,7 +3,13 @@ import type { Tool } from "./DesignCanvas.vue";
 /** Each tool's name, key and one-sentence description, in panel order. */
 export const tools: { tool: Tool; name: string; key: string; description: string }[] = [
   { tool: "pointer", name: "Pointer", key: "v", description: "Select and move." },
-  { tool: "portion", name: "Portion", key: "p", description: "A part of the same material." },
+  {
+    tool: "portion",
+    name: "Aliquot",
+    key: "a",
+    description:
+      "Some of the same material, nothing selected: a tube split off, a library prep, a lane.",
+  },
   {
     tool: "later",
     name: "Later",
