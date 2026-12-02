@@ -828,11 +828,24 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 
 .panel {
   --edge-radius: 7px;
+  --control-size: 32px;
+  --icon-size: 16px;
+  --icon-inset: calc((var(--control-size) - var(--icon-size)) / 2);
 
   background: var(--bg-elevated-01);
   border: 1px solid var(--border-color-div-grey);
   border-radius: calc(var(--edge-radius) + 1px);
   box-shadow: var(--shadow-m);
+
+  & :global(.pl-btn-ghost.small) {
+    --button-height: var(--control-size);
+    --main-padding: 0 var(--icon-inset);
+  }
+
+  & :global(.pl-btn-ghost.small svg) {
+    inline-size: var(--icon-size);
+    block-size: var(--icon-size);
+  }
 }
 
 .stack {
@@ -911,7 +924,7 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 .reveal {
   grid-area: 1 / 1;
   display: grid;
-  grid-template-columns: 32px 1fr auto auto;
+  grid-template-columns: var(--control-size) 1fr auto auto;
   align-items: center;
   inline-size: 320px;
   max-inline-size: 100%;
@@ -922,7 +935,7 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 }
 
 .folded {
-  inline-size: 32px;
+  inline-size: var(--control-size);
   opacity: 0;
   transition-timing-function: ease-in;
 }
@@ -930,7 +943,7 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 .query {
   grid-column: 2;
   min-inline-size: 0;
-  block-size: 32px;
+  block-size: var(--control-size);
   padding: 0;
   border: none;
   outline: none;
@@ -946,8 +959,8 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 }
 
 .count {
-  block-size: 32px;
-  padding-inline: 8px;
+  block-size: var(--control-size);
+  padding-inline: var(--icon-inset);
   border: none;
   background: transparent;
   color: var(--txt-02);

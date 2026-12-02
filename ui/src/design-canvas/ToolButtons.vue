@@ -32,10 +32,10 @@ const styles = useCssModule();
         :aria-description="item.description"
         @click="emit('pick', item.tool)"
       >
-        <PlIcon24 v-if="item.tool === 'pointer'" name="cursor-pointer" size="small" />
+        <PlIcon24 v-if="item.tool === 'pointer'" name="cursor-pointer" :class="styles.glyph" />
         <svg
           v-else
-          :class="[styles.swatch, styles[item.tool]]"
+          :class="[styles.glyph, styles[item.tool]]"
           viewBox="0 0 16 16"
           aria-hidden="true"
         >
@@ -68,12 +68,12 @@ const styles = useCssModule();
 
 .button {
   display: grid;
-  grid-template-columns: 16px 1fr auto;
+  grid-template-columns: var(--icon-size) 1fr auto;
   align-items: center;
-  gap: 8px;
+  gap: var(--icon-inset);
   inline-size: 100%;
-  block-size: 32px;
-  padding-inline: 8px;
+  block-size: var(--control-size);
+  padding-inline: var(--icon-inset);
   border: none;
   background: transparent;
   color: var(--txt-02);
@@ -103,9 +103,9 @@ const styles = useCssModule();
   }
 }
 
-.swatch {
-  inline-size: 16px;
-  block-size: 16px;
+.glyph {
+  inline-size: var(--icon-size);
+  block-size: var(--icon-size);
 }
 
 .name {
