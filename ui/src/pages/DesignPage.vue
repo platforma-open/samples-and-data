@@ -166,11 +166,9 @@ provide(
 );
 
 const searchOpen = shallowRef(false);
-const searchFolded = shallowRef(true);
 
 async function openSearch() {
   searchOpen.value = true;
-  searchFolded.value = false;
   await nextTick();
   searchBox.value?.querySelector("input")?.focus();
 }
@@ -596,21 +594,7 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
                 @keydown="onSearchKey"
                 @focusout="closeSearchLater"
               >
-                <PlBtnGhost
-                  v-if="searchFolded"
-                  size="small"
-                  round
-                  :title="`Search (${shortcuts.find})`"
-                  aria-label="Search"
-                  @click="openSearch"
-                >
-                  <template #icon><PlIcon24 name="search" /></template>
-                </PlBtnGhost>
-                <Transition
-                  :enter-from-class="styles.folded"
-                  :leave-to-class="styles.folded"
-                  @after-leave="searchFolded = true"
-                >
+                <Transition :enter-from-class="styles.folded" :leave-to-class="styles.folded">
                   <div v-if="searchOpen" :class="styles.reveal">
                     <PlSearchField
                       v-model="query"
@@ -620,6 +604,17 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
                     />
                   </div>
                 </Transition>
+                <PlBtnGhost
+                  size="small"
+                  round
+                  :class="styles.searchButton"
+                  :inert="searchOpen"
+                  :title="`Search (${shortcuts.find})`"
+                  aria-label="Search"
+                  @click="openSearch"
+                >
+                  <template #icon><PlIcon24 name="search" /></template>
+                </PlBtnGhost>
                 <PlTooltip
                   v-if="searchOpen && query.trim() !== ''"
                   position="bottom"
@@ -820,7 +815,7 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 .topBar {
   box-sizing: border-box;
   display: flex;
-  padding: 4px 8px;
+  padding: 2px;
 }
 
 .bottom {
@@ -853,35 +848,54 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 }
 
 .search {
-  block-size: var(--control-height);
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
   align-items: center;
   gap: 8px;
   min-inline-size: 0;
 }
 
+.searchButton {
+  grid-area: 1 / 1;
+  transition: background-color var(--motion);
+
+  /* Two classes to outrank uikit's round radius. */
+  .search > & {
+    border-radius: 6px;
+  }
+}
+
 .reveal {
+  grid-area: 1 / 1;
   interpolate-size: allow-keywords;
   min-inline-size: 0;
   overflow: clip;
-  transition: inline-size var(--motion);
+  transition:
+    inline-size var(--motion),
+    opacity var(--motion);
 }
 
 .folded {
   inline-size: 32px;
+  opacity: 0;
+  transition-timing-function: ease-in;
 }
 
 .searchField {
   inline-size: 240px;
-  padding-inline-start: 4px;
+  min-block-size: 32px;
+  padding-inline: 4px;
+  transition: border-bottom-color var(--motion);
 
-  /* Drop when uikit is 2.17.13 or newer: it keeps this icon from shrinking. */
   & :global([data-testid="pl-search-field-icon"]) {
+    visibility: hidden;
+    /* Drop when uikit is 2.17.13 or newer: it keeps this icon from shrinking. */
     flex-shrink: 0;
   }
 }
 
 .count {
+  padding-inline-end: 4px;
   color: var(--txt-02);
   font-size: 12px;
   white-space: nowrap;
