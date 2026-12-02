@@ -74,15 +74,18 @@ describe("edits", () => {
     expect(disconnect(chain, "A", "B")).toEqual(base);
   });
 
-  test("setKind changes the kind and refuses a merge of later arrows", () => {
+  test("setKind changes the kind and refuses a merge of anything but portions", () => {
     expect(arrowsOf(drawn(setKind(chain, "B", "later")))[0]!.kind).toBe("later");
-    const pooled = drawn(connect(chain, { parent: "C", child: "B", kind: "slice" }));
+    expect(connect(chain, { parent: "C", child: "B", kind: "slice" })).toEqual({
+      refused: "mix",
+    });
+    const pooled = drawn(
+      connect(drawn(setKind(chain, "B", "portion")), { parent: "C", child: "B", kind: "portion" }),
+    );
     expect(parentsOf(pooled, "B")).toEqual(["A", "C"]);
+    expect(setKind(pooled, "B", "slice")).toEqual({ refused: "mix" });
     expect(setKind(pooled, "B", "later")).toEqual({ refused: "mix" });
-    expect(arrowsOf(drawn(setKind(pooled, "B", "remade"))).map((arrow) => arrow.kind)).toEqual([
-      "remade",
-      "remade",
-    ]);
+    expect(setKind(pooled, "B", "remade")).toEqual({ refused: "mix" });
   });
 
   test("connectAll draws the allowed arrows as one draft and lists the refused ones", () => {
@@ -99,8 +102,8 @@ describe("edits", () => {
       { parent: "B", child: "D", kind: "slice" },
       { parent: "D", child: "A", kind: "slice" },
     ]);
-    expect(merged.refused).toEqual([undefined, "cycle"]);
-    expect(parentsOf(merged.draft, "D")).toEqual(["A", "B"]);
+    expect(merged.refused).toEqual(["mix", "cycle"]);
+    expect(merged.draft).toBe(fanned.draft);
 
     const pooled = connectAll(many, [
       { parent: "A", child: "D", kind: "portion" },
@@ -150,30 +153,19 @@ describe("edits", () => {
       }),
     );
     expect(reattach(withSlice, { parent: "n1", child: "A" }, "child", "C")).toEqual({
-      refused: "kind",
-    });
-    const timedC = drawn(connect(base, { parent: "B", child: "C", kind: "later" }));
-    const second = drawn(
-      connect(addNode(timedC, { id: "n1", x: 0, y: 0 }), {
-        parent: "n1",
-        child: "A",
-        kind: "later",
-      }),
-    );
-    expect(reattach(second, { parent: "n1", child: "A" }, "child", "C")).toEqual({
       refused: "mix",
     });
     const sliced = drawn(connect(base, { parent: "B", child: "C", kind: "slice" }));
-    const sliceMerge = drawn(
+    const second = drawn(
       connect(addNode(sliced, { id: "n1", x: 0, y: 0 }), {
         parent: "n1",
         child: "A",
         kind: "slice",
       }),
     );
-    expect(
-      parentsOf(drawn(reattach(sliceMerge, { parent: "n1", child: "A" }, "child", "C")), "C"),
-    ).toEqual(["B", "n1"]);
+    expect(reattach(second, { parent: "n1", child: "A" }, "child", "C")).toEqual({
+      refused: "mix",
+    });
     const merged = drawn(
       connect(addNode(pooled, { id: "n1", x: 0, y: 0 }), {
         parent: "n1",
@@ -271,21 +263,18 @@ describe("edits", () => {
       expect(followsRules(split)).toBe(true);
     });
 
-    test.each(["portion", "remade"] as const)(
-      "splits one arrow of a %s merge and keeps the merge's kind",
-      (kind) => {
-        const one = drawn(connect(base, { parent: "A", child: "C", kind }));
-        const merged = drawn(connect(one, { parent: "B", child: "C", kind }));
-        const split = insertNode(merged, { parent: "A", child: "C" }, place);
-        expect(parentsOf(split, "C")).toEqual(["n1", "B"]);
-        expect(arrowsOf(split)).toEqual([
-          { parent: "A", child: "n1", kind: "portion" },
-          { parent: "n1", child: "C", kind },
-          { parent: "B", child: "C", kind },
-        ]);
-        expect(followsRules(split)).toBe(true);
-      },
-    );
+    test("splits one arrow of a merge, and every arrow stays a portion", () => {
+      const one = drawn(connect(base, { parent: "A", child: "C", kind: "portion" }));
+      const merged = drawn(connect(one, { parent: "B", child: "C", kind: "portion" }));
+      const split = insertNode(merged, { parent: "A", child: "C" }, place);
+      expect(parentsOf(split, "C")).toEqual(["n1", "B"]);
+      expect(arrowsOf(split)).toEqual([
+        { parent: "A", child: "n1", kind: "portion" },
+        { parent: "n1", child: "C", kind: "portion" },
+        { parent: "B", child: "C", kind: "portion" },
+      ]);
+      expect(followsRules(split)).toBe(true);
+    });
 
     test("the node takes the child's place in the parent's cut", () => {
       const fan = drawn(connect(chain, { parent: "A", child: "C", kind: "slice" }));
@@ -329,24 +318,21 @@ describe("edits", () => {
       });
     });
 
-    describe.each(["portion", "remade"] as const)(
-      "publishes the same design after an insert on one arrow of a %s merge",
-      (kind) => {
-        test.each([
-          ["of two samples", []],
-          ["of two pieces of one sample", ["A", "B"].map((child) => ({ parent: "S", child }))],
-        ])("%s", (_, above) => {
-          const merged = drawAll(withNode, [
-            ...above.map((arrow) => ({ ...arrow, kind: "slice" as const })),
-            { parent: "A", child: "C", kind },
-            { parent: "B", child: "C", kind },
-          ]);
-          expect(published(insertNode(merged, { parent: "A", child: "C" }, place))).toEqual(
-            published(merged),
-          );
-        });
-      },
-    );
+    describe("publishes the same design after an insert on one arrow of a merge", () => {
+      test.each([
+        ["of two samples", []],
+        ["of two pieces of one sample", ["A", "B"].map((child) => ({ parent: "S", child }))],
+      ])("%s", (_, above) => {
+        const merged = drawAll(withNode, [
+          ...above.map((arrow) => ({ ...arrow, kind: "slice" as const })),
+          { parent: "A", child: "C", kind: "portion" },
+          { parent: "B", child: "C", kind: "portion" },
+        ]);
+        expect(published(insertNode(merged, { parent: "A", child: "C" }, place))).toEqual(
+          published(merged),
+        );
+      });
+    });
 
     test("drops the panel when an aliquot with its own cut gets a node above it", () => {
       const panel = drawAll(withNode, [

@@ -96,8 +96,7 @@ const refusalText: Record<Refusal, string> = {
   self: "",
   exists: "Already connected.",
   cycle: "This would make a loop.",
-  kind: "Arrows into a node share one kind.",
-  mix: "Later arrows cannot merge.",
+  mix: "Multiple arrows into one node must all be Aliquot. Draw any other step through its own node, and pool with Aliquot arrows.",
 };
 const noticeMs = 3000;
 const snapReach = 6;
@@ -1224,6 +1223,7 @@ defineExpose({
   color: var(--txt-error);
   font-size: 12px;
   pointer-events: none;
-  white-space: nowrap;
+  inline-size: max-content;
+  max-inline-size: 320px;
 }
 </style>

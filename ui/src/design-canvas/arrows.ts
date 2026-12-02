@@ -8,7 +8,7 @@ import type {
 export type ArrowKind = "portion" | "later" | "slice" | "remade";
 
 /** Why an arrow cannot be drawn or changed. */
-export type Refusal = "self" | "exists" | "cycle" | "kind" | "mix";
+export type Refusal = "self" | "exists" | "cycle" | "mix";
 
 /** The arrow kinds in toolbar order. */
 export const arrowKinds: ArrowKind[] = ["portion", "later", "slice", "remade"];
@@ -75,7 +75,7 @@ function reaches(draft: Pick<DesignDraft, "materials">, start: string, goal: str
 
 /** Why the arrows into `child` cannot all be of `kind`, given its parents after the change. */
 export function incomingRefusal(parents: string[], kind: ArrowKind): Refusal | undefined {
-  if (parents.length > 1 && kind === "later") {
+  if (parents.length > 1 && kind !== "portion") {
     return "mix";
   }
   return undefined;
@@ -98,7 +98,7 @@ export function connectRefusal(
   }
   const existing = draft.materials.find((material) => material.id === arrow.child)?.from;
   if (existing !== undefined && kindOf(existing) !== arrow.kind) {
-    return "kind";
+    return "mix";
   }
   return incomingRefusal([...parents, arrow.parent], arrow.kind);
 }
