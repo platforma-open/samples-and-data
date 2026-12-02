@@ -55,20 +55,47 @@ export function label(groups: string[][], table: Table): Label {
     });
   }
 
-  // ponytail: tries every subset, fine for the handful of columns a sample table has
   const asColumn = (S: typeof candidates): Column => ({
     cols: S.map((c) => c.col),
     values: groups.map((g, i) => (g.length > 0 ? S.map((c) => c.values[i]!) : null)),
   });
+  const tellsApart = (S: typeof candidates) =>
+    new Set(
+      asColumn(S)
+        .values.filter((v) => v !== null)
+        .map((v) => v.join("\t")),
+    ).size === live.length;
+  // columns that split the groups the same way are interchangeable, so one of each is searched and
+  // every smallest set found is expanded back to all its interchangeable columns
+  // ponytail: still tries every subset of the distinct splits, which a few positions keep small
   const search = (pool: typeof candidates) => {
-    for (let k = 1; k <= pool.length && out.axes.length === 0; k++) {
-      for (const S of subsets(pool, k)) {
-        const keys = asColumn(S)
-          .values.filter((v) => v !== null)
-          .map((v) => v.join("\t"));
-        if (new Set(keys).size === live.length) out.axes.push(asColumn(S));
-      }
+    if (pool.length === 0 || !tellsApart(pool)) return;
+    const alike = new Map<string, typeof candidates>();
+    for (const c of pool) {
+      const first = new Map<string | null, number>();
+      const split = c.values
+        .map((v) => {
+          if (!first.has(v)) first.set(v, first.size);
+          return first.get(v);
+        })
+        .join();
+      alike.set(split, [...(alike.get(split) ?? []), c]);
     }
+    const reps = [...alike.values()];
+    const found: number[][] = [];
+    for (let k = 1; k <= reps.length && found.length === 0; k++)
+      for (const S of subsets(reps, k)) {
+        if (!tellsApart(S.map((r) => r[0]!))) continue;
+        let sets: number[][] = [[]];
+        for (const r of S) sets = sets.flatMap((set) => r.map((c) => [...set, pool.indexOf(c)]));
+        found.push(...sets.map((set) => set.sort((a, b) => a - b)));
+      }
+    // in the order a plain search over the pool meets them, since a tie goes to the first
+    found.sort((a, b) => {
+      const d = a.findIndex((x, i) => x !== b[i]);
+      return d < 0 ? 0 : a[d]! - b[d]!;
+    });
+    for (const set of found) out.axes.push(asColumn(set.map((i) => pool[i]!)));
   };
   /**
    * A column most of the table leaves blank is an annotation of a few samples, not a factor of the

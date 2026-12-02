@@ -240,6 +240,35 @@ describe("an axis the table mostly leaves blank", () => {
   });
 });
 
+describe("a wide table", () => {
+  const wide = (values: (i: number) => string[]): Table =>
+    new Map(
+      ["a", "b", "c"].map((id, at) => [
+        id,
+        Object.fromEntries(Array.from({ length: 25 }, (_, i) => [`col${i}`, values(i)[at]!])),
+      ]),
+    );
+  const groups = [["a"], ["b"], ["c"]];
+
+  test("gives up at once when no set of columns tells the positions apart", () => {
+    // 25 columns reading A, B, A used to mean trying every one of their 33 million subsets
+    expect(
+      label(
+        groups,
+        wide(() => ["A", "B", "A"]),
+      ).axes,
+    ).toEqual([]);
+  });
+
+  test("still offers each of the columns that split the positions alike", () => {
+    const axes = label(
+      groups,
+      wide((i) => (i < 2 ? ["x", "y", "z"] : ["A", "B", "A"])),
+    ).axes;
+    expect(axes.map((axis) => axis.cols)).toEqual([["col0"], ["col1"]]);
+  });
+});
+
 describe("a trajectory named by where it ends", () => {
   // three replicates pooled into one input, then panned on their own
   const table: Table = new Map([
