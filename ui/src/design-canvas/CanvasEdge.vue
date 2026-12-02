@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { computed, inject, useCssModule } from "vue";
 import type { ArrowKind } from "./arrows";
-import { arrowhead, curve, curvePath, endsKey, headSize, outward, pointAt } from "./geometry";
+import { arrowhead, endsKey, headSize, outward, route, routeAt, routePath } from "./geometry";
 import { marksKey } from "./marks";
 
 /** What a canvas arrow carries. */
@@ -34,11 +34,11 @@ const shape = computed(() => {
   }
   const head = props.data.kind === "remade" ? remadeHeadSize : headSize;
   const base = outward(placed.to, head);
-  const points = curve(placed.from, base);
-  const path = curvePath(points);
-  const middle = pointAt(points, 0.5);
-  const start = pointAt(points, tickAt.start);
-  const along = pointAt(points, tickAt.along);
+  const pieces = route(placed.from, base);
+  const path = routePath(pieces);
+  const middle = routeAt(pieces, 0.5);
+  const start = routeAt(pieces, tickAt.start);
+  const along = routeAt(pieces, tickAt.along);
   const length = Math.hypot(along.x - start.x, along.y - start.y) || 1;
   const tick = {
     x: (-(along.y - start.y) / length) * tickAt.halfLength,

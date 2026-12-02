@@ -50,18 +50,18 @@ import {
   setKind,
   swap,
 } from "./edit";
-import type { Box, Point } from "./geometry";
+import type { Box, Piece, Point } from "./geometry";
 import {
   arrowhead,
   buttonSpot,
   contains,
-  curve,
-  curvePath,
   endsKey,
   facingSides,
   linkEnds,
   nodeBox,
   pointBox,
+  route,
+  routePath,
   sideEnd,
 } from "./geometry";
 import { arrangedByArrows, cleanedUp, roomBetween } from "./layered";
@@ -431,10 +431,19 @@ const ghost = computed(() => {
     };
     const [parentBox, childBox] = [boxAt(parent), boxAt(child)];
     const [parentSide, childSide] = facingSides(parentBox, childBox);
-    const points = curve(sideEnd(parentBox, parentSide), sideEnd(childBox, childSide)).map(
-      toScreen,
+    const pieces = route(sideEnd(parentBox, parentSide), sideEnd(childBox, childSide)).map(
+      ([start, first, second, end]): Piece => [
+        toScreen(start),
+        toScreen(first),
+        toScreen(second),
+        toScreen(end),
+      ],
     );
-    return { path: curvePath(points), head: arrowhead(points), refused: refused !== undefined };
+    return {
+      path: routePath(pieces),
+      head: arrowhead(pieces.at(-1)!),
+      refused: refused !== undefined,
+    };
   });
   return {
     lines,

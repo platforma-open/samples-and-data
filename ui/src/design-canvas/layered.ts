@@ -9,7 +9,7 @@ import { gridBelow, nodeSize } from "./sync";
 
 const step = { x: nodeSize.width + arrowRoom * 1.5, y: nodeSize.height + 24 };
 
-/** Places nodes in columns by their longest path from a root, and in rows by lineage: each subtree gets its own rows, and a node sits in the middle of its children. */
+/** Places nodes in columns by their longest path from a root, and in rows by lineage: each subtree gets its own rows, and a node sits in the middle of its children. Arrows that skip a column run in a lane: the child's row stays free in every column they skip. */
 export function layered(ids: string[], draft: Pick<DesignDraft, "materials">): DesignPlace[] {
   const shown = new Set(ids);
   const depths = new Map<string, number>();
@@ -29,12 +29,36 @@ export function layered(ids: string[], draft: Pick<DesignDraft, "materials">): D
     return depth;
   };
   const order = new Map(ids.map((id, index) => [id, index]));
-  const children = Map.groupBy(
-    arrowsOf(draft)
-      .filter((arrow) => shown.has(arrow.parent) && shown.has(arrow.child))
-      .toSorted((left, right) => order.get(left.child)! - order.get(right.child)!),
-    (arrow) => arrow.parent,
+  const arrows = arrowsOf(draft)
+    .filter((arrow) => shown.has(arrow.parent) && shown.has(arrow.child))
+    .toSorted((left, right) => order.get(left.child)! - order.get(right.child)!);
+  const laneFrom = new Map(
+    Map.groupBy(arrows, (arrow) => arrow.child)
+      .entries()
+      .map(([child, into]): [string, number] => [
+        child,
+        Math.min(...into.map((arrow) => depthOf(arrow.parent))) + 1,
+      ])
+      .filter(([child, column]) => column < depthOf(child)),
   );
+  const cell = (child: string, column: number) => `lane\n${child}\n${column}`;
+  const lanes = laneFrom.entries().flatMap(([child, start]) => {
+    const stops = [
+      ...Array.from({ length: depthOf(child) - start }, (_, index) => cell(child, start + index)),
+      child,
+    ];
+    return stops.slice(1).map((stop, index) => ({ from: stops[index]!, to: stop, owns: true }));
+  });
+  const links = [
+    ...arrows.map(({ parent, child }) =>
+      depthOf(child) - depthOf(parent) > 1
+        ? { from: parent, to: cell(child, depthOf(parent) + 1), owns: true }
+        : { from: parent, to: child, owns: !laneFrom.has(child) },
+    ),
+    ...lanes,
+  ];
+  const children = Map.groupBy(links, (link) => link.from);
+  const laneNext = new Map(lanes.map((link) => [link.from, link.to]));
   const rows = new Map<string, number>();
   let nextRow = 0;
   const place = (id: string) => {
@@ -42,11 +66,16 @@ export function layered(ids: string[], draft: Pick<DesignDraft, "materials">): D
       return;
     }
     const own: string[] = [];
-    for (const { child } of children.get(id) ?? []) {
-      if (!rows.has(child)) {
+    for (const { to: child, owns } of children.get(id) ?? []) {
+      if (owns && !rows.has(child)) {
         place(child);
         own.push(child);
       }
+    }
+    const next = laneNext.get(id);
+    if (next !== undefined) {
+      rows.set(id, rows.get(next)!);
+      return;
     }
     if (own.length === 0) {
       rows.set(id, nextRow++);

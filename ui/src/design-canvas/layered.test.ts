@@ -8,7 +8,7 @@ import studies from "../design-wizard/synthetic-studies.json";
 import type { Table } from "../design-wizard/table";
 import { arrowsOf } from "./arrows";
 import type { Box, Point } from "./geometry";
-import { arrowRoom, curve, linkEnds, pointAt } from "./geometry";
+import { arrowRoom, headSize, linkEnds, outward, route, routeAt } from "./geometry";
 import { arrangedByArrows, cleanedUp, layered, roomBetween } from "./layered";
 import { nodeSize, syncSamples } from "./sync";
 
@@ -43,8 +43,9 @@ function drawn(draft: Pick<DesignDraft, "materials" | "layout">) {
   const ends = linkEnds(boxes, links);
   const along = (id: string) => {
     const { from, to } = ends.get(id)!;
+    const pieces = route(from, outward(to, headSize));
     return Array.from({ length: samplesAlong + 1 }, (_, index) =>
-      pointAt(curve(from, to), index / samplesAlong),
+      routeAt(pieces, index / samplesAlong),
     );
   };
   return { boxes, links, along };
@@ -62,9 +63,18 @@ const segmentsCross = ([start, end]: Segment, [otherStart, otherEnd]: Segment) =
 const segments = (points: Point[]) =>
   points.slice(1).map((point, index): Segment => [points[index]!, point]);
 
-function siblingCrossings(draft: Pick<DesignDraft, "materials" | "layout">) {
+const captionLift = 6;
+const captionClearance = 16;
+
+const siblingCrossings = (draft: Pick<DesignDraft, "materials" | "layout">) =>
+  sharedEndCrossings(draft, "source");
+
+function sharedEndCrossings(
+  draft: Pick<DesignDraft, "materials" | "layout">,
+  end: "source" | "target",
+) {
   const { links, along } = drawn(draft);
-  return Map.groupBy(links, (link) => link.source)
+  return Map.groupBy(links, (link) => link[end])
     .values()
     .flatMap((siblings) =>
       siblings.flatMap((link, index) =>
@@ -235,14 +245,46 @@ describe("layered", () => {
     expect(siblingCrossings(draft)).toEqual([]);
   });
 
-  test("with merges, only arrows that skip a column may cross a box", () => {
+  test("with merges, no arrow crosses a box, also one that skips a column", () => {
     const draft = generatedStudy(6);
-    const column = new Map(draft.layout.map((place) => [place.id, place.x]));
-    const skipping = crossings(draft).filter(
-      (link) => column.get(link.target)! - column.get(link.source)! > column.get("root.0")!,
-    );
     expect(overlaps(draft.layout)).toBe(false);
-    expect(crossings(draft)).toEqual(skipping);
+    expect(crossings(draft)).toEqual([]);
+  });
+
+  describe("a pool of a sample, its later state and a third sample", () => {
+    const materials: DesignMaterial[] = [
+      sample("first"),
+      sample("start"),
+      { id: "later", sequenced: true, from: { of: "start", part: "later" } },
+      { id: "pool", sequenced: false, from: { of: ["first", "later", "start"], part: "portion" } },
+      sample("library", "pool"),
+    ];
+    const ids = materials.map((material) => material.id);
+
+    test.each([[ids], [ids.toReversed()], [["start", "later", "first", "pool", "library"]]])(
+      "laid out from %j: no arrow crosses a box or an arrow at a shared end",
+      (order) => {
+        const draft = { materials, layout: layered(order, { materials }) };
+        expect(overlaps(draft.layout)).toBe(false);
+        expect(crossings(draft)).toEqual([]);
+        expect(siblingCrossings(draft)).toEqual([]);
+        expect(sharedEndCrossings(draft, "target")).toEqual([]);
+      },
+    );
+
+    test("the later arrow keeps clear of the others, so its caption marks it alone", () => {
+      const draft = { materials, layout: layered(ids, { materials }) };
+      const { links, along } = drawn(draft);
+      const middle = along("start>later")[samplesAlong / 2]!;
+      const caption = { x: middle.x, y: middle.y - captionLift };
+      const nearest = Math.min(
+        ...links
+          .filter((link) => link.id !== "start>later")
+          .flatMap((link) => along(link.id))
+          .map((point) => Math.hypot(point.x - caption.x, point.y - caption.y)),
+      );
+      expect(nearest).toBeGreaterThan(captionClearance);
+    });
   });
 });
 

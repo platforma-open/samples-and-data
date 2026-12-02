@@ -8,6 +8,8 @@ import {
   linkEnds,
   pointAt,
   pointBox,
+  route,
+  routeAt,
   sideEnd,
 } from "./geometry";
 
@@ -85,6 +87,24 @@ describe("sideEnd", () => {
       curve(sideEnd(box(0, 0), "right"), sideEnd(box(280, top), "left")).map((point) => point.x);
     expect(xs(3000)).toEqual([160, 220, 220, 280]);
     expect(xs(40)).toEqual(xs(3000));
+  });
+});
+
+describe("route", () => {
+  test("keeps one curve across a gap that fits no node", () => {
+    const start = sideEnd(box(0, 0), "right");
+    const end = sideEnd(box(400, 200), "left");
+    expect(route(start, end)).toEqual([curve(start, end)]);
+  });
+
+  test("across a wider gap, turns within one arrow room of the start and runs level into the end", () => {
+    const start = sideEnd(box(0, 0), "right");
+    const end = sideEnd(box(600, 200), "left");
+    const [turn, run] = route(start, end);
+    expect(turn![3]).toMatchObject({ x: start.x + arrowRoom, y: end.y });
+    expect(run!.map((point) => point.y)).toEqual([end.y, end.y, end.y, end.y]);
+    expect(routeAt([turn!, run!], 1)).toMatchObject({ x: end.x, y: end.y });
+    expect(routeAt([turn!, run!], 0)).toMatchObject({ x: start.x, y: start.y });
   });
 });
 

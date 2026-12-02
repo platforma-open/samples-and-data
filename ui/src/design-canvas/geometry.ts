@@ -112,7 +112,18 @@ export type Link = { id: string; source: string; target: string };
 /** Where an arrow leaves its source and meets its target. */
 export type LinkEnds = { from: End; to: End };
 
-/** The ends of every link with known boxes, on the facing sides, spread in the order of the boxes they lead to. */
+const nearSteps = 32;
+
+function nearEnd(pieces: Piece[], end: End): Point {
+  const out = (point: Point) => (point.x - end.x) * end.normal.x + (point.y - end.y) * end.normal.y;
+  return Array.from({ length: nearSteps + 1 }, (_, index) =>
+    routeAt(pieces, index / nearSteps),
+  ).reduce((best, point) =>
+    Math.abs(out(point) - arrowRoom) < Math.abs(out(best) - arrowRoom) ? point : best,
+  );
+}
+
+/** The ends of every link with known boxes, on the facing sides, spread in the order in which the arrows reach them. */
 export function linkEnds(boxes: Map<string, Box>, links: Link[]): Map<string, LinkEnds> {
   const slots = links
     .map((link) => {
@@ -122,6 +133,9 @@ export function linkEnds(boxes: Map<string, Box>, links: Link[]): Map<string, Li
         return undefined;
       }
       const [sourceSide, targetSide] = facingSides(source, target);
+      const start = sideEnd(source, sourceSide);
+      const end = sideEnd(target, targetSide);
+      const pieces = route(start, end);
       return [
         {
           link: link.id,
@@ -129,7 +143,8 @@ export function linkEnds(boxes: Map<string, Box>, links: Link[]): Map<string, Li
           node: link.source,
           box: source,
           side: sourceSide,
-          toward: center(target),
+          near: nearEnd(pieces, start),
+          other: center(target),
         },
         {
           link: link.id,
@@ -137,7 +152,8 @@ export function linkEnds(boxes: Map<string, Box>, links: Link[]): Map<string, Li
           node: link.target,
           box: target,
           side: targetSide,
-          toward: center(source),
+          near: nearEnd(pieces, end),
+          other: center(source),
         },
       ] as const;
     })
@@ -146,11 +162,14 @@ export function linkEnds(boxes: Map<string, Box>, links: Link[]): Map<string, Li
   const placed = Map.groupBy(slots, (slot) => `${slot.node}\n${slot.side}`)
     .values()
     .flatMap((shared) => {
-      const along = (slot: (typeof shared)[number]) =>
-        slot.side === "left" || slot.side === "right" ? slot.toward.y : slot.toward.x;
+      const upright = shared[0]!.side === "left" || shared[0]!.side === "right";
+      const along = (point: Point) => (upright ? point.y : point.x);
       return shared
         .toSorted(
-          (left, right) => along(left) - along(right) || left.link.localeCompare(right.link),
+          (left, right) =>
+            along(left.near) - along(right.near) ||
+            along(left.other) - along(right.other) ||
+            left.link.localeCompare(right.link),
         )
         .map((slot, index) => ({
           ...slot,
@@ -184,9 +203,59 @@ export function curve(start: End, end: End): [Point, Point, Point, Point] {
   ];
 }
 
-/** The SVG path of a curve. */
-export const curvePath = ([start, first, second, end]: Point[]) =>
-  `M ${start!.x} ${start!.y} C ${first!.x} ${first!.y}, ${second!.x} ${second!.y}, ${end!.x} ${end!.y}`;
+/** One cubic piece of an arrow: its start, two control points and its end. */
+export type Piece = [Point, Point, Point, Point];
+
+const bendBeyond = 3 * arrowRoom;
+
+const between = (from: Point, to: Point, share: number): Point => ({
+  x: from.x + (to.x - from.x) * share,
+  y: from.y + (to.y - from.y) * share,
+});
+
+/** The pieces of an arrow: one curve, or across a wide gap a short curve to the end's level and a straight run into it, which stays in the row Clean up keeps free. */
+export function route(start: End, end: End): Piece[] {
+  const gap = (end.x - start.x) * start.normal.x + (end.y - start.y) * start.normal.y;
+  const facing = start.normal.x === -end.normal.x && start.normal.y === -end.normal.y;
+  if (!facing || gap <= bendBeyond) {
+    return [curve(start, end)];
+  }
+  const turn: End = {
+    x: start.normal.x === 0 ? end.x : start.x + start.normal.x * arrowRoom,
+    y: start.normal.y === 0 ? end.y : start.y + start.normal.y * arrowRoom,
+    normal: end.normal,
+  };
+  return [curve(start, turn), [turn, between(turn, end, 1 / 3), between(turn, end, 2 / 3), end]];
+}
+
+/** The SVG path of an arrow's pieces. */
+export const routePath = (pieces: Piece[]) =>
+  [
+    `M ${pieces[0]![0].x} ${pieces[0]![0].y}`,
+    ...pieces.map(
+      ([, first, second, end]) =>
+        `C ${first.x} ${first.y}, ${second.x} ${second.y}, ${end.x} ${end.y}`,
+    ),
+  ].join(" ");
+
+const spanOf = ([start, first, second, end]: Piece) =>
+  Math.hypot(first.x - start.x, first.y - start.y) +
+  Math.hypot(second.x - first.x, second.y - first.y) +
+  Math.hypot(end.x - second.x, end.y - second.y);
+
+/** A point along an arrow's pieces, `t` from 0 to 1, each piece taking its share by length. */
+export function routeAt(pieces: Piece[], t: number): Point {
+  const spans = pieces.map(spanOf);
+  const reached = spans.map((_, at) => spans.slice(0, at + 1).reduce((sum, span) => sum + span, 0));
+  const wanted = t * reached.at(-1)!;
+  const found = reached.findIndex((sum) => sum >= wanted);
+  const index = found === -1 ? spans.length - 1 : found;
+  const span = spans[index]!;
+  if (span === 0) {
+    return pieces[index]![0];
+  }
+  return pointAt(pieces[index]!, Math.min(1, (wanted - reached[index]! + span) / span));
+}
 
 /** A point along a cubic curve, `t` from 0 to 1. */
 export function pointAt([start, first, second, end]: Point[], t: number): Point {
