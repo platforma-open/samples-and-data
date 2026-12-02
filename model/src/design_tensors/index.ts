@@ -500,8 +500,6 @@ export type DesignObject = {
   id: string;
   /** Becomes pl7.app/label on the object's spec. */
   label: string;
-  /** Every sample the design names, so a block can tell which data covers it. */
-  samples: string[];
   data: ExperimentDesignData;
 };
 
@@ -515,7 +513,6 @@ export function designObjects(designs: ExperimentDesign[]): DesignObject[] {
       return {
         id: design.id,
         label: designLabel(design, index),
-        samples: design.applied.samples,
         data: design.applied.data,
       };
     })

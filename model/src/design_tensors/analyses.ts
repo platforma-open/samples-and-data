@@ -1,5 +1,5 @@
-import { designAnalyses, designFactors, parseDesignTensorId } from "@platforma-sdk/model";
-import type { DesignTensorId } from "@platforma-sdk/model";
+import { designAnalyses, designFactors } from "@platforma-sdk/model";
+import type { DesignTensorLocalKey } from "@platforma-sdk/model";
 import type { DerivedDesign, TensorRow } from "./index";
 
 /** A column and its value, as the labels give them: `["Antigen", "A"]`. */
@@ -46,12 +46,9 @@ function factorValues(row: TensorRow, factors: string[], siblings: boolean): str
 export function designAnalysisRows(derived: DerivedDesign, rows: TensorRow[]): DesignAnalysis[] {
   const byId = new Map(rows.map((row) => [row.id, row]));
   const recurrence = rows.find((row) => row.type === "recurrence");
-  const rowOf = (id: DesignTensorId): TensorRow | undefined => {
-    const key = parseDesignTensorId(id);
-    return key.type === "recurrence" ? recurrence : byId.get(key.tensor);
-  };
-  // the design id is not read back: the ids are parsed here and never leave the viewer
-  return designAnalyses("", derived.design).flatMap((analysis): DesignAnalysis[] => {
+  const rowOf = (key: DesignTensorLocalKey): TensorRow | undefined =>
+    key.type === "recurrence" ? recurrence : byId.get(key.tensor);
+  return designAnalyses(derived.design).flatMap((analysis): DesignAnalysis[] => {
     const members = analysis.tensors
       .map(rowOf)
       .filter((row): row is TensorRow => row !== undefined);

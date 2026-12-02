@@ -98,7 +98,7 @@ const refusalText: Record<Refusal, string> = {
   cycle: "This would make a loop.",
   mix: "Multiple arrows into one node must all be Aliquot. Draw any other step through its own node, and pool with Aliquot arrows.",
 };
-const noticeMs = 3000;
+const noticeMs = 5000;
 const snapReach = 6;
 const leastMove = 0.5;
 const bar = { size: 32, gap: 8 };
