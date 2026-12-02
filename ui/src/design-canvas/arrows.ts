@@ -75,7 +75,7 @@ function reaches(draft: Pick<DesignDraft, "materials">, start: string, goal: str
 
 /** Why the arrows into `child` cannot all be of `kind`, given its parents after the change. */
 export function incomingRefusal(parents: string[], kind: ArrowKind): Refusal | undefined {
-  if (parents.length > 1 && kind !== "portion" && kind !== "remade") {
+  if (parents.length > 1 && kind === "later") {
     return "mix";
   }
   return undefined;

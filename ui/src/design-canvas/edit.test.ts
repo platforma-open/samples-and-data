@@ -74,15 +74,11 @@ describe("edits", () => {
     expect(disconnect(chain, "A", "B")).toEqual(base);
   });
 
-  test("setKind changes the kind and refuses a merge of slices", () => {
+  test("setKind changes the kind and refuses a merge of later arrows", () => {
     expect(arrowsOf(drawn(setKind(chain, "B", "later")))[0]!.kind).toBe("later");
-    expect(connect(chain, { parent: "C", child: "B", kind: "slice" })).toEqual({
-      refused: "mix",
-    });
-    const pooled = drawn(
-      connect(drawn(setKind(chain, "B", "portion")), { parent: "C", child: "B", kind: "portion" }),
-    );
-    expect(setKind(pooled, "B", "slice")).toEqual({ refused: "mix" });
+    const pooled = drawn(connect(chain, { parent: "C", child: "B", kind: "slice" }));
+    expect(parentsOf(pooled, "B")).toEqual(["A", "C"]);
+    expect(setKind(pooled, "B", "later")).toEqual({ refused: "mix" });
     expect(arrowsOf(drawn(setKind(pooled, "B", "remade"))).map((arrow) => arrow.kind)).toEqual([
       "remade",
       "remade",
@@ -103,8 +99,8 @@ describe("edits", () => {
       { parent: "B", child: "D", kind: "slice" },
       { parent: "D", child: "A", kind: "slice" },
     ]);
-    expect(merged.refused).toEqual(["mix", "cycle"]);
-    expect(merged.draft).toBe(fanned.draft);
+    expect(merged.refused).toEqual([undefined, "cycle"]);
+    expect(parentsOf(merged.draft, "D")).toEqual(["A", "B"]);
 
     const pooled = connectAll(many, [
       { parent: "A", child: "D", kind: "portion" },
@@ -156,17 +152,28 @@ describe("edits", () => {
     expect(reattach(withSlice, { parent: "n1", child: "A" }, "child", "C")).toEqual({
       refused: "kind",
     });
-    const sliced = drawn(connect(base, { parent: "B", child: "C", kind: "slice" }));
+    const timedC = drawn(connect(base, { parent: "B", child: "C", kind: "later" }));
     const second = drawn(
+      connect(addNode(timedC, { id: "n1", x: 0, y: 0 }), {
+        parent: "n1",
+        child: "A",
+        kind: "later",
+      }),
+    );
+    expect(reattach(second, { parent: "n1", child: "A" }, "child", "C")).toEqual({
+      refused: "mix",
+    });
+    const sliced = drawn(connect(base, { parent: "B", child: "C", kind: "slice" }));
+    const sliceMerge = drawn(
       connect(addNode(sliced, { id: "n1", x: 0, y: 0 }), {
         parent: "n1",
         child: "A",
         kind: "slice",
       }),
     );
-    expect(reattach(second, { parent: "n1", child: "A" }, "child", "C")).toEqual({
-      refused: "mix",
-    });
+    expect(
+      parentsOf(drawn(reattach(sliceMerge, { parent: "n1", child: "A" }, "child", "C")), "C"),
+    ).toEqual(["B", "n1"]);
     const merged = drawn(
       connect(addNode(pooled, { id: "n1", x: 0, y: 0 }), {
         parent: "n1",

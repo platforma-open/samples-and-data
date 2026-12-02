@@ -32,12 +32,12 @@ describe("connectRefusal", () => {
     expect(connectRefusal(chain, { parent: "C", child: "B", kind: "portion" })).toBe("kind");
   });
 
-  test("allows a merge only of portions or of remade arrows", () => {
+  test("allows a merge of every kind but later", () => {
     const pooled = draft([sample("A"), sample("C"), sample("M", { of: "A", part: "portion" })]);
     expect(connectRefusal(pooled, { parent: "C", child: "M", kind: "portion" })).toBeUndefined();
     const remade = draft([sample("A"), sample("C"), sample("M", { of: "A", part: "remade" })]);
     expect(connectRefusal(remade, { parent: "C", child: "M", kind: "remade" })).toBeUndefined();
-    expect(connectRefusal(chain, { parent: "C", child: "B", kind: "slice" })).toBe("mix");
+    expect(connectRefusal(chain, { parent: "C", child: "B", kind: "slice" })).toBeUndefined();
     const later = draft([sample("A"), sample("M", { of: "A", part: "later" })]);
     expect(connectRefusal(later, { parent: "C", child: "M", kind: "later" })).toBe("mix");
   });

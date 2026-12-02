@@ -97,7 +97,7 @@ const refusalText: Record<Refusal, string> = {
   exists: "Already connected.",
   cycle: "This would make a loop.",
   kind: "Arrows into a node share one kind.",
-  mix: "Only Aliquot or Remade arrows can merge.",
+  mix: "Later arrows cannot merge.",
 };
 const noticeMs = 3000;
 const snapReach = 6;
