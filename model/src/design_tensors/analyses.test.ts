@@ -57,15 +57,29 @@ test("a panel and the trajectories through its arms are one analysis, named by t
   // the line reads as the trajectory it is, not as the panel the arms hang off
   expect(analysis!.lead.type).toBe("trajectory");
   expect(analysis!.factors).toEqual(["target"]);
-  // the panel's own line would only repeat the arms its trajectories already name
-  expect(analysis!.rows.map((row) => row.type)).toEqual(["trajectory", "trajectory"]);
-  expect(analysis!.rows.map((row) => row.factorValues)).toEqual(["A", "B"]);
+  // one row per arm: the trajectories through two of them, and the third arm on its own
+  expect(analysis!.rows.map((row) => row.type)).toEqual(["trajectory", "trajectory", "panel"]);
+  expect(analysis!.rows.map((row) => row.factorValues)).toEqual(["A", "B", "Control"]);
+});
+
+test("an arm no trajectory runs through is named in the trajectories' axis", () => {
+  const [analysis] = analysesOf("synthetic-02-two-targets-one-control");
+  const arm = analysis!.rows[2]!;
+  expect(arm.groups.map((group) => group.name)).toEqual(["round 2"]);
+  expect(arm.members).toEqual(["DE"]);
+  // hovering the analysis reaches the arm's sample too
+  expect(analysis!.rows.flatMap((row) => row.members)).toContain("DE");
+});
+
+test("an arm with no value in the trajectories' axis keeps its sample name", () => {
+  const [analysis] = analysesOf("synthetic-02-two-targets-one-control", ["round"]);
+  expect(analysis!.rows[2]!.groups.map((group) => group.name)).toEqual(["DE"]);
 });
 
 test("members no column tells apart are told apart by their last sample", () => {
   const [analysis] = analysesOf("synthetic-02-two-targets-one-control", ["target"]);
   expect(analysis!.factors).toEqual([]);
-  expect(analysis!.rows.map((row) => row.factorValues)).toEqual(["A_R2", "B_R2"]);
+  expect(analysis!.rows.map((row) => row.factorValues)).toEqual(["A_R2", "B_R2", "DE"]);
 });
 
 test("a column blank at the anchor and set on each arm still tells the arms apart", () => {

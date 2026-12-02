@@ -168,6 +168,8 @@ export type DerivedDesign = {
   json: Record<string, TensorJson>;
   /** The same tensors as one object, which is what the block publishes. */
   design: ExperimentDesignData;
+  /** The metadata the labels were read from, by sample id. */
+  table: Table;
 };
 
 /** Derives one draft's tensors and labels. Throws when the graph is not a valid design. */
@@ -206,7 +208,7 @@ export function deriveDesign(draft: DesignDraft, source: DesignSource): DerivedD
     label: labels[id]!,
   });
   const json = toJson(graph, tensors, ids, base, order.cutMaterial);
-  return { tensors, order, labelled, json, design: toDesign(json, names) };
+  return { tensors, order, labelled, json, design: toDesign(json, names), table };
 }
 
 /** What Apply stores for a draft: the draft, the samples its tensors name with their labels, and the published data. */
