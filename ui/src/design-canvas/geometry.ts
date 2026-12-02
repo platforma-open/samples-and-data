@@ -27,6 +27,38 @@ export const contains = (box: Box, point: Point) =>
   point.y >= box.y &&
   point.y <= box.y + box.height;
 
+const overlap = (first: Box, second: Box) =>
+  first.x < second.x + second.width &&
+  second.x < first.x + first.width &&
+  first.y < second.y + second.height &&
+  second.y < first.y + first.height;
+
+/** Where a square button of `size` goes next to `selection`, clear of `others` and inside `area`: above the top-right corner, else right of it, below the bottom-right corner, or left of the top-left one. */
+export function buttonSpot(
+  selection: Box,
+  others: Box[],
+  area: { width: number; height: number },
+  size: number,
+  gap: number,
+): Point {
+  const right = selection.x + selection.width;
+  const spots = [
+    { x: right - size, y: selection.y - gap - size },
+    { x: right + gap, y: selection.y },
+    { x: right - size, y: selection.y + selection.height + gap },
+    { x: selection.x - gap - size, y: selection.y },
+  ];
+  const inside = (spot: Point) => ({
+    x: Math.min(Math.max(spot.x, 0), area.width - size),
+    y: Math.min(Math.max(spot.y, 0), area.height - size),
+  });
+  const clear = (spot: Point) =>
+    inside(spot).x === spot.x &&
+    inside(spot).y === spot.y &&
+    !others.some((other) => overlap({ ...spot, width: size, height: size }, other));
+  return spots.find(clear) ?? inside(spots[0]!);
+}
+
 /** A side of a box. */
 export type Side = "left" | "right" | "top" | "bottom";
 

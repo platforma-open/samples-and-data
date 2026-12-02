@@ -96,6 +96,10 @@ const styles = useCssModule();
 
     color: var(--txt-03);
     cursor: default;
+
+    & .key {
+      visibility: hidden;
+    }
   }
 }
 

@@ -34,10 +34,10 @@ import { arrangeInGrid } from "./arrange";
 import type { Arrow, ArrowKind, Refusal } from "./arrows";
 import { arrowKey, arrowsOf, looseIds } from "./arrows";
 import { busyKey, namingKey } from "./details";
-import type { EditResult } from "./edit";
+import type { Connected, EditResult } from "./edit";
 import {
   addNode,
-  connect,
+  connectAll,
   disconnect,
   insertNode,
   move,
@@ -53,6 +53,7 @@ import {
 import type { Box, Point } from "./geometry";
 import {
   arrowhead,
+  buttonSpot,
   contains,
   curve,
   curvePath,
@@ -101,7 +102,7 @@ const refusalText: Record<Refusal, string> = {
 const noticeMs = 3000;
 const snapReach = 6;
 const leastMove = 0.5;
-const barRoom = 40;
+const bar = { size: 32, gap: 8 };
 
 const styles = useCssModule();
 const root = useTemplateRef<HTMLElement>("root");
@@ -197,7 +198,7 @@ type Drawing = {
   arrow?: Pick<Arrow, "parent" | "child">;
   pointer: Point;
   node?: string;
-  refused?: Refusal;
+  refused?: (Refusal | undefined)[];
 };
 const drawing = shallowRef<Drawing>();
 const reattaching = computed(() => {
@@ -232,16 +233,20 @@ function localPoint(event: MouseEvent): Point {
   return { x: event.clientX - (box?.left ?? 0), y: event.clientY - (box?.top ?? 0) };
 }
 
+function notify(refused: Refusal, event: MouseEvent) {
+  const text = refusalText[refused];
+  if (text !== "") {
+    notice.value = { text, at: localPoint(event) };
+    hideNotice.start();
+  }
+}
+
 function apply(result: EditResult, event: MouseEvent) {
   if ("draft" in result) {
     emit("change", result.draft);
     return;
   }
-  const text = refusalText[result.refused];
-  if (text !== "") {
-    notice.value = { text, at: localPoint(event) };
-    hideNotice.start();
-  }
+  notify(result.refused, event);
 }
 
 const boxOf = (id: string | undefined) => nodeBox(findNode(id));
@@ -340,11 +345,33 @@ function startDrawing(event: PointerEvent) {
   window.addEventListener("pointercancel", stopDrawing);
 }
 
-function attempt(current: Drawing, node: string): EditResult {
-  if (current.arrow === undefined) {
-    return connect(props.draft, { parent: current.fixed, child: node, kind: current.kind });
+function arrowEnds(current: Drawing, node?: string): [string | undefined, string | undefined][] {
+  const chosen = selectedIds.value;
+  const many = current.arrow === undefined && chosen.length > 1;
+  if (many && chosen.includes(current.fixed)) {
+    return chosen.filter((id) => id !== node).map((id) => [id, node]);
   }
-  return reattach(props.draft, current.arrow, current.moving, node);
+  if (many && node !== undefined && chosen.includes(node)) {
+    return chosen.filter((id) => id !== current.fixed).map((id) => [current.fixed, id]);
+  }
+  return [current.moving === "child" ? [current.fixed, node] : [node, current.fixed]];
+}
+
+function attempt(current: Drawing, node: string): Connected {
+  if (current.arrow === undefined) {
+    return connectAll(
+      props.draft,
+      arrowEnds(current, node).map(([parent, child]) => ({
+        parent: parent!,
+        child: child!,
+        kind: current.kind,
+      })),
+    );
+  }
+  const result = reattach(props.draft, current.arrow, current.moving, node);
+  return "draft" in result
+    ? { draft: result.draft, refused: [undefined] }
+    : { draft: props.draft, refused: [result.refused] };
 }
 
 function target(event: PointerEvent, current: Drawing): Pick<Drawing, "node" | "refused"> {
@@ -352,8 +379,7 @@ function target(event: PointerEvent, current: Drawing): Pick<Drawing, "node" | "
   if (node === undefined || node === current.fixed) {
     return {};
   }
-  const result = attempt(current, node);
-  return { node, ...("refused" in result && { refused: result.refused }) };
+  return { node, refused: attempt(current, node).refused };
 }
 
 function continueDrawing(event: PointerEvent) {
@@ -371,8 +397,16 @@ function finishDrawing(event: PointerEvent) {
     return;
   }
   const { node } = target(event, current);
-  if (node !== undefined) {
-    apply(attempt(current, node), event);
+  if (node === undefined) {
+    return;
+  }
+  const result = attempt(current, node);
+  if (result.draft !== props.draft) {
+    emit("change", result.draft);
+  }
+  const refused = result.refused.find((reason) => reason !== undefined);
+  if (refused !== undefined) {
+    notify(refused, event);
   }
 }
 
@@ -380,25 +414,33 @@ onBeforeUnmount(stopDrawing);
 
 const ghost = computed(() => {
   const current = drawing.value;
-  const fixed = boxOf(current?.fixed);
-  if (current === undefined || fixed === undefined) {
+  if (current === undefined || boxOf(current.fixed) === undefined) {
     return undefined;
   }
-  const free =
-    (current.refused === undefined ? boxOf(current.node) : undefined) ?? pointBox(current.pointer);
-  const [parentBox, childBox] = current.moving === "child" ? [fixed, free] : [free, fixed];
-  const [parentSide, childSide] = facingSides(parentBox, childBox);
   const { x: offsetX, y: offsetY, zoom } = viewport.value;
   const toScreen = (point: Point) => ({
     x: point.x * zoom + offsetX,
     y: point.y * zoom + offsetY,
   });
-  const points = curve(sideEnd(parentBox, parentSide), sideEnd(childBox, childSide)).map(toScreen);
+  const lines = arrowEnds(current, current.node).map(([parent, child], index) => {
+    const refused = current.refused?.[index];
+    const boxAt = (id: string | undefined) => {
+      if (refused !== undefined && id === current.node) {
+        return pointBox(current.pointer);
+      }
+      return boxOf(id) ?? pointBox(current.pointer);
+    };
+    const [parentBox, childBox] = [boxAt(parent), boxAt(child)];
+    const [parentSide, childSide] = facingSides(parentBox, childBox);
+    const points = curve(sideEnd(parentBox, parentSide), sideEnd(childBox, childSide)).map(
+      toScreen,
+    );
+    return { path: curvePath(points), head: arrowhead(points), refused: refused !== undefined };
+  });
   return {
-    path: curvePath(points),
-    head: arrowhead(points),
-    refused: current.refused,
-    tip: current.moving === "child" ? points.at(-1)! : points[0]!,
+    lines,
+    refused: current.refused?.find((reason) => reason !== undefined),
+    tip: toScreen(current.pointer),
   };
 });
 
@@ -534,17 +576,26 @@ const calmSelection = computed(() => {
 });
 
 const arrangeBar = computed(() => {
-  const selected = calmSelection.value;
-  const boxes = (selected ?? []).map((node) => nodeBox(node)).filter((box) => box !== undefined);
+  const selected = calmSelection.value ?? [];
+  const boxes = selected.map((node) => nodeBox(node)).filter((box) => box !== undefined);
   if (boxes.length < 2 || spaced.value !== undefined || menu.value !== undefined) {
     return undefined;
   }
-  const bounds = boundsOf(boxes);
   const { x: panX, y: panY, zoom } = viewport.value;
-  return {
-    left: `${Math.max(barRoom, (bounds.x + bounds.width) * zoom + panX)}px`,
-    top: `${Math.min(dimensions.value.height - barRoom, (bounds.y + bounds.height) * zoom + panY)}px`,
-  };
+  const onScreen = (box: Box): Box => ({
+    x: box.x * zoom + panX,
+    y: box.y * zoom + panY,
+    width: box.width * zoom,
+    height: box.height * zoom,
+  });
+  const chosen = new Set(selected.map((node) => node.id));
+  const others = props.draft.layout
+    .filter((place) => !chosen.has(place.id))
+    .map((place) => nodeBox(findNode(place.id)))
+    .filter((box) => box !== undefined)
+    .map(onScreen);
+  const spot = buttonSpot(onScreen(boundsOf(boxes)), others, dimensions.value, bar.size, bar.gap);
+  return { left: `${spot.x}px`, top: `${spot.y}px` };
 });
 
 const selectionGrid = computed(() => {
@@ -1073,9 +1124,11 @@ defineExpose({
       aria-label="Arrange"
       @click="arrangeSelected"
     />
-    <svg v-if="ghost" :class="[styles.ghost, ghost.refused && styles.refused]">
-      <path :d="ghost.path" :class="styles.ghostLine" />
-      <path :d="ghost.head" :class="styles.ghostHead" />
+    <svg v-if="ghost" :class="styles.ghost">
+      <g v-for="(line, index) in ghost.lines" :key="index" :class="line.refused && styles.refused">
+        <path :d="line.path" :class="styles.ghostLine" />
+        <path :d="line.head" :class="styles.ghostHead" />
+      </g>
     </svg>
     <div
       v-if="refusal !== undefined && refusal.text !== ''"
@@ -1125,10 +1178,9 @@ defineExpose({
   display: none;
 }
 
-.arrange {
+:global(.pl-btn-ghost).arrange {
   position: absolute;
   z-index: 5;
-  translate: -100% 8px;
   background: var(--bg-elevated-01);
   border-radius: 8px;
   box-shadow: var(--shadow-m);

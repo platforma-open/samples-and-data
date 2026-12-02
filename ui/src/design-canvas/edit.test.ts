@@ -10,6 +10,7 @@ import type { EditResult } from "./edit";
 import {
   addNode,
   connect,
+  connectAll,
   disconnect,
   insertNode,
   raise,
@@ -86,6 +87,32 @@ describe("edits", () => {
       "remade",
       "remade",
     ]);
+  });
+
+  test("connectAll draws the allowed arrows as one draft and lists the refused ones", () => {
+    const many = syncSamples(empty, ["A", "B", "C", "D"]);
+    const fanned = connectAll(many, [
+      { parent: "A", child: "B", kind: "slice" },
+      { parent: "A", child: "C", kind: "slice" },
+      { parent: "A", child: "D", kind: "slice" },
+    ]);
+    expect(fanned.refused).toEqual([undefined, undefined, undefined]);
+    expect(arrowsOf(fanned.draft).map((arrow) => arrow.child)).toEqual(["B", "C", "D"]);
+
+    const merged = connectAll(fanned.draft, [
+      { parent: "B", child: "D", kind: "slice" },
+      { parent: "D", child: "A", kind: "slice" },
+    ]);
+    expect(merged.refused).toEqual(["mix", "cycle"]);
+    expect(merged.draft).toBe(fanned.draft);
+
+    const pooled = connectAll(many, [
+      { parent: "A", child: "D", kind: "portion" },
+      { parent: "B", child: "D", kind: "portion" },
+      { parent: "D", child: "D", kind: "portion" },
+    ]);
+    expect(pooled.refused).toEqual([undefined, undefined, "self"]);
+    expect(parentsOf(pooled.draft, "D")).toEqual(["A", "B"]);
   });
 
   test("reverse swaps the direction and keeps the kind", () => {

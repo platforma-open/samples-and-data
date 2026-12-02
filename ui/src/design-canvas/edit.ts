@@ -58,6 +58,22 @@ export function connect(draft: DesignDraft, arrow: Arrow): EditResult {
   };
 }
 
+/** The outcome of drawing several arrows: the new draft, and each arrow's refusal, if any. */
+export type Connected = { draft: DesignDraft; refused: (Refusal | undefined)[] };
+
+/** Draws each arrow that `connect` allows, in order, as one edit. */
+export function connectAll(draft: DesignDraft, arrows: Arrow[]): Connected {
+  return arrows.reduce<Connected>(
+    (state, arrow) => {
+      const result = connect(state.draft, arrow);
+      return "draft" in result
+        ? { draft: result.draft, refused: [...state.refused, undefined] }
+        : { draft: state.draft, refused: [...state.refused, result.refused] };
+    },
+    { draft, refused: [] },
+  );
+}
+
 /** Removes one arrow, and the child from the parent's piece order; a missing arrow changes nothing. */
 export function disconnect(draft: DesignDraft, parent: string, child: string): DesignDraft {
   const current = parentsOf(draft, child);

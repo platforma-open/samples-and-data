@@ -1,8 +1,48 @@
 import { describe, expect, test } from "vitest";
 import type { Box } from "./geometry";
-import { arrowRoom, curve, facingSides, linkEnds, pointAt, pointBox, sideEnd } from "./geometry";
+import {
+  arrowRoom,
+  buttonSpot,
+  curve,
+  facingSides,
+  linkEnds,
+  pointAt,
+  pointBox,
+  sideEnd,
+} from "./geometry";
 
 const box = (x: number, y: number): Box => ({ x, y, width: 160, height: 40 });
+
+describe("buttonSpot", () => {
+  const area = { width: 1000, height: 800 };
+  const selection: Box = { x: 300, y: 300, width: 160, height: 140 };
+
+  test("sits above the selection's top-right corner when that is free", () => {
+    expect(buttonSpot(selection, [], area, 32, 8)).toEqual({ x: 428, y: 260 });
+  });
+
+  test("moves right, then below, then left, away from nodes and the area edge", () => {
+    expect(buttonSpot(selection, [box(400, 240)], area, 32, 8)).toEqual({ x: 468, y: 300 });
+    expect(buttonSpot(selection, [box(400, 240), box(470, 290)], area, 32, 8)).toEqual({
+      x: 428,
+      y: 448,
+    });
+    expect(buttonSpot({ ...selection, y: 0, x: 840 }, [], area, 32, 8)).toEqual({
+      x: 840 + 160 - 32,
+      y: 148,
+    });
+    expect(
+      buttonSpot(selection, [box(400, 240), box(470, 290), box(400, 445)], area, 32, 8),
+    ).toEqual({ x: 260, y: 300 });
+  });
+
+  test("stays inside the area when no spot is free", () => {
+    expect(buttonSpot({ x: -50, y: -50, width: 1100, height: 900 }, [], area, 32, 8)).toEqual({
+      x: 968,
+      y: 0,
+    });
+  });
+});
 
 describe("facingSides", () => {
   test("picks the sides across the axis where the boxes lie further apart", () => {
