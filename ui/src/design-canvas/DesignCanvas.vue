@@ -82,10 +82,10 @@ const refusalText: Record<Refusal, string> = {
   self: "",
   exists: "Already connected.",
   cycle: "This would make a loop.",
-  kind: "Arrows into a node share one kind.",
-  mix: "Only Aliquot or Remade arrows can merge.",
+  kind: "Arrows into one node share one kind. Give the other step its own node, then pool both with Aliquot arrows.",
+  mix: "Slice and Later arrows can't merge. Pool the parents into one node with Aliquot arrows, then Slice or Later from it.",
 };
-const noticeMs = 3000;
+const noticeMs = 5000;
 
 const styles = useCssModule();
 const root = useTemplateRef<HTMLElement>("root");
