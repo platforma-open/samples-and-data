@@ -32,16 +32,16 @@ const styles = useCssModule();
         :aria-description="item.description"
         @click="emit('pick', item.tool)"
       >
-        <PlIcon24 v-if="item.tool === 'pointer'" name="cursor-pointer" :class="styles.icon" />
+        <PlIcon24 v-if="item.tool === 'pointer'" name="cursor-pointer" size="small" />
         <svg
           v-else
           :class="[styles.swatch, styles[item.tool]]"
-          viewBox="0 0 32 12"
+          viewBox="0 0 16 16"
           aria-hidden="true"
         >
-          <path d="M 2 6 L 24 6" :class="styles.line" />
-          <path v-if="item.tool === 'slice'" d="M 8 2 L 8 10" :class="styles.line" />
-          <path d="M 30 6 L 23 2.5 L 23 9.5 Z" :class="styles.head" />
+          <path d="M 1 8 L 11 8" :class="styles.line" />
+          <path v-if="item.tool === 'slice'" d="M 5 5 L 5 11" :class="styles.line" />
+          <path d="M 15 8 L 10 5 L 10 11 Z" :class="styles.head" />
         </svg>
         <span :class="styles.name">{{ item.name }}</span>
         <kbd :class="styles.key">{{ item.key.toUpperCase() }}</kbd>
@@ -65,12 +65,12 @@ const styles = useCssModule();
 
 .button {
   display: grid;
-  grid-template-columns: 32px 1fr auto;
+  grid-template-columns: 16px 1fr auto;
   align-items: center;
   gap: 8px;
   inline-size: 100%;
   block-size: 32px;
-  padding-inline: 6px 8px;
+  padding-inline: 8px;
   border: none;
   border-radius: 6px;
   background: transparent;
@@ -90,13 +90,9 @@ const styles = useCssModule();
   }
 }
 
-.icon {
-  justify-self: center;
-}
-
 .swatch {
-  inline-size: 32px;
-  block-size: 12px;
+  inline-size: 16px;
+  block-size: 16px;
 }
 
 .name {
@@ -118,7 +114,7 @@ const styles = useCssModule();
 .line {
   fill: none;
   stroke: currentcolor;
-  stroke-width: 1.5;
+  stroke-width: 1;
 }
 
 .head {
@@ -126,10 +122,10 @@ const styles = useCssModule();
 }
 
 .later .line {
-  stroke-dasharray: 5 3;
+  stroke-dasharray: 3 2;
 }
 
 .remade .line {
-  stroke-width: 3.5;
+  stroke-width: 2;
 }
 </style>
