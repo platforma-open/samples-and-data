@@ -284,7 +284,15 @@ export function buildB(
             ),
           ];
         }
-        const of = from.length === 1 ? from[0]! : from;
+        const remadeOf = (key: string): From =>
+          from.length === 1
+            ? { of: from[0]!, part: "remade" }
+            : {
+                of: from.map((parent) =>
+                  virtual(`${key}:${parent}`, { of: parent, part: "remade" }, `${genCol}=${g}`),
+                ),
+                part: "portion",
+              };
         const by = cfg.columns[genCol!]!.libraryBy ?? [];
         const libKey = (id: string): string => by.map((c) => metaOf.get(id)![c] ?? "").join("|");
         const libs = [...new Set(ids2.map(libKey))];
@@ -295,12 +303,12 @@ export function buildB(
           let s0: string;
           if (lib.length) {
             s0 = lib[0]!;
-            sample(s0, { of, part: "remade" });
+            sample(s0, remadeOf(`remade:${gkey}:${g}:${lk}`));
             mine = mine.filter((id) => !lib.includes(id));
           } else {
             s0 = virtual(
               `gen:${gkey}:${g}:${lk}`,
-              { of, part: "remade" },
+              remadeOf(`remade:${gkey}:${g}:${lk}`),
               `${genCol}=${g}${lk ? `.${lk}` : ""}`,
             );
           }
