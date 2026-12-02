@@ -1,4 +1,9 @@
-import { designAnalyses, designFactors, parseDesignTensorId } from "@platforma-sdk/model";
+import {
+  createGlobalPObjectId,
+  designAnalyses,
+  designFactors,
+  parseDesignTensorId,
+} from "@platforma-sdk/model";
 import type { DesignTensorId } from "@platforma-sdk/model";
 import type { DerivedDesign, TensorRow } from "./index";
 
@@ -50,8 +55,9 @@ export function designAnalysisRows(derived: DerivedDesign, rows: TensorRow[]): D
     const key = parseDesignTensorId(id);
     return key.type === "recurrence" ? recurrence : byId.get(key.tensor);
   };
-  // the design id is not read back: the ids are parsed here and never leave the viewer
-  return designAnalyses("", derived.design).flatMap((analysis): DesignAnalysis[] => {
+  // a fixed address, not the published one: these ids are parsed here and never leave the viewer
+  const design = createGlobalPObjectId("viewer", "design");
+  return designAnalyses(design, derived.design).flatMap((analysis): DesignAnalysis[] => {
     const members = analysis.tensors
       .map(rowOf)
       .filter((row): row is TensorRow => row !== undefined);

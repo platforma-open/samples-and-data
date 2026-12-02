@@ -87,11 +87,13 @@ wf.body(func(args) {
 	// to an abundance by the sample axis named in pl7.app/design/sampleAxis.
 	designExports := {}
 	for d in args.designObjects {
+		domain := { "pl7.app/blockId": blockId }
+		domain[design.ID_DOMAIN] = d.id
 		designExports["design." + d.id] = design.publish({
 			label: d.label,
 			sampleAxis: sampleIdAxis,
 			samples: d.samples,
-			domain: { "pl7.app/blockId": blockId, "pl7.app/design/designId": d.id },
+			domain: domain,
 			data: d.data
 		})
 	}
