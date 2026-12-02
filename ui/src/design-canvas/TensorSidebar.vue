@@ -53,11 +53,11 @@ const counts = computed(() => {
 /**
  * The one collapsed line: the column the members are told apart by, which is what picks this
  * analysis out of the list. Where one member has nothing to be told apart from, the axis it runs
- * over says the most. What it runs from and to shows when the line is opened.
+ * over says the most. The prefix says which of the two the line holds, since both are columns.
  */
-function summary(section: DesignAnalysis): string {
-  if (section.factors.length > 0) return section.factors.join(" \u00b7 ");
-  return section.lead.by || "no axis";
+function summary(section: DesignAnalysis): { prefix: string; text: string } {
+  if (section.factors.length > 0) return { prefix: "by", text: section.factors.join(" \u00b7 ") };
+  return { prefix: "over", text: section.lead.by || "no axis" };
 }
 
 /** The pieces a tensor's groups may be reordered by dragging, where it has any. */
@@ -172,11 +172,15 @@ function drop(row: TensorRow, to: number) {
                    many tensors it holds; the columns beside this one say which analysis it is. -->
               {{ section.lead.type }}
             </span>
-            <span :class="styles.summary">{{ summary(section) }}</span>
+            <span :class="styles.summary">
+              <span :class="styles.prefix">{{ summary(section).prefix }}</span>
+              {{ summary(section).text }}
+            </span>
             <span :class="styles.under">
-              <span :class="styles.note">{{
-                section.shared.map(([column, value]) => `${column}: ${value}`).join(", ")
-              }}</span>
+              <span v-if="section.shared.length > 0" :class="styles.shared">
+                <span :class="styles.prefix">all</span>
+                {{ section.shared.map(([column, value]) => `${column}: ${value}`).join(", ") }}
+              </span>
             </span>
           </li>
           <template v-if="open.has(section.key)">
@@ -316,6 +320,21 @@ function drop(row: TensorRow, to: number) {
 
 .summary {
   font-size: 13px;
+}
+
+/* the system's word, set apart from the column names beside it: small capitals in the faintest
+   text colour, so the columns read as the content */
+.prefix {
+  margin-inline-end: 4px;
+  color: var(--txt-03);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.shared {
+  color: var(--txt-02);
 }
 
 .row:hover {
