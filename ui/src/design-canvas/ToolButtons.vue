@@ -4,14 +4,13 @@ import { useCssModule } from "vue";
 import type { Tool } from "./DesignCanvas.vue";
 import { tools } from "./tools";
 
-const props = defineProps<{ tool: Tool }>();
+const props = defineProps<{ tool: Tool; mode: "edit" | "view" }>();
 const emit = defineEmits<{ pick: [tool: Tool] }>();
 const styles = useCssModule();
 </script>
 
 <template>
   <div
-    :class="styles.root"
     role="toolbar"
     aria-label="Tools"
     aria-orientation="vertical"
@@ -28,7 +27,8 @@ const styles = useCssModule();
       <button
         type="button"
         :class="styles.button"
-        :aria-pressed="props.tool === item.tool"
+        :disabled="props.mode === 'view'"
+        :aria-pressed="props.mode === 'edit' && props.tool === item.tool"
         :aria-description="item.description"
         @click="emit('pick', item.tool)"
       >
@@ -52,15 +52,18 @@ const styles = useCssModule();
 </template>
 
 <style module>
-.root {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 2px;
-}
-
 .tip {
   display: block;
+
+  &:first-child .button {
+    border-start-start-radius: var(--edge-radius);
+    border-start-end-radius: var(--edge-radius);
+  }
+
+  &:last-child .button {
+    border-end-start-radius: var(--edge-radius);
+    border-end-end-radius: var(--edge-radius);
+  }
 }
 
 .button {
@@ -72,7 +75,6 @@ const styles = useCssModule();
   block-size: 32px;
   padding-inline: 8px;
   border: none;
-  border-radius: 6px;
   background: transparent;
   color: var(--txt-02);
   font: inherit;
@@ -80,13 +82,20 @@ const styles = useCssModule();
   text-align: start;
   cursor: pointer;
 
-  &:hover {
+  &:hover:enabled:not([aria-pressed="true"]) {
     background: var(--btn-sec-hover-grey);
   }
 
   &[aria-pressed="true"] {
     background: var(--color-active-select);
     color: var(--txt-01);
+  }
+
+  &:disabled {
+    --icon-color: currentcolor;
+
+    color: var(--txt-03);
+    cursor: default;
   }
 }
 

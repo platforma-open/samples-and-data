@@ -22,7 +22,6 @@ import {
   PlEditableTitle,
   PlIcon24,
   PlLoaderCircular,
-  PlSearchField,
   PlTooltip,
 } from "@platforma-sdk/ui-vue";
 import { useEventListener } from "@vueuse/core";
@@ -110,17 +109,27 @@ const sampleRows = computed(() => {
   }));
 });
 const found = computed(() => search(query.value, sampleRows.value, names.value));
-const matchText = computed(() => {
+const matchIds = computed(() => {
   const placed = new Set(shown.value?.layout.map((place) => place.id));
-  const count = found.value.nodes
+  return found.value.nodes
     .keys()
     .filter((id) => placed.has(id))
-    .toArray().length;
+    .toArray();
+});
+const matchText = computed(() => {
+  const count = matchIds.value.length;
   if (count === 0) {
     return "No matches";
   }
   return count === 1 ? "1 match" : `${count} matches`;
 });
+const matchesSelected = computed(
+  () =>
+    matchIds.value.length > 0 &&
+    matchIds.value.length === selected.value.size &&
+    matchIds.value.every((id) => selected.value.has(id)),
+);
+const toggleMatches = () => canvas.value?.select(matchesSelected.value ? [] : matchIds.value);
 
 const marks = computed(() => {
   const hover = new Map(hovered.value.map((id) => [id, "hover" as const]));
@@ -170,6 +179,11 @@ const searchOpen = shallowRef(false);
 async function openSearch() {
   searchOpen.value = true;
   await nextTick();
+  searchBox.value?.querySelector("input")?.focus();
+}
+
+function clearSearch() {
+  query.value = "";
   searchBox.value?.querySelector("input")?.focus();
 }
 
@@ -596,11 +610,38 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
               >
                 <Transition :enter-from-class="styles.folded" :leave-to-class="styles.folded">
                   <div v-if="searchOpen" :class="styles.reveal">
-                    <PlSearchField
+                    <input
                       v-model="query"
-                      :class="styles.searchField"
+                      :class="styles.query"
+                      type="text"
+                      spellcheck="false"
                       placeholder="Search samples and values"
-                      clearable
+                      aria-label="Search samples and values"
+                    />
+                    <PlTooltip
+                      v-if="query.trim() !== ''"
+                      position="bottom"
+                      :hide="found.columns.length === 0"
+                    >
+                      <button
+                        type="button"
+                        :class="styles.count"
+                        :aria-pressed="matchesSelected"
+                        :disabled="matchIds.length === 0"
+                        @click="toggleMatches"
+                      >
+                        {{ matchText }}
+                      </button>
+                      <template #tooltip>Also in columns: {{ found.columns.join(", ") }}</template>
+                    </PlTooltip>
+                    <PlBtnGhost
+                      v-if="query !== ''"
+                      icon="close"
+                      size="small"
+                      :class="styles.clear"
+                      title="Clear"
+                      aria-label="Clear search"
+                      @click="clearSearch"
                     />
                   </div>
                 </Transition>
@@ -613,18 +654,15 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
                   aria-label="Search"
                   @click="openSearch"
                 />
-                <PlTooltip
-                  v-if="searchOpen && query.trim() !== ''"
-                  position="bottom"
-                  :hide="found.columns.length === 0"
-                >
-                  <span :class="styles.count">{{ matchText }}</span>
-                  <template #tooltip>Also in columns: {{ found.columns.join(", ") }}</template>
-                </PlTooltip>
               </div>
             </div>
-            <div v-if="!wizardOpen" ref="toolBox">
-              <ToolButtons :class="styles.panel" :tool="tool" @pick="(next) => (tool = next)" />
+            <div ref="toolBox">
+              <ToolButtons
+                :class="styles.panel"
+                :tool="tool"
+                :mode="wizardOpen ? 'view' : 'edit'"
+                @pick="(next) => (tool = next)"
+              />
             </div>
           </div>
           <div :class="styles.bottom">
@@ -789,9 +827,11 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 }
 
 .panel {
+  --edge-radius: 7px;
+
   background: var(--bg-elevated-01);
   border: 1px solid var(--border-color-div-grey);
-  border-radius: 8px;
+  border-radius: calc(var(--edge-radius) + 1px);
   box-shadow: var(--shadow-m);
 }
 
@@ -813,7 +853,6 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 .topBar {
   box-sizing: border-box;
   display: flex;
-  padding: 2px;
 }
 
 .bottom {
@@ -828,8 +867,21 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 .controls {
   display: flex;
   align-items: center;
-  padding: 2px;
   pointer-events: auto;
+
+  & > :global(.pl-btn-ghost) {
+    border-radius: 0;
+
+    &:first-child {
+      border-start-start-radius: var(--edge-radius);
+      border-end-start-radius: var(--edge-radius);
+    }
+
+    &:last-child {
+      border-start-end-radius: var(--edge-radius);
+      border-end-end-radius: var(--edge-radius);
+    }
+  }
 }
 
 .hint {
@@ -847,21 +899,22 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 
 .search {
   display: grid;
-  grid-auto-flow: column;
-  align-items: center;
-  gap: 8px;
   min-inline-size: 0;
 }
 
-.searchButton {
+:global(.pl-btn-ghost).searchButton {
   grid-area: 1 / 1;
+  border-radius: var(--edge-radius);
   transition: background-color var(--motion);
 }
 
 .reveal {
   grid-area: 1 / 1;
-  interpolate-size: allow-keywords;
-  min-inline-size: 0;
+  display: grid;
+  grid-template-columns: 32px 1fr auto auto;
+  align-items: center;
+  inline-size: 320px;
+  max-inline-size: 100%;
   overflow: clip;
   transition:
     inline-size var(--motion),
@@ -874,24 +927,51 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
   transition-timing-function: ease-in;
 }
 
-.searchField {
-  inline-size: 240px;
-  min-block-size: 32px;
-  padding-inline: 4px;
-  transition: border-bottom-color var(--motion);
+.query {
+  grid-column: 2;
+  min-inline-size: 0;
+  block-size: 32px;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--txt-01);
+  font: inherit;
+  font-size: 13px;
+  caret-color: var(--border-color-focus);
 
-  & :global([data-testid="pl-search-field-icon"]) {
-    visibility: hidden;
-    /* Drop when uikit is 2.17.13 or newer: it keeps this icon from shrinking. */
-    flex-shrink: 0;
+  &::placeholder {
+    color: var(--txt-03);
   }
 }
 
 .count {
-  padding-inline-end: 4px;
+  block-size: 32px;
+  padding-inline: 8px;
+  border: none;
+  background: transparent;
   color: var(--txt-02);
+  font: inherit;
   font-size: 12px;
   white-space: nowrap;
+  cursor: pointer;
+
+  &:hover:enabled:not([aria-pressed="true"]) {
+    background: var(--btn-sec-hover-grey);
+  }
+
+  &[aria-pressed="true"] {
+    background: var(--color-active-select);
+    color: var(--txt-01);
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+:global(.pl-btn-ghost).clear {
+  border-radius: 0 var(--edge-radius) var(--edge-radius) 0;
 }
 
 .wizard {

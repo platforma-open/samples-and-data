@@ -965,6 +965,10 @@ defineExpose({
   panBy: (dx: number) => setViewport({ ...viewport.value, x: viewport.value.x + dx }),
   zoomIn: () => zoomIn({ duration: 150 }),
   zoomOut: () => zoomOut({ duration: 150 }),
+  select: (ids: string[]) => {
+    removeSelectedElements();
+    addSelectedElements(ids.map((id) => findNode(id)).filter((node) => node !== undefined));
+  },
   removeSelected: () => {
     if (!editing.value) {
       return;
