@@ -140,7 +140,8 @@ describe("the samples of a draft", () => {
   test("lose a parent that is gone, and keep the others", () => {
     const materials = [
       sample("B", { of: "GONE", part: "later" }),
-      sample("M", { of: ["GONE", "B"], part: "later" }),
+      node("M~B", { of: "B", part: "later" }),
+      sample("M", { of: ["GONE", "M~B"], part: "portion" }),
     ];
     const design = derived(materials, samplesOf(materials));
     expect(Object.keys(design.trajectories)).toEqual(["trajectory:M"]);

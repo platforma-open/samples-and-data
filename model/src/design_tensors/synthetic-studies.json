@@ -373,10 +373,22 @@
           "part": "slice"
         }
       },
+      "R3~dep": {
+        "from": {
+          "of": "dep",
+          "part": "slice"
+        }
+      },
+      "R3~str": {
+        "from": {
+          "of": "str",
+          "part": "slice"
+        }
+      },
       "R3": {
         "from": {
-          "of": ["dep", "str"],
-          "part": "slice"
+          "of": ["R3~dep", "R3~str"],
+          "part": "portion"
         }
       }
     },

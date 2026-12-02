@@ -130,7 +130,9 @@ describe("distinctPairs", () => {
       materials: [
         { id: "gate", sequenced: false, from: { of: "lib", part: "slice" as const } },
         { id: "a1", sequenced: true, from: { of: "gate", part: "portion" as const } },
-        { id: "a2", sequenced: true, from: { of: ["a1", "b1"], part: "remade" as const } },
+        { id: "a2~a1", sequenced: false, from: { of: "a1", part: "remade" as const } },
+        { id: "a2~b1", sequenced: false, from: { of: "b1", part: "remade" as const } },
+        { id: "a2", sequenced: true, from: { of: ["a2~a1", "a2~b1"], part: "portion" as const } },
       ],
     };
     const pairs = distinctPairs(through, ["lib", "gate", "a1", "b1", "a2"], meta, columns);

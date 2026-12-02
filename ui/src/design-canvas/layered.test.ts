@@ -15,7 +15,7 @@ import { nodeSize, syncSamples } from "./sync";
 const sample = (id: string, of?: string | string[]): DesignMaterial => ({
   id,
   sequenced: true,
-  ...(of !== undefined && { from: { of, part: "slice" } }),
+  ...(of !== undefined && { from: { of, part: Array.isArray(of) ? "portion" : "slice" } }),
 });
 
 const overlaps = (places: { x: number; y: number }[]) =>
@@ -144,7 +144,7 @@ function generatedStudy(mergeCount: number): DesignDraft {
   const merges: DesignMaterial[] = Array.from({ length: mergeCount }, (_, index) => ({
     id: `merge${index}`,
     sequenced: false,
-    from: { of: [pick(levels[2]!), pick(levels[3]!)], part: "remade" },
+    from: { of: [pick(levels[2]!), pick(levels[3]!)], part: "portion" },
   }));
   const materials = [...tree, ...merges];
   const ids = materials.map((material) => material.id);
