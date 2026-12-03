@@ -8,7 +8,7 @@ import {
   designAnalysisRows,
   designTensorRows,
 } from "@platforma-open/milaboratories.samples-and-data.model";
-import { PlBtnGhost, PlMaskIcon16 } from "@platforma-sdk/ui-vue";
+import { PlBtnGhost, PlIcon24, PlMaskIcon16 } from "@platforma-sdk/ui-vue";
 import { useElementSize } from "@vueuse/core";
 import { computed, ref, useCssModule, useTemplateRef } from "vue";
 import { countOf } from "../string_utils";
@@ -126,21 +126,33 @@ function move(row: TensorRow, from: number, to: number) {
       @keydown.esc="closeOnEsc"
     >
       <header :class="styles.header">
-        <PlBtnGhost
+        <span :class="styles.lead" />
+        <button
           ref="button"
-          icon="analytics"
-          size="small"
-          reverse
-          :class="styles.toggle"
-          :title="props.view === 'open' ? 'Hide analyses (Esc)' : 'Show analyses'"
+          type="button"
+          :class="styles.title"
+          :disabled="props.view === 'open'"
+          v-bind="props.view === 'closed' ? { title: 'Show analyses' } : {}"
           :aria-expanded="props.view === 'open'"
           @click="emit('toggle')"
         >
-          Analyses
-          <span v-if="sections.length > 0" :class="styles.badge" :title="counts">{{
-            sections.length
-          }}</span>
-        </PlBtnGhost>
+          <PlIcon24 name="analytics" :size="18" />
+          <span :class="styles.label">
+            Analyses
+            <span v-if="sections.length > 0" :class="styles.badge" :title="counts">{{
+              sections.length
+            }}</span>
+          </span>
+        </button>
+        <PlBtnGhost
+          icon="close"
+          size="small"
+          :class="styles.close"
+          title="Hide analyses (Esc)"
+          aria-label="Hide analyses"
+          :inert="props.view === 'closed'"
+          @click="emit('toggle')"
+        />
       </header>
       <p
         v-if="props.error !== undefined"
@@ -250,15 +262,9 @@ function move(row: TensorRow, from: number, to: number) {
   text-align: center;
 }
 
-.toggle .badge {
-  margin-inline-start: 6px;
-}
-
-:global(.pl-btn-ghost).toggle {
-  border-radius: var(--edge-radius);
-}
-
 .panel {
+  --fade: 75ms;
+
   box-sizing: border-box;
   inline-size: calc(var(--closed-width) + 2px);
   block-size: calc(var(--closed-height) + 2px);
@@ -278,6 +284,10 @@ function move(row: TensorRow, from: number, to: number) {
     flex: none;
     inline-size: calc(var(--open-width) - 2px);
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    --fade: 0s;
+  }
 }
 
 .opened {
@@ -286,9 +296,65 @@ function move(row: TensorRow, from: number, to: number) {
 }
 
 .header {
+  position: relative;
   display: flex;
-  justify-content: flex-end;
   border-block-end: 1px solid var(--border-color-div-grey);
+}
+
+.lead {
+  flex-grow: 1;
+  transition: flex-grow var(--motion);
+
+  .opened & {
+    flex-grow: 0;
+  }
+}
+
+.title {
+  block-size: var(--control-size);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 var(--icon-inset);
+  border: none;
+  border-radius: var(--edge-radius);
+  background: none;
+  color: var(--txt-01);
+  font: 600 var(--font-size-base) / 16px var(--font-family-base);
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover:enabled {
+    background: var(--btn-sec-hover-grey);
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+:global(.pl-btn-ghost).close {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  border-radius: 0 var(--edge-radius) 0 0;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--fade),
+    visibility var(--fade);
+
+  .opened & {
+    opacity: 1;
+    visibility: visible;
+    transition-delay: var(--fade);
+  }
 }
 
 .list {
