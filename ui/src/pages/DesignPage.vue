@@ -60,7 +60,7 @@ const searchBox = useTemplateRef<HTMLElement>("searchBox");
 const topBar = useTemplateRef<HTMLElement>("topBar");
 const toolBox = useTemplateRef<HTMLElement>("toolBox");
 
-const tool = shallowRef<Tool>("pointer");
+const tool = shallowRef<Tool>("select");
 const query = shallowRef("");
 const selected = shallowRef(new Set<string>());
 const hovered = shallowRef<string[]>([]);
@@ -307,7 +307,7 @@ function setAnswers(answers: DesignWizardAnswers) {
 function openWizard() {
   const stored = draft.value?.wizard;
   const offered = new Set(wizardColumns.value);
-  tool.value = "pointer";
+  tool.value = "select";
   setAnswers(
     stored === undefined
       ? suggestedAnswers(wizardSamples.value, wizardColumns.value)
@@ -484,10 +484,10 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
   } else if (event.key === "Escape" && !canvas.value?.cancel()) {
     if (pickedAnalysis.value !== undefined) {
       pickedAnalysis.value = undefined;
-    } else if (tool.value === "pointer" && analysesView.value === "open") {
+    } else if (tool.value === "select" && analysesView.value === "open") {
       toggleAnalyses();
     }
-    tool.value = "pointer";
+    tool.value = "select";
   } else if (event.key === "0") {
     void fitShown();
   }

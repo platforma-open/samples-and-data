@@ -4,7 +4,7 @@ import { tools } from "./tools";
 describe("tools", () => {
   it("gives each tool its own key", () => {
     expect(Object.fromEntries(tools.map((item) => [item.tool, item.key]))).toEqual({
-      pointer: "v",
+      select: "v",
       portion: "a",
       later: "l",
       slice: "s",

@@ -79,7 +79,7 @@ import { onMac } from "./tools";
 import { tween } from "./tween";
 
 /** The pointer, or an arrow kind to draw. */
-export type Tool = "pointer" | ArrowKind;
+export type Tool = "select" | ArrowKind;
 
 const props = defineProps<{
   draft: DesignDraft;
@@ -339,7 +339,7 @@ function startDrawing(event: PointerEvent) {
   }
   const parent = nodeIdAt(event);
   let next = grabbedEnd(event);
-  if (next === undefined && props.tool !== "pointer" && parent !== undefined) {
+  if (next === undefined && props.tool !== "select" && parent !== undefined) {
     next = { fixed: parent, moving: "child", kind: props.tool, pointer: flowPoint(event) };
   }
   if (next === undefined) {
@@ -594,7 +594,7 @@ const calmSelection = computed(() => {
   const selected = getSelectedNodes.value;
   if (
     !editing.value ||
-    props.tool !== "pointer" ||
+    props.tool !== "select" ||
     userSelectionActive.value ||
     drawing.value !== undefined ||
     swapping.value !== undefined ||
@@ -922,7 +922,7 @@ function keepInnerArrows() {
 }
 
 function onEdgeClick({ event, edge }: EdgeMouseEvent) {
-  if (editing.value && props.tool !== "pointer" && event instanceof MouseEvent) {
+  if (editing.value && props.tool !== "select" && event instanceof MouseEvent) {
     apply(setKind(props.draft, edge.target, props.tool), event);
   }
 }
@@ -1105,7 +1105,7 @@ defineExpose({
     ref="root"
     :class="[
       styles.root,
-      props.tool !== 'pointer' && editing && styles.drawing,
+      props.tool !== 'select' && editing && styles.drawing,
       swapping !== undefined && styles.swapping,
     ]"
     @pointerdown.capture="
@@ -1121,7 +1121,7 @@ defineExpose({
     <VueFlow
       :nodes="nodes"
       :edges="edges"
-      :nodes-draggable="editing && props.tool === 'pointer'"
+      :nodes-draggable="editing && props.tool === 'select'"
       :nodes-connectable="false"
       :elements-selectable="editing"
       :elevate-nodes-on-select="false"

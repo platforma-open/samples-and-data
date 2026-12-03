@@ -5,7 +5,7 @@ export const onMac = navigator.userAgent.includes("Mac");
 
 /** Each tool's name, key and one-sentence description, in panel order. */
 export const tools: { tool: Tool; name: string; key: string; description: string }[] = [
-  { tool: "pointer", name: "Pointer", key: "v", description: "Select and move." },
+  { tool: "select", name: "Select", key: "v", description: "Select and move." },
   {
     tool: "portion",
     name: "Aliquot",

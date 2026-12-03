@@ -32,7 +32,7 @@ const styles = useCssModule();
         :aria-description="item.description"
         @click="emit('pick', item.tool)"
       >
-        <PlIcon24 v-if="item.tool === 'pointer'" name="cursor-pointer" :class="styles.glyph" />
+        <PlIcon24 v-if="item.tool === 'select'" name="cursor-pointer" :class="styles.glyph" />
         <svg
           v-else
           :class="[styles.glyph, styles[item.tool]]"
