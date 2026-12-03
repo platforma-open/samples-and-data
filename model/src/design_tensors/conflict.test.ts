@@ -13,7 +13,7 @@ const sourceOf = (labels: Record<string, string>): DesignSource => ({
 });
 const draft: DesignDraft = {
   ...emptyDraft(),
-  materials: [{ id: "S2", sequenced: true, from: { of: "S1", part: "later" } }],
+  materials: [{ id: "S2", sequenced: true, from: { of: "S1", part: "slice" } }],
 };
 const labels = { S1: "Day 1", S2: "Day 2", S3: "Control" };
 const applied = applyDesign(draft, sourceOf(labels));

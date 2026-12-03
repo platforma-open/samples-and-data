@@ -99,7 +99,7 @@ test("the same barcodes for two samples of one group block Run", () => {
 });
 
 describe("applied designs", () => {
-  const labels = { S1: "Day 1", S2: "Day 2", S3: "Control" } as Record<PlId, string>;
+  const labels = { S1: "Day 1", S2: "Day 2", S3: "Control" };
   const withSamples = (sampleLabels: Record<PlId, string>): BlockData => ({
     ...blockData([]),
     sampleIds: Object.keys(sampleLabels) as PlId[],
@@ -107,7 +107,7 @@ describe("applied designs", () => {
   });
   const draft: DesignDraft = {
     ...emptyDraft(),
-    materials: [{ id: "S2", sequenced: true, from: { of: "S1", part: "later" } }],
+    materials: [{ id: "S2", sequenced: true, from: { of: "S1", part: "slice" } }],
   };
   const applied = applyDesign(draft, withSamples(labels));
   const designed = (data: BlockData, design = applied): BlockData => ({
@@ -127,7 +127,7 @@ describe("applied designs", () => {
   });
 
   test("an added sample or a changed label does not block Run", () => {
-    const more = { ...labels, S2: "Day 2b", S4: "Day 3" } as Record<PlId, string>;
+    const more = { ...labels, S2: "Day 2b", S4: "Day 3" };
     expect(blockArgsIssues(designed(withSamples(more)))).toEqual([]);
   });
 

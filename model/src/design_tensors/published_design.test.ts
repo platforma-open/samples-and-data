@@ -95,6 +95,16 @@ describe("a panel", () => {
     ]);
     expect(design.labels.materials).toEqual({ LIB: "Library", ALQ: "Second sort" });
   });
+
+  test("has no arm for a later child's cut: what changed over time is no treatment", () => {
+    const later = [
+      node("LIB"),
+      sample("A", { of: "LIB", part: "slice" }),
+      node("L", { of: "LIB", part: "later" }),
+      sample("B", { of: "L", part: "slice" }),
+    ];
+    expect(derived(later, samplesOf(later)).panels).toEqual({});
+  });
 });
 
 describe("a recurrence", () => {
@@ -139,8 +149,8 @@ describe("the samples of a draft", () => {
 
   test("lose a parent that is gone, and keep the others", () => {
     const materials = [
-      sample("B", { of: "GONE", part: "later" }),
-      node("M~B", { of: "B", part: "later" }),
+      sample("B", { of: "GONE", part: "slice" }),
+      node("M~B", { of: "B", part: "slice" }),
       sample("M", { of: ["GONE", "M~B"], part: "portion" }),
     ];
     const design = derived(materials, samplesOf(materials));
@@ -157,8 +167,8 @@ describe("what an edge does to a trajectory", () => {
     );
   };
 
-  test("a later edge puts its child in a position of its own", () => {
-    expect(paths({ of: "A", part: "later" })).toEqual([[["A"], ["B"]]]);
+  test("a later edge is no step: time alone selects nothing", () => {
+    expect(paths({ of: "A", part: "later" })).toEqual([]);
   });
 
   test("a portion edge fuses its two ends, so there is no step at all", () => {
@@ -179,6 +189,16 @@ describe("what an edge does to a trajectory", () => {
     const design = derived(materials, samplesOf(materials));
     expect(design.trajectories).toEqual({});
     expect(design.partitions["partition:m"]!.positions).toEqual([["m1"], ["m2"]]);
+  });
+
+  test("aliquots pooled back together are no step", () => {
+    const materials = [
+      sample("S"),
+      node("X", { of: "S", part: "portion" }),
+      node("Y", { of: "S", part: "portion" }),
+      sample("M", { of: ["X", "Y"], part: "portion" }),
+    ];
+    expect(derived(materials, samplesOf(materials)).trajectories).toEqual({});
   });
 
   test("a merge does not depend on the order of its parents", () => {
@@ -302,7 +322,6 @@ describe("the published design of two drawings that differ only in generated ids
   test("name a trajectory by the samples it ends in", () => {
     const materials = drawing(ascending);
     expect(Object.keys(derived(materials, samplesOf(materials)).trajectories)).toEqual([
-      "trajectory:END",
       "trajectory:MID2",
       "trajectory:W",
       "trajectory:b1",
@@ -320,7 +339,7 @@ describe("tensor ids", () => {
     node("SORT", { of: "IN", part: "slice" }),
     sample("HI", { of: "SORT", part: "slice" }),
     sample("LO", { of: "SORT", part: "slice" }),
-    sample("HI2", { of: "HI", part: "later" }),
+    sample("HI2", { of: "HI", part: "slice" }),
     node("ALQ", { of: "IN", part: "portion" }),
     sample("CTRL", { of: "ALQ", part: "slice" }),
     sample("OTHER"),
@@ -380,10 +399,10 @@ describe("the published design", () => {
 
 describe("the designs a block publishes", () => {
   const applied = applyDesign(
-    draftOf([sample("S1"), sample("S2", { of: "S1", part: "later" })]),
+    draftOf([sample("S1"), sample("S2", { of: "S1", part: "slice" })]),
     sourceOf([
-      { id: "S1", label: "Day 1" },
-      { id: "S2", label: "Day 2" },
+      { id: "S1", label: "Round 1" },
+      { id: "S2", label: "Round 2" },
     ]),
   );
   const design = (label: string, withApplied: "applied" | "draft only"): ExperimentDesign => ({
@@ -395,7 +414,7 @@ describe("the designs a block publishes", () => {
 
   test("are the applied ones, as Apply stored them", () => {
     expect(applied.samples).toEqual(["S1", "S2"]);
-    expect(applied.labels).toEqual({ S1: "Day 1", S2: "Day 2" });
+    expect(applied.labels).toEqual({ S1: "Round 1", S2: "Round 2" });
     expect(designObjects([design("", "applied"), design("Second", "draft only")])).toEqual([
       { id: "D-", label: "Design 1", data: applied.data },
     ]);

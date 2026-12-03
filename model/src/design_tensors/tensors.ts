@@ -51,12 +51,13 @@ export function inferTensors(graph: Graph): Tensors & { sources: TensorSources }
 
       const cut = cut_of[current]!;
       if (cut.length > 1) partitions.push({ parent: current, pieces: cut });
-      // a `portion` or `later` child still holds material from current, so its cut is
-      // an arm here too, with current as the shared reference
+      // a `portion` child is all of current at the same moment, so its cut is an arm here
+      // too, with current as the shared reference. A `later` child is no arm: what changed
+      // over time is no treatment.
       const aliquotCuts = children[current]!.filter(
         (portion) =>
           parents[portion]!.length === 1 &&
-          (edge(current, portion).part === "portion" || edge(current, portion).part === "later") &&
+          edge(current, portion).part === "portion" &&
           cut_of[portion]!.length > 0,
       );
       const arms = new Map(
@@ -117,9 +118,21 @@ export function inferTensors(graph: Graph): Tensors & { sources: TensorSources }
     return source;
   }
 
+  // whether any material from source down to merged (source excluded) was made by a `slice` edge
+  function sliced_between(source: string, merged: string): boolean {
+    return Array.from(ancestors(merged)).some(
+      (material) =>
+        material !== source &&
+        ancestors(material).has(source) &&
+        edge(parents[material]![0]!, material).part === "slice",
+    );
+  }
+
+  // a step is a selection: without a `slice` edge on the way up, start has no position above
   function step_above(start: string): { above: string[]; piece: boolean } | null {
     let current = start;
     let exit: string | undefined;
+    let sliced = false;
     while (true) {
       // every parent of a merge shares one `from`, so the first parent's edge is the merge's edge
       if (
@@ -132,11 +145,12 @@ export function inferTensors(graph: Graph): Tensors & { sources: TensorSources }
       if (parent === null) {
         return null;
       }
+      sliced ||= sliced_between(parent, current);
       // a portion edge stays inside start's own class, so keep walking until we leave it
       if (class_of[parent]! !== class_of[start]!) {
         exit ??= current;
         if (sequenced_in(class_of[parent]!).length > 0) {
-          return { above: class_of[parent]!, piece: is_piece(exit) };
+          return sliced ? { above: class_of[parent]!, piece: is_piece(exit) } : null;
         }
       }
       current = parent;
