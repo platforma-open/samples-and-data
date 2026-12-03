@@ -63,9 +63,6 @@ const segmentsCross = ([start, end]: Segment, [otherStart, otherEnd]: Segment) =
 const segments = (points: Point[]) =>
   points.slice(1).map((point, index): Segment => [points[index]!, point]);
 
-const captionLift = 6;
-const captionClearance = 16;
-
 const siblingCrossings = (draft: Pick<DesignDraft, "materials" | "layout">) =>
   sharedEndCrossings(draft, "source");
 
@@ -271,20 +268,6 @@ describe("layered", () => {
         expect(sharedEndCrossings(draft, "target")).toEqual([]);
       },
     );
-
-    test("the later arrow keeps clear of the others, so its caption marks it alone", () => {
-      const draft = { materials, layout: layered(ids, { materials }) };
-      const { links, along } = drawn(draft);
-      const middle = along("start>later")[samplesAlong / 2]!;
-      const caption = { x: middle.x, y: middle.y - captionLift };
-      const nearest = Math.min(
-        ...links
-          .filter((link) => link.id !== "start>later")
-          .flatMap((link) => along(link.id))
-          .map((point) => Math.hypot(point.x - caption.x, point.y - caption.y)),
-      );
-      expect(nearest).toBeGreaterThan(captionClearance);
-    });
   });
 });
 

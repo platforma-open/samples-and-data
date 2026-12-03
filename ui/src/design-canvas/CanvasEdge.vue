@@ -9,7 +9,6 @@ import {
   linePath,
   outward,
   route,
-  routeAt,
   routePath,
   wavyPoints,
 } from "./geometry";
@@ -49,7 +48,6 @@ const shape = computed(() => {
     line: props.data.kind === "later" ? linePath(wavyPoints(pieces)) : path,
     hit: `${path} L ${placed.to.x} ${placed.to.y}`,
     head: arrowhead([base, placed.to], headSize),
-    middle: routeAt(pieces, 0.5),
     ...(props.data.kind === "remade" && {
       cut: doubleCut(pieces)
         .map((stroke) => linePath(stroke))
@@ -61,9 +59,6 @@ const shape = computed(() => {
     ],
   };
 });
-
-const captions: Partial<Record<ArrowKind, string>> = { later: "later" };
-const caption = computed(() => captions[props.data.kind]);
 </script>
 
 <template>
@@ -75,9 +70,6 @@ const caption = computed(() => captions[props.data.kind]);
     <path :d="shape.line" :class="styles.line" />
     <path v-if="shape.cut !== undefined" :d="shape.cut" :class="styles.line" />
     <path :d="shape.head" :class="styles.head" />
-    <text v-if="caption" :x="shape.middle.x" :y="shape.middle.y - 6" :class="styles.caption">
-      {{ caption }}
-    </text>
     <template v-if="props.selected && props.editable">
       <circle
         v-for="handle in shape.handles"
@@ -135,14 +127,5 @@ const caption = computed(() => captions[props.data.kind]);
   stroke-width: 1.5;
   pointer-events: all;
   cursor: grab;
-}
-
-.caption {
-  fill: var(--edge-color);
-  font-size: 11px;
-  text-anchor: middle;
-  paint-order: stroke;
-  stroke: var(--bg-elevated-01);
-  stroke-width: 4px;
 }
 </style>
