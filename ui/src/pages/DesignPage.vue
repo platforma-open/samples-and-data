@@ -39,6 +39,7 @@ import { onMac, tools } from "../design-canvas/tools";
 import { useDesignState } from "../design-canvas/useDesignState";
 import WizardPanel from "../design-wizard/WizardPanel.vue";
 import { suggestedAnswers, wizardDraft } from "../design-wizard/draft";
+import { previewFit } from "../design-wizard/previewFit";
 import type { Sample } from "../design-wizard/toDesign";
 import { countOf } from "../string_utils";
 
@@ -262,9 +263,10 @@ async function fitShown() {
 }
 
 let fittedOnce = false;
+const fitPreview = previewFit<DesignDraft>();
 
 function onMeasured() {
-  if (!fittedOnce || wizardOpen.value || fitWhenMeasured) {
+  if (!fittedOnce || fitWhenMeasured || fitPreview.claim(preview.value)) {
     fittedOnce = true;
     void fitShown();
   }
@@ -298,14 +300,18 @@ watch(placedSamples, (next, previous) => {
 function setAnswers(answers: DesignWizardAnswers) {
   wizard.value = answers;
   try {
-    preview.value = wizardDraft(
+    const measured = new Set(shown.value?.layout.map((place) => place.id));
+    const next = wizardDraft(
       wizardSamples.value,
       wizardColumns.value,
       answers,
       draft.value?.datasetId,
     );
+    preview.value = next;
     invalid.value = false;
-    void fitShown();
+    if (next.layout.every((place) => measured.has(place.id)) && fitPreview.claim(next)) {
+      void fitShown();
+    }
   } catch {
     invalid.value = true;
   }
