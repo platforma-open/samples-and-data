@@ -184,5 +184,6 @@ export type BlockOutputs = InferOutputsType<typeof platforma>;
 export type Href = InferHrefType<typeof platforma>;
 export * from "./args";
 export * from "./design_tensors";
+export * from "./design_tensors/conflict";
 export * from "./multiplexing-rules-validation";
 export * from "./template_params";

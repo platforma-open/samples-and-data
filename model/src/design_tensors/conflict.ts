@@ -1,8 +1,6 @@
-import type {
-  DesignApplied,
-  DesignSource,
-} from "@platforma-open/milaboratories.samples-and-data.model";
-import { applyDesign } from "@platforma-open/milaboratories.samples-and-data.model";
+import type { DesignApplied } from "../args";
+import type { DesignSource } from "./index";
+import { applyDesign } from "./index";
 
 /** Why the applied design differs from what the same drawing gives now. */
 export type Conflict =

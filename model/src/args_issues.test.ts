@@ -1,13 +1,16 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import type {
   BarcodeRule,
   BlockData,
+  DesignDraft,
   DSAny,
   DSMultiplexedFastq,
   ImportFileHandle,
   PlId,
 } from "./args";
+import { emptyDraft } from "./args";
 import { blockArgsIssues } from "./args_issues";
+import { applyDesign } from "./design_tensors";
 
 const sample = "SAMPLE0000000000000000000" as PlId;
 const group = "GROUP00000000000000000000" as PlId;
@@ -93,4 +96,56 @@ test("the same barcodes for two samples of one group block Run", () => {
       message: "Mux: Same barcodes assigned to different samples in the same group — g1: S1, S2.",
     },
   ]);
+});
+
+describe("applied designs", () => {
+  const labels = { S1: "Day 1", S2: "Day 2", S3: "Control" } as Record<PlId, string>;
+  const withSamples = (sampleLabels: Record<PlId, string>): BlockData => ({
+    ...blockData([]),
+    sampleIds: Object.keys(sampleLabels) as PlId[],
+    sampleLabels,
+  });
+  const draft: DesignDraft = {
+    ...emptyDraft(),
+    materials: [{ id: "S2", sequenced: true, from: { of: "S1", part: "later" } }],
+  };
+  const applied = applyDesign(draft, withSamples(labels));
+  const designed = (data: BlockData, design = applied): BlockData => ({
+    ...data,
+    designs: [{ id: "D1" as PlId, label: "Rounds", draft, applied: design }],
+  });
+
+  test("a design that still matches lets the block run", () => {
+    expect(blockArgsIssues(designed(withSamples(labels)))).toEqual([]);
+  });
+
+  test("a removed sample blocks Run", () => {
+    const { S3: _, ...rest } = labels;
+    expect(blockArgsIssues(designed(withSamples(rest)))).toEqual([
+      { severity: "error", message: "Rounds: 1 sample it names was removed. Apply it again." },
+    ]);
+  });
+
+  test("an added sample or a changed label does not block Run", () => {
+    const more = { ...labels, S2: "Day 2b", S4: "Day 3" } as Record<PlId, string>;
+    expect(blockArgsIssues(designed(withSamples(more)))).toEqual([]);
+  });
+
+  test("an applied design without stored labels blocks Run", () => {
+    const { labels: _, ...withoutLabels } = applied;
+    expect(blockArgsIssues(designed(withSamples(labels), withoutLabels as typeof applied))).toEqual(
+      [
+        {
+          severity: "error",
+          message: "Rounds: the applied drawing is no longer valid. Apply it again.",
+        },
+      ],
+    );
+  });
+
+  test("a draft that was never applied is not checked", () => {
+    const data = designed(withSamples({}));
+    data.designs = data.designs!.map(({ applied: _, ...design }) => design);
+    expect(blockArgsIssues(data)).toEqual([]);
+  });
 });
