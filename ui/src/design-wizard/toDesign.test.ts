@@ -92,11 +92,25 @@ test("a pre-filled day column walks each subject as one line", () => {
   const rows: Row[] = ["m1", "m2"].flatMap((mouse) =>
     ["0", "7", "14"].map((day) => ({ id: `${mouse}-d${day}`, meta: { mouse, day } })),
   );
-  const design = published(rows, ["mouse", "day"]);
-  expect(Object.values(design.trajectories)).toEqual(
-    ["m1", "m2"].map((mouse) => ({
-      positions: [[`${mouse}-d0`], [`${mouse}-d7`], [`${mouse}-d14`]],
-      pieceOf: [null, null, null],
-    })),
+  const table = wizardTable(
+    "",
+    ["mouse", "day"],
+    rows.map((row) => ({ ...row, name: row.id })),
+    {},
   );
+  const materials = designMaterials(buildDesign(table, suggestB(table)));
+  const parentOf = new Map(materials.map((material) => [material.id, material.from?.of]));
+  const line = (id: string | string[] | undefined): string[] =>
+    typeof id === "string" ? [...line(parentOf.get(id)), id] : [];
+
+  const above = (id: string) => line(parentOf.get(id));
+
+  for (const mouse of ["m1", "m2"]) {
+    expect(above(`${mouse}-d14`)).toEqual(expect.arrayContaining(above(`${mouse}-d7`)));
+    expect(above(`${mouse}-d7`)).toEqual(expect.arrayContaining(above(`${mouse}-d0`)));
+    expect(above(`${mouse}-d7`).length).toBeGreaterThan(above(`${mouse}-d0`).length);
+    expect(above(`${mouse}-d14`).length).toBeGreaterThan(above(`${mouse}-d7`).length);
+  }
+  expect(new Set(above("m1-d14")).isDisjointFrom(new Set(above("m2-d14")))).toBe(true);
+  expect(published(rows, ["mouse", "day"]).trajectories).toEqual({});
 });
