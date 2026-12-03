@@ -29,7 +29,7 @@ export const tools: { tool: Tool; name: string; key: string; description: string
   {
     tool: "remade",
     name: "Remade",
-    key: "m",
+    key: "r",
     description: "A new library built from the sequences read.",
   },
 ];
