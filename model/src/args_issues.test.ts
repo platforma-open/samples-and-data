@@ -120,7 +120,7 @@ describe("applied designs", () => {
   });
 
   test("a removed sample blocks Run", () => {
-    const { S3: _, ...rest } = labels;
+    const rest = { S1: "Day 1", S2: "Day 2" } as Record<PlId, string>;
     expect(blockArgsIssues(designed(withSamples(rest)))).toEqual([
       { severity: "error", message: "Rounds: 1 sample it names was removed. Apply it again." },
     ]);
