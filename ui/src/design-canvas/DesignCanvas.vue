@@ -60,6 +60,7 @@ import {
   linkEnds,
   nodeBox,
   pointBox,
+  revealShift,
   route,
   routePath,
   sideEnd,
@@ -84,6 +85,7 @@ const props = defineProps<{
   tool: Tool;
   mode: "edit" | "view";
   marks: Map<string, Mark>;
+  coveredRight: number;
 }>();
 const emit = defineEmits<{
   change: [draft: DesignDraft];
@@ -101,6 +103,7 @@ const refusalText: Record<Refusal, string> = {
 const noticeMs = 5000;
 const snapReach = 6;
 const leastMove = 0.5;
+const revealMargin = 24;
 const bar = { size: 32, gap: 8 };
 
 const styles = useCssModule();
@@ -822,10 +825,52 @@ function glideTo(draft: DesignDraft) {
   tidying.value = { stop, to, draft };
 }
 
+function reveal(boxes: Box[]) {
+  if (boxes.length === 0) {
+    return;
+  }
+  const { x: panX, y: panY, zoom } = viewport.value;
+  const free = {
+    x: revealMargin,
+    y: revealMargin,
+    width: dimensions.value.width - props.coveredRight - 2 * revealMargin,
+    height: dimensions.value.height - 2 * revealMargin,
+  };
+  const onScreen = boxes.map((box) => ({
+    x: box.x * zoom + panX,
+    y: box.y * zoom + panY,
+    width: box.width * zoom,
+    height: box.height * zoom,
+  }));
+  const whole = boundsOf(onScreen);
+  const hidden = onScreen.filter((box) => box.x + box.width > free.x + free.width);
+  const shift = revealShift(
+    whole.width <= free.width || hidden.length === 0 ? whole : boundsOf(hidden),
+    free,
+  );
+  if (shift.x !== 0 || shift.y !== 0) {
+    void setViewport({ x: panX + shift.x, y: panY + shift.y, zoom }, { duration: 200 });
+  }
+}
+
 function cleanUp() {
   const draft = { ...props.draft, layout: cleanedUp(props.draft) };
-  if (shiftedPlaces(draft.layout).length > 0) {
-    glideTo(draft);
+  if (shiftedPlaces(draft.layout).length === 0) {
+    return;
+  }
+  glideTo(draft);
+  if (props.coveredRight > 0) {
+    reveal(
+      draft.layout
+        .map((place) => {
+          const node = findNode(place.id);
+          if (node === undefined) {
+            return undefined;
+          }
+          return { x: place.x, y: place.y, ...node.dimensions };
+        })
+        .filter((box) => box !== undefined),
+    );
   }
 }
 
@@ -1021,7 +1066,7 @@ function onRename(id: string, name: string) {
 
 defineExpose({
   fit: (padding: Padding) => fitView({ padding, duration: 200 }),
-  panBy: (dx: number) => setViewport({ ...viewport.value, x: viewport.value.x + dx }),
+  reveal: (ids: string[]) => reveal(ids.map(boxOf).filter((box) => box !== undefined)),
   zoomIn: () => zoomIn({ duration: 150 }),
   zoomOut: () => zoomOut({ duration: 150 }),
   select: (ids: string[]) => {

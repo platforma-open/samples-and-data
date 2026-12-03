@@ -8,12 +8,36 @@ import {
   linkEnds,
   pointAt,
   pointBox,
+  revealShift,
   route,
   routeAt,
   sideEnd,
 } from "./geometry";
 
 const box = (x: number, y: number): Box => ({ x, y, width: 160, height: 40 });
+
+describe("revealShift", () => {
+  const free: Box = { x: 24, y: 24, width: 600, height: 500 };
+
+  test("leaves a box that is already free alone", () => {
+    expect(revealShift(box(100, 100), free)).toEqual({ x: 0, y: 0 });
+  });
+
+  test("pans a box out from under the right edge just far enough", () => {
+    expect(revealShift(box(560, 100), free)).toEqual({ x: -96, y: 0 });
+  });
+
+  test("pans a box off the top left back in", () => {
+    expect(revealShift(box(0, -30), free)).toEqual({ x: 24, y: 54 });
+  });
+
+  test("keeps an axis the box cannot fit on", () => {
+    expect(revealShift({ x: 500, y: 600, width: 900, height: 40 }, free)).toEqual({
+      x: 0,
+      y: -116,
+    });
+  });
+});
 
 describe("buttonSpot", () => {
   const area = { width: 1000, height: 800 };

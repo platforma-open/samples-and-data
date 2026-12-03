@@ -17,6 +17,20 @@ export function nodeBox(
   return { ...node.computedPosition, ...node.dimensions };
 }
 
+/** The least pan that brings a box into the free view; an axis it cannot fit on stays. */
+export function revealShift(box: Box, free: Box): Point {
+  const shift = (start: number, size: number, freeStart: number, freeSize: number) => {
+    if (size > freeSize) {
+      return 0;
+    }
+    return Math.max(0, freeStart - start) + Math.min(0, freeStart + freeSize - (start + size));
+  };
+  return {
+    x: shift(box.x, box.width, free.x, free.width),
+    y: shift(box.y, box.height, free.y, free.height),
+  };
+}
+
 /** A box of zero size at a point, so a free pointer can stand in for a node. */
 export const pointBox = (point: Point): Box => ({ ...point, width: 0, height: 0 });
 

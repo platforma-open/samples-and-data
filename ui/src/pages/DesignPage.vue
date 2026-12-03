@@ -25,20 +25,11 @@ import {
   PlTooltip,
 } from "@platforma-sdk/ui-vue";
 import { useEventListener } from "@vueuse/core";
-import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  provide,
-  shallowRef,
-  useCssModule,
-  useTemplateRef,
-  watch,
-} from "vue";
+import { computed, nextTick, provide, shallowRef, useCssModule, useTemplateRef, watch } from "vue";
 import { useApp } from "../app";
+import AnalysesPanel from "../design-canvas/AnalysesPanel.vue";
 import type { Tool } from "../design-canvas/DesignCanvas.vue";
 import DesignCanvas from "../design-canvas/DesignCanvas.vue";
-import TensorSidebar from "../design-canvas/TensorSidebar.vue";
 import ToolButtons from "../design-canvas/ToolButtons.vue";
 import type { MetaPair } from "../design-canvas/details";
 import { detailsKey, distinctPairs, shownPairs } from "../design-canvas/details";
@@ -61,8 +52,9 @@ const shortcuts = onMac
   ? { undo: "⌘Z", redo: "⇧⌘Z", find: "⌘F" }
   : { undo: "Ctrl+Z", redo: "Ctrl+Shift+Z", find: "Ctrl+F" };
 const fitMargin = 24;
+const analysesWidth = 320;
+const chromeInset = 8;
 const canvas = useTemplateRef<InstanceType<typeof DesignCanvas>>("canvas");
-const mainBox = useTemplateRef<HTMLElement>("mainBox");
 const canvasArea = useTemplateRef<HTMLElement>("canvasArea");
 const searchBox = useTemplateRef<HTMLElement>("searchBox");
 const topBar = useTemplateRef<HTMLElement>("topBar");
@@ -263,7 +255,7 @@ async function fitShown() {
   const top = (topBar.value?.getBoundingClientRect().bottom ?? area.top) - area.top;
   await canvas.value?.fit({
     left: `${left + fitMargin}px`,
-    right: `${fitMargin}px`,
+    right: `${coveredRight.value + fitMargin}px`,
     top: `${top + fitMargin}px`,
     bottom: `${fitMargin}px`,
   });
@@ -330,70 +322,33 @@ function openWizard() {
   );
 }
 
-const sidebarStorageKey = "design-tensor-panel";
-const sidebarWidthKey = "design-tensor-panel-width";
-const SIDEBAR_MIN = 320;
-const SIDEBAR_MAX = 900;
-function storedSidebarWidth(): number {
-  const saved = Number(localStorage.getItem(sidebarWidthKey));
-  return Number.isFinite(saved) && saved >= SIDEBAR_MIN ? Math.min(saved, SIDEBAR_MAX) : 460;
-}
-const sidebarWidth = shallowRef(storedSidebarWidth());
-function resizeSidebar(width: number) {
-  sidebarWidth.value = Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, Math.round(width)));
-  try {
-    localStorage.setItem(sidebarWidthKey, String(sidebarWidth.value));
-  } catch {
-    // a browser with storage blocked keeps the width for this session only
-  }
-}
+const analysesKey = "design-analyses-view";
 
-function storedSidebarView() {
+function storedAnalysesView() {
   try {
-    return localStorage.getItem(sidebarStorageKey) === "collapsed" ? "collapsed" : "open";
+    return localStorage.getItem(analysesKey) === "closed" ? "closed" : "open";
   } catch {
     return "open";
   }
 }
 
-const sidebarView = shallowRef<"open" | "collapsed">(storedSidebarView());
+const analysesView = shallowRef<"open" | "closed">(storedAnalysesView());
+const coveredRight = computed(() =>
+  analysesView.value === "open" ? analysesWidth + chromeInset : 0,
+);
 
-let centeredWidth: number | undefined;
-
-function followCanvasWidth() {
-  const width = canvasArea.value?.offsetWidth;
-  if (width === undefined || centeredWidth === undefined) {
-    return;
-  }
-  void canvas.value?.panBy((width - centeredWidth) / 2);
-  centeredWidth = width;
-}
-
-const centering = new ResizeObserver(followCanvasWidth);
-onBeforeUnmount(() => centering.disconnect());
-
-async function toggleSidebar() {
-  const area = canvasArea.value;
-  const main = mainBox.value;
-  sidebarView.value = sidebarView.value === "open" ? "collapsed" : "open";
+function toggleAnalyses() {
+  analysesView.value = analysesView.value === "open" ? "closed" : "open";
   try {
-    localStorage.setItem(sidebarStorageKey, sidebarView.value);
+    localStorage.setItem(analysesKey, analysesView.value);
   } catch (error) {
     console.warn(error);
   }
-  if (area === null || main === null) {
-    return;
-  }
-  centeredWidth ??= area.offsetWidth;
-  centering.observe(area);
-  await nextTick();
-  await Promise.allSettled(main.getAnimations().map((transition) => transition.finished));
-  if (main.getAnimations().length > 0) {
-    return;
-  }
-  followCanvasWidth();
-  centering.disconnect();
-  centeredWidth = undefined;
+}
+
+function hoverAnalysis(ids: string[]) {
+  hovered.value = ids;
+  canvas.value?.reveal(ids);
 }
 
 function closeWizard() {
@@ -525,6 +480,9 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
   } else if (event.key === "Delete" || event.key === "Backspace") {
     canvas.value?.removeSelected();
   } else if (event.key === "Escape" && !canvas.value?.cancel()) {
+    if (tool.value === "pointer" && analysesView.value === "open") {
+      toggleAnalyses();
+    }
     tool.value = "pointer";
   } else if (event.key === "0") {
     void fitShown();
@@ -580,12 +538,7 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
     </template>
     <PlLoaderCircular v-if="deleting" />
     <PlAlert v-else-if="draft === undefined" type="error">This design no longer exists.</PlAlert>
-    <div
-      v-else-if="shown !== undefined"
-      ref="mainBox"
-      :class="[styles.main, sidebarView === 'collapsed' && styles.sidebarCollapsed]"
-      :style="{ '--sidebar-width': `${sidebarWidth}px` }"
-    >
+    <div v-else-if="shown !== undefined" :class="styles.main">
       <div ref="canvasArea" :class="styles.canvas">
         <DesignCanvas
           ref="canvas"
@@ -594,6 +547,7 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
           :tool="tool"
           :mode="wizardOpen ? 'view' : 'edit'"
           :marks="marks"
+          :covered-right="coveredRight"
           @change="design.edit"
           @arrange="design.arrange"
           @select="(ids) => (selected = new Set(ids))"
@@ -714,6 +668,19 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
             </div>
           </div>
         </div>
+        <AnalysesPanel
+          :derived="derived.design"
+          :error="derived.error"
+          :sample-labels="app.model.data.sampleLabels"
+          :selected="selected"
+          :view="analysesView"
+          :width="analysesWidth"
+          :surface-class="styles.panel"
+          @toggle="toggleAnalyses"
+          @hover="hoverAnalysis"
+          @order-pieces="orderPieces"
+          @order-parts="orderParts"
+        />
         <Transition :enter-from-class="styles.hidden" :leave-to-class="styles.hidden">
           <div v-if="wizard !== undefined" ref="wizardBox" :class="styles.wizard">
             <WizardPanel
@@ -728,19 +695,6 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
           </div>
         </Transition>
       </div>
-      <TensorSidebar
-        :class="styles.sidebar"
-        :derived="derived.design"
-        :error="derived.error"
-        :sample-labels="app.model.data.sampleLabels"
-        :selected="selected"
-        :view="sidebarView"
-        @toggle="toggleSidebar"
-        @resize="resizeSidebar"
-        @hover="(ids) => (hovered = ids)"
-        @order-pieces="orderPieces"
-        @order-parts="orderParts"
-      />
     </div>
     <PlDialogModal v-model="deleteOpen" type="A">
       <template #title>Delete design?</template>
@@ -780,25 +734,16 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 
 .main {
   --motion: 150ms ease-out;
-  /* a starting width for the analyses table; the panel's edge drags it wider */
-  --sidebar-width: 460px;
-  --strip-width: 36px;
 
   block-size: 100%;
   display: grid;
-  grid-template-columns: 1fr var(--sidebar-width);
   border: 1px solid var(--border-color-div-grey);
   border-radius: 6px;
   overflow: clip;
-  transition: grid-template-columns var(--motion);
 
   @media (prefers-reduced-motion: reduce) {
     --motion: 0s;
   }
-}
-
-.sidebarCollapsed {
-  grid-template-columns: 1fr var(--strip-width);
 }
 
 .canvas {
@@ -998,15 +943,5 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 
 .hidden {
   transform: translateX(-100%);
-}
-
-.sidebar {
-  box-sizing: border-box;
-  inline-size: var(--sidebar-width);
-  border-inline-start: 1px solid var(--border-color-div-grey);
-}
-
-.sidebarCollapsed .sidebar {
-  inline-size: var(--strip-width);
 }
 </style>
