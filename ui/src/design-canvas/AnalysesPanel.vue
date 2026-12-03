@@ -8,7 +8,7 @@ import {
   designAnalysisRows,
   designTensorRows,
 } from "@platforma-open/milaboratories.samples-and-data.model";
-import { PlBtnGhost, PlIcon24, PlMaskIcon16 } from "@platforma-sdk/ui-vue";
+import { PlBtnGhost, PlIcon24, PlMaskIcon16, PlTooltip } from "@platforma-sdk/ui-vue";
 import { useElementSize } from "@vueuse/core";
 import { computed, ref, useCssModule, useTemplateRef } from "vue";
 import { countOf } from "../string_utils";
@@ -42,6 +42,17 @@ const rows = computed<TensorRow[]>(() =>
 const sections = computed<DesignAnalysis[]>(() =>
   props.derived === undefined ? [] : designAnalysisRows(props.derived, rows.value),
 );
+
+const kindText: Record<TensorRow["type"], string> = {
+  trajectory:
+    "Materials that each descend from the one before through selection, such as successive rounds. A clone's frequency can be compared across steps to see what was enriched.",
+  panel:
+    "Aliquots of one material, each of which underwent its own downstream treatment. Since they share a start, a clone can be compared across them.",
+  partition:
+    "The pieces of one separation, such as sort gates or concentration bins. Together they make up the parent, so a clone's shares across the pieces add up to its total.",
+  recurrence:
+    "Materials that don't share a starting point. Only whether a clone appears in more than one can be compared, not its frequency.",
+};
 
 /** `2 trajectories, 1 panel`: what the list holds, in the order the types are listed. */
 const counts = computed(() => {
@@ -190,7 +201,10 @@ function move(row: TensorRow, from: number, to: number) {
                   :class="[styles.chevron, open.has(section.key) && styles.down]"
                 />
               </button>
-              {{ section.lead.type }}
+              <PlTooltip element="span" position="left">
+                <span>{{ section.lead.type }}</span>
+                <template #tooltip>{{ kindText[section.lead.type] }}</template>
+              </PlTooltip>
             </span>
             <span :class="styles.summary">
               <span :class="styles.prefix">{{ summary(section).prefix }}</span>
