@@ -8,7 +8,7 @@ import {
   designAnalysisRows,
   designTensorRows,
 } from "@platforma-open/milaboratories.samples-and-data.model";
-import { PlBtnGhost, PlIcon24, PlMaskIcon16 } from "@platforma-sdk/ui-vue";
+import { PlBtnGhost, PlMaskIcon16 } from "@platforma-sdk/ui-vue";
 import { useElementSize } from "@vueuse/core";
 import { computed, ref, useCssModule, useTemplateRef } from "vue";
 import { countOf } from "../string_utils";
@@ -87,6 +87,14 @@ function toggle(key: string) {
   open.value = next;
 }
 
+function closeOnEsc(event: KeyboardEvent) {
+  if (props.view === "closed") {
+    return;
+  }
+  event.stopPropagation();
+  emit("toggle");
+}
+
 const membersOf = (section: DesignAnalysis) => section.rows.flatMap((row) => row.members);
 const marked = (members: string[]) => members.some((id) => props.selected.has(id));
 
@@ -107,136 +115,116 @@ function move(row: TensorRow, from: number, to: number) {
 
 <template>
   <div :class="styles.root">
-    <div
-      ref="button"
-      :class="[props.surfaceClass, styles.button, props.view === 'open' && styles.covered]"
+    <section
+      :class="[props.surfaceClass, styles.panel, props.view === 'open' && styles.opened]"
+      :style="{
+        '--open-width': `${props.width}px`,
+        '--closed-width': `${buttonSize.width.value}px`,
+        '--closed-height': `${buttonSize.height.value}px`,
+      }"
+      aria-label="Analyses"
+      @keydown.esc="closeOnEsc"
     >
-      <PlBtnGhost
-        icon="analytics"
-        size="small"
-        reverse
-        :class="styles.toggle"
-        title="Show analyses"
-        aria-expanded="false"
-        @click="emit('toggle')"
-      >
-        Analyses
-        <span v-if="sections.length > 0" :class="styles.badge" :title="counts">{{
-          sections.length
-        }}</span>
-      </PlBtnGhost>
-    </div>
-    <Transition
-      :enter-from-class="styles.folded"
-      :leave-active-class="styles.leaving"
-      :leave-to-class="styles.folded"
-    >
-      <section
-        v-if="props.view === 'open'"
-        :class="[props.surfaceClass, styles.panel]"
-        :style="{
-          '--open-width': `${props.width}px`,
-          '--closed-width': `${buttonSize.width.value}px`,
-          '--closed-height': `${buttonSize.height.value}px`,
-        }"
-        aria-label="Analyses"
-        @keydown.esc.stop="emit('toggle')"
-      >
-        <header :class="styles.header">
-          <PlIcon24 name="analytics" :size="18" />
-          <h3 :class="styles.title">Analyses</h3>
+      <header :class="styles.header">
+        <PlBtnGhost
+          ref="button"
+          icon="analytics"
+          size="small"
+          reverse
+          :class="styles.toggle"
+          :title="props.view === 'open' ? 'Hide analyses (Esc)' : 'Show analyses'"
+          :aria-expanded="props.view === 'open'"
+          @click="emit('toggle')"
+        >
+          Analyses
           <span v-if="sections.length > 0" :class="styles.badge" :title="counts">{{
             sections.length
           }}</span>
-          <PlBtnGhost
-            icon="close"
-            size="small"
-            :class="styles.close"
-            title="Hide analyses (Esc)"
-            aria-label="Hide analyses"
-            aria-expanded="true"
-            @click="emit('toggle')"
-          />
-        </header>
-        <p v-if="props.error !== undefined" :class="styles.error" :data-error="props.error">
-          This drawing is not a valid design.
-        </p>
-        <p v-else-if="sections.length === 0" :class="styles.empty">No samples in this dataset.</p>
-        <ol v-else :class="styles.list">
-          <template v-for="section in sections" :key="section.key">
+        </PlBtnGhost>
+      </header>
+      <p
+        v-if="props.error !== undefined"
+        :class="styles.error"
+        :data-error="props.error"
+        :inert="props.view === 'closed'"
+      >
+        This drawing is not a valid design.
+      </p>
+      <p v-else-if="sections.length === 0" :class="styles.empty" :inert="props.view === 'closed'">
+        No samples in this dataset.
+      </p>
+      <ol v-else :class="styles.list" :inert="props.view === 'closed'">
+        <template v-for="section in sections" :key="section.key">
+          <li
+            :class="[
+              styles.row,
+              marked(membersOf(section)) && styles.active,
+              props.picked === section.key && styles.picked,
+            ]"
+            @click="emit('pick', section.key, membersOf(section))"
+            @mouseenter="emit('hover', membersOf(section))"
+            @mouseleave="emit('hover', [])"
+          >
+            <span :class="styles.kind">
+              <button
+                type="button"
+                :class="styles.expand"
+                :title="open.has(section.key) ? 'Hide the values' : 'Show the values'"
+                :aria-expanded="open.has(section.key)"
+                @click.stop="toggle(section.key)"
+              >
+                <PlMaskIcon16
+                  name="chevron-right"
+                  :class="[styles.chevron, open.has(section.key) && styles.down]"
+                />
+              </button>
+              {{ section.lead.type }}
+            </span>
+            <span :class="styles.summary">
+              <span :class="styles.prefix">{{ summary(section).prefix }}</span>
+              {{ summary(section).text }}
+            </span>
+            <span :class="styles.under">
+              <span v-if="section.shared.length > 0" :class="styles.shared">
+                <span :class="styles.prefix">all</span>
+                {{ section.shared.map(([column, value]) => `${column}: ${value}`).join(", ") }}
+              </span>
+            </span>
+          </li>
+          <template v-if="open.has(section.key)">
             <li
+              v-for="row in section.rows"
+              :key="row.id"
               :class="[
                 styles.row,
-                marked(membersOf(section)) && styles.active,
-                props.picked === section.key && styles.picked,
+                styles.child,
+                marked(row.members) && styles.active,
+                props.picked === row.id && styles.picked,
               ]"
-              @click="emit('pick', section.key, membersOf(section))"
-              @mouseenter="emit('hover', membersOf(section))"
+              @click="emit('pick', row.id, row.members)"
+              @mouseenter="emit('hover', row.members)"
               @mouseleave="emit('hover', [])"
             >
-              <span :class="styles.kind">
-                <button
-                  type="button"
-                  :class="styles.expand"
-                  :title="open.has(section.key) ? 'Hide the values' : 'Show the values'"
-                  :aria-expanded="open.has(section.key)"
-                  @click.stop="toggle(section.key)"
-                >
-                  <PlMaskIcon16
-                    name="chevron-right"
-                    :class="[styles.chevron, open.has(section.key) && styles.down]"
-                  />
-                </button>
-                {{ section.lead.type }}
-              </span>
-              <span :class="styles.summary">
-                <span :class="styles.prefix">{{ summary(section).prefix }}</span>
-                {{ summary(section).text }}
-              </span>
-              <span :class="styles.under">
-                <span v-if="section.shared.length > 0" :class="styles.shared">
-                  <span :class="styles.prefix">all</span>
-                  {{ section.shared.map(([column, value]) => `${column}: ${value}`).join(", ") }}
-                </span>
-              </span>
+              <span v-if="row.factorValues !== ''" :class="styles.note">{{
+                row.factorValues
+              }}</span>
+              <SortableChips
+                :class="styles.groups"
+                :groups="row.groups"
+                :flow="row.type === 'trajectory' ? 'sequence' : 'set'"
+                :mode="ordering.has(row.id) ? 'sortable' : 'fixed'"
+                @move="(from, to) => move(row, from, to)"
+              />
             </li>
-            <template v-if="open.has(section.key)">
-              <li
-                v-for="row in section.rows"
-                :key="row.id"
-                :class="[
-                  styles.row,
-                  styles.child,
-                  marked(row.members) && styles.active,
-                  props.picked === row.id && styles.picked,
-                ]"
-                @click="emit('pick', row.id, row.members)"
-                @mouseenter="emit('hover', row.members)"
-                @mouseleave="emit('hover', [])"
-              >
-                <span v-if="row.factorValues !== ''" :class="styles.note">{{
-                  row.factorValues
-                }}</span>
-                <SortableChips
-                  :class="styles.groups"
-                  :groups="row.groups"
-                  :flow="row.type === 'trajectory' ? 'sequence' : 'set'"
-                  :mode="ordering.has(row.id) ? 'sortable' : 'fixed'"
-                  @move="(from, to) => move(row, from, to)"
-                />
-              </li>
-            </template>
           </template>
-        </ol>
-      </section>
-    </Transition>
+        </template>
+      </ol>
+    </section>
   </div>
 </template>
 
 <style module>
 .root {
-  --fade: 75ms;
-
   position: absolute;
   z-index: 5;
   inset: 8px 8px 8px auto;
@@ -248,15 +236,6 @@ function move(row: TensorRow, from: number, to: number) {
   pointer-events: none;
   color: var(--txt-01);
   font-size: 13px;
-
-  & > * {
-    grid-area: 1 / 1;
-    pointer-events: auto;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    --fade: 0s;
-  }
 }
 
 .badge {
@@ -281,70 +260,39 @@ function move(row: TensorRow, from: number, to: number) {
 
 .panel {
   box-sizing: border-box;
-  inline-size: var(--open-width);
+  inline-size: calc(var(--closed-width) + 2px);
+  block-size: calc(var(--closed-height) + 2px);
   max-inline-size: 100%;
   max-block-size: 100%;
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
   overflow: clip;
-  clip-path: inset(-32px round calc(var(--edge-radius) + 1px));
-  transition: clip-path var(--motion);
-
-  & > * {
-    transition: opacity var(--fade) ease-out var(--fade);
-  }
-}
-
-.leaving > * {
-  transition-delay: 0s;
-}
-
-.folded {
-  clip-path: inset(
-    0 0 calc(100% - var(--closed-height)) calc(100% - var(--closed-width)) round
-      calc(var(--edge-radius) + 1px)
-  );
-
-  & > * {
-    opacity: 0;
-  }
-}
-
-.button {
-  z-index: 2;
+  pointer-events: auto;
+  interpolate-size: allow-keywords;
   transition:
-    opacity var(--fade) ease-out var(--fade),
-    visibility var(--fade) var(--fade);
+    inline-size var(--motion),
+    block-size var(--motion);
+
+  & > * {
+    flex: none;
+    inline-size: calc(var(--open-width) - 2px);
+  }
 }
 
-.covered {
-  opacity: 0;
-  visibility: hidden;
-  transition-delay: 0s;
+.opened {
+  inline-size: var(--open-width);
+  block-size: auto;
 }
 
 .header {
-  flex: none;
   display: flex;
-  align-items: center;
-  gap: 6px;
-  padding-inline-start: var(--icon-inset);
+  justify-content: flex-end;
   border-block-end: 1px solid var(--border-color-div-grey);
 }
 
-.title {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-:global(.pl-btn-ghost).close {
-  margin-inline-start: auto;
-  border-radius: 0 var(--edge-radius) 0 0;
-}
-
 .list {
+  flex: 0 1 auto;
   min-block-size: 0;
   margin: 0;
   padding: 0;
