@@ -12,8 +12,13 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@milaboratories/uikit": "catalog:",
     "@platforma-open/milaboratories.samples-and-data.model": "workspace:*",
     "@platforma-sdk/ui-vue": "catalog:",
+    "@vue-flow/core": "catalog:",
+    "@vueuse/core": "catalog:",
+    "@vueuse/integrations": "catalog:",
+    "sortablejs": "catalog:",
     "vue": "catalog:"
   },
   "devDependencies": {
@@ -23,7 +28,7 @@
     "@milaboratories/ts-configs": "catalog:",
     "@platforma-sdk/model": "catalog:",
     "@types/node": "*",
-    "@vueuse/core": "catalog:",
+    "@types/sortablejs": "catalog:",
     "ag-grid-enterprise": "catalog:",
     "ag-grid-vue3": "catalog:",
     "radashi": "catalog:",

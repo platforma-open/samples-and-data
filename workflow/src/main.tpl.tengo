@@ -8,6 +8,7 @@ pframes := import("@platforma-sdk/workflow-tengo:pframes")
 metadata := import(":metadata")
 assets := import("@platforma-sdk/workflow-tengo:assets")
 util := import(":util")
+design := import("@platforma-sdk/workflow-tengo:experiment-design")
 
 prerunTpl := assets.importTemplate(":prerun")
 
@@ -79,6 +80,21 @@ wf.body(func(args) {
 	
 	for k, v in metadata.createMetadata(args, blockId, sampleIdAxis) {
 		exports.add(k, v.spec, v.data)
+	}
+
+	// Experiment designs: one JSON value per design, holding its tensors and their STEP 3 labels,
+	// derived by the model from the design graph and the metadata. Analysis blocks match a design
+	// to an abundance by the sample axis named in pl7.app/design/sampleAxis.
+	designExports := {}
+	for d in args.designObjects {
+		domain := { "pl7.app/blockId": blockId }
+		domain[design.ID_DOMAIN] = d.id
+		designExports["design." + d.id] = design.publish({
+			label: d.label,
+			sampleAxis: sampleIdAxis,
+			domain: domain,
+			data: d.data
+		})
 	}
 
 	// Create datasets
@@ -179,8 +195,8 @@ wf.body(func(args) {
 				return im.file
 			})
 		},
-		exports: {
+		exports: maps.merge({
 			pf: exports.build()
-		}
+		}, designExports)
 	}
 })

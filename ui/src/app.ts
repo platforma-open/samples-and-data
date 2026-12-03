@@ -2,8 +2,10 @@ import { platforma } from "@platforma-open/milaboratories.samples-and-data.model
 import { defineAppV3 } from "@platforma-sdk/ui-vue";
 import { computed, ref } from "vue";
 import DatasetPage from "./pages/DatasetPage.vue";
+import DesignPage from "./pages/DesignPage.vue";
 import MetadataPage from "./pages/MetadataPage.vue";
 import NewDatasetPage from "./pages/NewDatasetPage.vue";
+import NewDesignPage from "./pages/NewDesignPage.vue";
 
 export const sdkPlugin = defineAppV3(platforma, (app) => {
   const showImportDataset = ref(false);
@@ -16,14 +18,16 @@ export const sdkPlugin = defineAppV3(platforma, (app) => {
   const progresses = computed(() => app.model.outputs.fileImports ?? {});
 
   function inferNewDatasetLabel() {
-    let i = app.model.data.datasets.length + 1;
-    while (i < 1000) {
+    let suffix = app.model.data.datasets.length + 1;
+    while (suffix < 1000) {
       let label = "My Dataset";
-      if (i > 0) {
-        label = label + ` (${i})`;
+      if (suffix > 0) {
+        label = label + ` (${suffix})`;
       }
-      if (app.model.data.datasets.findIndex((d) => d.label === label) === -1) return label;
-      ++i;
+      if (!app.model.data.datasets.some((dataset) => dataset.label === label)) {
+        return label;
+      }
+      ++suffix;
     }
     return "New Dataset";
   }
@@ -75,7 +79,9 @@ export const sdkPlugin = defineAppV3(platforma, (app) => {
     routes: {
       "/": () => MetadataPage,
       "/dataset": () => DatasetPage,
+      "/design": () => DesignPage,
       "/new-dataset": () => NewDatasetPage,
+      "/new-design": () => NewDesignPage,
     },
   };
 });
