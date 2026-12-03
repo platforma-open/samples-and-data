@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
-import type { Box, Piece, Point } from "./geometry";
+import type { Box, LinkEnds, Piece, Point } from "./geometry";
 import {
   arrowRoom,
+  arrowTouches,
+  boxedArrows,
   buttonSpot,
   curve,
   doubleCut,
@@ -85,6 +87,57 @@ describe("revealView", () => {
   test("keeps the view when nothing of the canvas is free", () => {
     const view = { x: 10, y: 20, zoom: 1 };
     expect(revealView(box(100, 100), view, { ...free, width: -40 }, 0.1)).toBe(view);
+  });
+});
+
+describe("arrowTouches", () => {
+  const ends: LinkEnds = {
+    from: { x: 160, y: 20, normal: { x: 1, y: 0 } },
+    to: { x: 440, y: 120, normal: { x: -1, y: 0 } },
+  };
+
+  test("touches a box across the curve, at either end, or around the head", () => {
+    expect(arrowTouches(ends, { x: 280, y: 0, width: 40, height: 200 })).toBe(true);
+    expect(arrowTouches(ends, { x: 150, y: 10, width: 20, height: 20 })).toBe(true);
+    expect(arrowTouches(ends, { x: 436, y: 116, width: 8, height: 8 })).toBe(true);
+  });
+
+  test("misses a box below the arrow, and one above its straight run", () => {
+    expect(arrowTouches(ends, { x: 0, y: 200, width: 600, height: 40 })).toBe(false);
+    expect(arrowTouches(ends, { x: 300, y: 60, width: 120, height: 50 })).toBe(false);
+  });
+});
+
+describe("boxedArrows", () => {
+  const links = [
+    { id: "A>B", source: "A", target: "B" },
+    { id: "B>C", source: "B", target: "C" },
+  ];
+  const placed = new Map<string, LinkEnds>([
+    [
+      "A>B",
+      {
+        from: { x: 160, y: 20, normal: { x: 1, y: 0 } },
+        to: { x: 440, y: 120, normal: { x: -1, y: 0 } },
+      },
+    ],
+    [
+      "B>C",
+      {
+        from: { x: 600, y: 120, normal: { x: 1, y: 0 } },
+        to: { x: 880, y: 20, normal: { x: -1, y: 0 } },
+      },
+    ],
+  ]);
+  const overFirst: Box = { x: 280, y: 0, width: 40, height: 200 };
+
+  test("selects the touched arrows when the box holds no node", () => {
+    expect(boxedArrows(new Set(), links, placed, overFirst)).toEqual(new Set(["A>B"]));
+  });
+
+  test("selects only the arrows between boxed nodes when the box holds a node", () => {
+    expect(boxedArrows(new Set(["B"]), links, placed, overFirst)).toEqual(new Set());
+    expect(boxedArrows(new Set(["B", "C"]), links, placed, overFirst)).toEqual(new Set(["B>C"]));
   });
 });
 

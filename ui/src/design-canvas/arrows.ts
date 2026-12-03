@@ -22,6 +22,14 @@ export const kindOf = (from: DesignEdge): ArrowKind => from.part;
 /** One drawn arrow, parent to child. */
 export type Arrow = { parent: string; child: string; kind: ArrowKind };
 
+/** The children whose arrows a tool pick changes: those of the selected arrows, and none when a node is selected too. */
+export function kindTargets(nodes: string[], arrows: Pick<Arrow, "child">[]): string[] {
+  if (nodes.length > 0) {
+    return [];
+  }
+  return Array.from(new Set(arrows.map((arrow) => arrow.child)));
+}
+
 /** The id of an arrow on the canvas. */
 export const arrowKey = (parent: string, child: string) => `${parent}>${child}`;
 

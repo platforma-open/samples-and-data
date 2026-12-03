@@ -32,7 +32,7 @@ import CanvasNode from "./CanvasNode.vue";
 import SnapMarks from "./SnapMarks.vue";
 import { arrangeInGrid } from "./arrange";
 import type { Arrow, ArrowKind, Refusal } from "./arrows";
-import { arrowKey, arrowsOf, looseIds } from "./arrows";
+import { arrowKey, arrowsOf, kindTargets, looseIds } from "./arrows";
 import { busyKey, namingKey } from "./details";
 import type { Connected, EditResult } from "./edit";
 import {
@@ -55,6 +55,7 @@ import {
 import type { Box, Insets, LinkEnds, Piece, Point } from "./geometry";
 import {
   arrowhead,
+  boxedArrows,
   buttonSpot,
   contains,
   endsKey,
@@ -130,6 +131,7 @@ const {
   setViewport,
   updateNode,
   userSelectionActive,
+  userSelectionRect,
   viewport,
   zoomIn,
   zoomOut,
@@ -144,14 +146,6 @@ const selectedIds = computed(() => getSelectedNodes.value.map((node) => node.id)
 watch(
   () => selectedIds.value.join("\n"),
   () => emit("select", selectedIds.value),
-);
-watch(
-  () => `${selectedIds.value.join("\n")}|${getSelectedEdges.value.length}`,
-  () => {
-    if (userSelectionActive.value) {
-      keepInnerArrows();
-    }
-  },
 );
 watch(editing, (on) => {
   if (!on) {
@@ -259,12 +253,11 @@ function apply(result: EditResult, event: MouseEvent) {
 }
 
 function setSelectedKind(kind: ArrowKind) {
-  const children = Array.from(
-    new Set(
-      getSelectedEdges.value
-        .map((edge) => shownArrows.value.get(edge.id)?.child)
-        .filter((child) => child !== undefined),
-    ),
+  const children = kindTargets(
+    selectedIds.value,
+    getSelectedEdges.value
+      .map((edge) => shownArrows.value.get(edge.id))
+      .filter((arrow) => arrow !== undefined),
   );
   if (!editing.value || children.length === 0) {
     return;
@@ -956,15 +949,23 @@ function onNodeClick({ node }: NodeMouseEvent) {
   }
 }
 
-function keepInnerArrows() {
-  const inside = new Set(selectedIds.value);
-  const wanted = (edge: Edge) => inside.has(edge.source) && inside.has(edge.target);
+watch(userSelectionRect, (rect) => {
+  if (rect === null) {
+    return;
+  }
+  const { x, y, zoom } = viewport.value;
+  const boxed = boxedArrows(new Set(selectedIds.value), flowEdges.value, ends.value, {
+    x: (rect.x - x) / zoom,
+    y: (rect.y - y) / zoom,
+    width: rect.width / zoom,
+    height: rect.height / zoom,
+  });
   applyEdgeChanges(
     flowEdges.value
-      .filter((edge) => (edge.selected ?? false) !== wanted(edge))
-      .map((edge) => ({ id: edge.id, type: "select", selected: wanted(edge) })),
+      .filter((edge) => (edge.selected ?? false) !== boxed.has(edge.id))
+      .map((edge) => ({ id: edge.id, type: "select", selected: boxed.has(edge.id) })),
   );
-}
+});
 
 function onEdgeClick({ event, edge }: EdgeMouseEvent) {
   if (editing.value && props.tool !== "select" && event instanceof MouseEvent) {
@@ -1195,7 +1196,6 @@ defineExpose({
       @node-context-menu="onNodeMenu"
       @edge-context-menu="onEdgeMenu"
       @move-start="closeMenu"
-      @selection-end="keepInnerArrows"
     >
       <template #node-design="nodeProps">
         <CanvasNode

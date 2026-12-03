@@ -326,6 +326,66 @@ export function route(start: End, end: End): Piece[] {
   return [curve(start, turn), [turn, between(turn, end, 1 / 3), between(turn, end, 2 / 3), end]];
 }
 
+function segmentTouches(from: Point, to: Point, box: Box): boolean {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const bounds: [number, number][] = [
+    [-dx, from.x - box.x],
+    [dx, box.x + box.width - from.x],
+    [-dy, from.y - box.y],
+    [dy, box.y + box.height - from.y],
+  ];
+  const span = bounds.reduce<[number, number] | undefined>(
+    (inside, [toward, room]) => {
+      const at = room / toward;
+      if (
+        inside === undefined ||
+        (toward === 0 && room < 0) ||
+        (toward < 0 && at > inside[1]) ||
+        (toward > 0 && at < inside[0])
+      ) {
+        return undefined;
+      }
+      if (toward === 0) {
+        return inside;
+      }
+      return toward < 0
+        ? [Math.max(inside[0], at), inside[1]]
+        : [inside[0], Math.min(inside[1], at)];
+    },
+    [0, 1],
+  );
+  return span !== undefined;
+}
+
+/** Whether an arrow, as drawn between its ends with its head, touches a box. */
+export function arrowTouches(ends: LinkEnds, box: Box): boolean {
+  const points = [
+    ...route(ends.from, outward(ends.to, headSize)).flatMap((piece) =>
+      Array.from({ length: nearSteps + 1 }, (_, step) => pointAt(piece, step / nearSteps)),
+    ),
+    ends.to,
+  ];
+  return points.some((point, index) => index > 0 && segmentTouches(points[index - 1]!, point, box));
+}
+
+/** The arrows a selection box selects: those between boxed nodes, or the touched ones when the box holds no node. */
+export function boxedArrows(
+  nodes: ReadonlySet<string>,
+  links: Link[],
+  ends: Map<string, LinkEnds>,
+  box: Box,
+): Set<string> {
+  const wanted = (link: Link) => {
+    if (nodes.size > 0) {
+      return nodes.has(link.source) && nodes.has(link.target);
+    }
+    const placed = ends.get(link.id);
+    return placed !== undefined && arrowTouches(placed, box);
+  };
+  return new Set(links.filter(wanted).map((link) => link.id));
+}
+
 /** The SVG path of an arrow's pieces. */
 export const routePath = (pieces: Piece[]) =>
   [

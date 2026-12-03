@@ -5,7 +5,7 @@ import type {
 import { deriveDesign } from "@platforma-open/milaboratories.samples-and-data.model";
 import { describe, expect, test } from "vitest";
 import type { Arrow, ArrowKind } from "./arrows";
-import { arrowKinds, arrowsOf, parentsOf } from "./arrows";
+import { arrowKinds, arrowsOf, kindTargets, parentsOf } from "./arrows";
 import type { EditResult } from "./edit";
 import {
   addNode,
@@ -147,6 +147,20 @@ describe("edits", () => {
     });
 
     expect(setKinds(mixed, ["C"], "slice")).toEqual({ draft: mixed, refused: ["mix"] });
+  });
+
+  test("a tool pick changes selected arrows only without a selected node, and still refuses a non-Aliquot merge", () => {
+    const many = syncSamples(empty, ["A", "B", "C"]);
+    const merged = connectAll(many, [
+      { parent: "A", child: "C", kind: "portion" },
+      { parent: "B", child: "C", kind: "portion" },
+    ]).draft;
+    const selected = arrowsOf(merged);
+
+    expect(kindTargets(["A"], selected)).toEqual([]);
+    const targets = kindTargets([], selected);
+    expect(targets).toEqual(["C"]);
+    expect(setKinds(merged, targets, "later")).toEqual({ draft: merged, refused: ["mix"] });
   });
 
   test("reverse swaps the direction and keeps the kind", () => {
