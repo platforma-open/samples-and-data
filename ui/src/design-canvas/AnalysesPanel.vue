@@ -362,8 +362,16 @@ function move(row: TensorRow, from: number, to: number) {
   min-block-size: 0;
   margin: 0;
   padding: 0;
-  overflow-y: auto;
+  overflow-y: hidden;
   list-style: none;
+  transition: overflow-y var(--motion);
+  transition-behavior: allow-discrete;
+  transition-timing-function: step-start;
+
+  .opened & {
+    overflow-y: auto;
+    transition-timing-function: step-end;
+  }
 }
 
 .row {
