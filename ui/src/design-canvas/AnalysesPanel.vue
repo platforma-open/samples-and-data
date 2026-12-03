@@ -201,8 +201,8 @@ function move(row: TensorRow, from: number, to: number) {
                   :class="[styles.chevron, open.has(section.key) && styles.down]"
                 />
               </button>
-              <PlTooltip element="span" position="left">
-                <span>{{ section.lead.type }}</span>
+              {{ section.lead.type }}
+              <PlTooltip class="info" position="top" @click.stop>
                 <template #tooltip>{{ kindText[section.lead.type] }}</template>
               </PlTooltip>
             </span>
@@ -390,7 +390,7 @@ function move(row: TensorRow, from: number, to: number) {
 
 .row {
   display: grid;
-  grid-template-columns: minmax(84px, auto) minmax(0, 1fr);
+  grid-template-columns: minmax(116px, auto) minmax(0, 1fr);
   gap: 2px 12px;
   align-items: baseline;
   padding: 5px 12px;
@@ -402,6 +402,10 @@ function move(row: TensorRow, from: number, to: number) {
   grid-row: span 2;
   font-weight: 500;
   text-transform: capitalize;
+
+  & :global(.info) {
+    vertical-align: text-bottom;
+  }
 }
 
 /* a collapsed analysis stays on one line however long its labels are */
