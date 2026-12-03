@@ -61,6 +61,12 @@ const topBar = useTemplateRef<HTMLElement>("topBar");
 const toolBox = useTemplateRef<HTMLElement>("toolBox");
 
 const tool = shallowRef<Tool>("select");
+function pickTool(next: Tool) {
+  tool.value = next;
+  if (next !== "select") {
+    canvas.value?.setSelectedKind(next);
+  }
+}
 const query = shallowRef("");
 const selected = shallowRef(new Set<string>());
 const hovered = shallowRef<string[]>([]);
@@ -478,7 +484,7 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
   }
   const picked = tools.find((item) => item.key === event.key.toLowerCase());
   if (picked !== undefined) {
-    tool.value = picked.tool;
+    pickTool(picked.tool);
   } else if (event.key === "Delete" || event.key === "Backspace") {
     canvas.value?.removeSelected();
   } else if (event.key === "Escape" && !canvas.value?.cancel()) {
@@ -620,7 +626,7 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
                 :class="styles.panel"
                 :tool="tool"
                 :mode="wizardOpen ? 'view' : 'edit'"
-                @pick="(next) => (tool = next)"
+                @pick="pickTool"
               />
             </div>
           </div>

@@ -20,6 +20,7 @@ import {
   rename,
   reverse,
   setKind,
+  setKinds,
   swap,
 } from "./edit";
 import type { History } from "./history";
@@ -112,6 +113,40 @@ describe("edits", () => {
     ]);
     expect(pooled.refused).toEqual([undefined, undefined, "self"]);
     expect(parentsOf(pooled.draft, "D")).toEqual(["A", "B"]);
+  });
+
+  test("setKinds changes the allowed arrows as one draft and keeps the refused ones", () => {
+    const many = syncSamples(empty, ["A", "B", "C", "D"]);
+    const mixed = connectAll(many, [
+      { parent: "A", child: "B", kind: "slice" },
+      { parent: "A", child: "C", kind: "portion" },
+      { parent: "B", child: "C", kind: "portion" },
+      { parent: "B", child: "D", kind: "remade" },
+    ]).draft;
+
+    const later = setKinds(mixed, ["B", "C", "C", "D"], "later");
+    expect(later.refused).toEqual([undefined, "mix", undefined]);
+    const kinds = (draft: DesignDraft) =>
+      Object.fromEntries(
+        arrowsOf(draft).map((arrow) => [`${arrow.parent}>${arrow.child}`, arrow.kind]),
+      );
+    expect(kinds(later.draft)).toEqual({
+      "A>B": "later",
+      "A>C": "portion",
+      "B>C": "portion",
+      "B>D": "later",
+    });
+
+    const aliquot = setKinds(mixed, ["B", "C"], "portion");
+    expect(aliquot.refused).toEqual([undefined, undefined]);
+    expect(kinds(aliquot.draft)).toEqual({
+      "A>B": "portion",
+      "A>C": "portion",
+      "B>C": "portion",
+      "B>D": "remade",
+    });
+
+    expect(setKinds(mixed, ["C"], "slice")).toEqual({ draft: mixed, refused: ["mix"] });
   });
 
   test("reverse swaps the direction and keeps the kind", () => {

@@ -58,7 +58,7 @@ export function connect(draft: DesignDraft, arrow: Arrow): EditResult {
   };
 }
 
-/** The outcome of drawing several arrows: the new draft, and each arrow's refusal, if any. */
+/** The outcome of several arrow edits as one: the new draft, and each edit's refusal, if any. */
 export type Connected = { draft: DesignDraft; refused: (Refusal | undefined)[] };
 
 /** Draws each arrow that `connect` allows, in order, as one edit. */
@@ -105,6 +105,19 @@ export function setKind(draft: DesignDraft, child: string, kind: ArrowKind): Edi
     return { refused };
   }
   return { draft: withParents(draft, child, parents, kind) };
+}
+
+/** Changes the arrows into each of `children` that `setKind` allows, as one edit. */
+export function setKinds(draft: DesignDraft, children: string[], kind: ArrowKind): Connected {
+  return Array.from(new Set(children)).reduce<Connected>(
+    (state, child) => {
+      const result = setKind(state.draft, child, kind);
+      return "draft" in result
+        ? { draft: result.draft, refused: [...state.refused, undefined] }
+        : { draft: state.draft, refused: [...state.refused, result.refused] };
+    },
+    { draft, refused: [] },
+  );
 }
 
 /** Points an arrow the other way, keeping its kind. */

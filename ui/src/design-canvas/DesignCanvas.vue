@@ -48,6 +48,7 @@ import {
   rename,
   reverse,
   setKind,
+  setKinds,
   swap,
 } from "./edit";
 import type { Box, Insets, Piece, Point } from "./geometry";
@@ -238,10 +239,10 @@ function localPoint(event: MouseEvent): Point {
   return { x: event.clientX - (box?.left ?? 0), y: event.clientY - (box?.top ?? 0) };
 }
 
-function notify(refused: Refusal, event: MouseEvent) {
+function notify(refused: Refusal, at: Point) {
   const text = refusalText[refused];
   if (text !== "") {
-    notice.value = { text, at: localPoint(event) };
+    notice.value = { text, at };
     hideNotice.start();
   }
 }
@@ -251,7 +252,36 @@ function apply(result: EditResult, event: MouseEvent) {
     emit("change", result.draft);
     return;
   }
-  notify(result.refused, event);
+  notify(result.refused, localPoint(event));
+}
+
+function setSelectedKind(kind: ArrowKind) {
+  const children = Array.from(
+    new Set(
+      getSelectedEdges.value
+        .map((edge) => shownArrows.value.get(edge.id)?.child)
+        .filter((child) => child !== undefined),
+    ),
+  );
+  if (!editing.value || children.length === 0) {
+    return;
+  }
+  const result = setKinds(props.draft, children, kind);
+  if (result.draft !== props.draft) {
+    emit("change", result.draft);
+  }
+  const index = result.refused.findIndex((reason) => reason !== undefined);
+  const box = boxOf(children[index]);
+  if (index === -1 || box === undefined) {
+    return;
+  }
+  const { x, y, zoom } = viewport.value;
+  const top = box.y * zoom + y;
+  const bottom = (box.y + box.height) * zoom + y;
+  notify(result.refused[index]!, {
+    x: (box.x + box.width / 2) * zoom + x,
+    y: bottom < (root.value?.clientHeight ?? 0) / 2 ? bottom : top,
+  });
 }
 
 const boxOf = (id: string | undefined) => nodeBox(findNode(id));
@@ -429,7 +459,7 @@ function finishDrawing(event: PointerEvent) {
   }
   const refused = result.refused.find((reason) => reason !== undefined);
   if (refused !== undefined) {
-    notify(refused, event);
+    notify(refused, localPoint(event));
   }
 }
 
@@ -1103,6 +1133,7 @@ defineExpose({
     stopDrawing();
     return [closeMenu(), cancelSwap(), cancelSpacing(), active].includes(true);
   },
+  setSelectedKind,
   menuOpen: () => menu.value !== undefined,
   swapping: () => swapping.value !== undefined,
 });
