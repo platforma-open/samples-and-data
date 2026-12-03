@@ -33,6 +33,7 @@ import DesignCanvas from "../design-canvas/DesignCanvas.vue";
 import ToolButtons from "../design-canvas/ToolButtons.vue";
 import type { MetaPair } from "../design-canvas/details";
 import { detailsKey, distinctPairs, shownPairs } from "../design-canvas/details";
+import type { Insets } from "../design-canvas/geometry";
 import { search } from "../design-canvas/search";
 import { onMac, tools } from "../design-canvas/tools";
 import { useDesignState } from "../design-canvas/useDesignState";
@@ -55,7 +56,6 @@ const fitMargin = 24;
 const analysesWidth = 320;
 const chromeInset = 8;
 const canvas = useTemplateRef<InstanceType<typeof DesignCanvas>>("canvas");
-const canvasArea = useTemplateRef<HTMLElement>("canvasArea");
 const searchBox = useTemplateRef<HTMLElement>("searchBox");
 const topBar = useTemplateRef<HTMLElement>("topBar");
 const toolBox = useTemplateRef<HTMLElement>("toolBox");
@@ -246,20 +246,10 @@ let fitWhenMeasured = false;
 async function fitShown() {
   fitWhenMeasured = false;
   await nextTick();
-  const area = canvasArea.value?.getBoundingClientRect();
-  if (area === undefined) {
-    return;
-  }
-  const wizardWidth = wizardOpen.value ? (wizardBox.value?.offsetWidth ?? 0) : 0;
-  const left = Math.max(
-    wizardWidth,
-    (toolBox.value?.getBoundingClientRect().right ?? area.left) - area.left,
-  );
-  const top = (topBar.value?.getBoundingClientRect().bottom ?? area.top) - area.top;
   await canvas.value?.fit({
-    left: `${left + fitMargin}px`,
-    right: `${coveredRight.value + fitMargin}px`,
-    top: `${top + fitMargin}px`,
+    left: `${covered.value.left + fitMargin}px`,
+    right: `${covered.value.right + fitMargin}px`,
+    top: `${covered.value.top + fitMargin}px`,
     bottom: `${fitMargin}px`,
   });
 }
@@ -336,9 +326,14 @@ function storedAnalysesView() {
 }
 
 const analysesView = shallowRef<"open" | "closed">(storedAnalysesView());
-const coveredRight = computed(() =>
-  analysesView.value === "open" ? analysesWidth + chromeInset : 0,
-);
+const covered = computed<Insets>(() => ({
+  left:
+    (wizardOpen.value ? (wizardBox.value?.offsetWidth ?? 0) : 0) +
+    chromeInset +
+    (toolBox.value?.offsetWidth ?? 0),
+  top: chromeInset + (topBar.value?.offsetHeight ?? 0),
+  right: analysesView.value === "open" ? analysesWidth + chromeInset : 0,
+}));
 
 function toggleAnalyses() {
   analysesView.value = analysesView.value === "open" ? "closed" : "open";
@@ -548,7 +543,7 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
     <PlLoaderCircular v-if="deleting" />
     <PlAlert v-else-if="draft === undefined" type="error">This design no longer exists.</PlAlert>
     <div v-else-if="shown !== undefined" :class="styles.main">
-      <div ref="canvasArea" :class="styles.canvas">
+      <div :class="styles.canvas">
         <DesignCanvas
           ref="canvas"
           :draft="shown"
@@ -556,7 +551,7 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
           :tool="tool"
           :mode="wizardOpen ? 'view' : 'edit'"
           :marks="marks"
-          :covered-right="coveredRight"
+          :covered="covered"
           @change="design.edit"
           @arrange="design.arrange"
           @select="(ids) => (selected = new Set(ids))"

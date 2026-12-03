@@ -50,17 +50,18 @@ import {
   setKind,
   swap,
 } from "./edit";
-import type { Box, Piece, Point } from "./geometry";
+import type { Box, Insets, Piece, Point } from "./geometry";
 import {
   arrowhead,
   buttonSpot,
   contains,
   endsKey,
   facingSides,
+  freeArea,
   linkEnds,
   nodeBox,
   pointBox,
-  revealShift,
+  revealView,
   route,
   routePath,
   sideEnd,
@@ -85,7 +86,7 @@ const props = defineProps<{
   tool: Tool;
   mode: "edit" | "view";
   marks: Map<string, Mark>;
-  coveredRight: number;
+  covered: Insets;
 }>();
 const emit = defineEmits<{
   change: [draft: DesignDraft];
@@ -830,27 +831,14 @@ function reveal(boxes: Box[]) {
   if (boxes.length === 0) {
     return;
   }
-  const { x: panX, y: panY, zoom } = viewport.value;
-  const free = {
-    x: revealMargin,
-    y: revealMargin,
-    width: dimensions.value.width - props.coveredRight - 2 * revealMargin,
-    height: dimensions.value.height - 2 * revealMargin,
-  };
-  const onScreen = boxes.map((box) => ({
-    x: box.x * zoom + panX,
-    y: box.y * zoom + panY,
-    width: box.width * zoom,
-    height: box.height * zoom,
-  }));
-  const whole = boundsOf(onScreen);
-  const hidden = onScreen.filter((box) => box.x + box.width > free.x + free.width);
-  const shift = revealShift(
-    whole.width <= free.width || hidden.length === 0 ? whole : boundsOf(hidden),
-    free,
+  const current = viewport.value;
+  const next = revealView(
+    boundsOf(boxes),
+    current,
+    freeArea(dimensions.value, props.covered, revealMargin),
   );
-  if (shift.x !== 0 || shift.y !== 0) {
-    void setViewport({ x: panX + shift.x, y: panY + shift.y, zoom }, { duration: 200 });
+  if (next.x !== current.x || next.y !== current.y || next.zoom !== current.zoom) {
+    void setViewport(next, { duration: 200 });
   }
 }
 
@@ -860,7 +848,7 @@ function cleanUp() {
     return;
   }
   glideTo(draft);
-  if (props.coveredRight > 0) {
+  if (props.covered.right > 0) {
     reveal(
       draft.layout
         .map((place) => {

@@ -6,6 +6,22 @@ export type Box = { x: number; y: number; width: number; height: number };
 export type Point = { x: number; y: number };
 /** Where an arrow meets a node, and the outward direction there. */
 export type End = Point & { normal: Point };
+/** How far the panels over the canvas reach in from each edge, in screen pixels. */
+export type Insets = { left: number; top: number; right: number };
+
+/** The screen box of the canvas that no panel covers, less a margin on every side. */
+export function freeArea(
+  size: { width: number; height: number },
+  covered: Insets,
+  margin: number,
+): Box {
+  return {
+    x: covered.left + margin,
+    y: covered.top + margin,
+    width: size.width - covered.left - covered.right - 2 * margin,
+    height: size.height - covered.top - 2 * margin,
+  };
+}
 
 /** The box of a laid-out canvas node; none until the node is measured. */
 export function nodeBox(
@@ -28,6 +44,31 @@ export function revealShift(box: Box, free: Box): Point {
   return {
     x: shift(box.x, box.width, free.x, free.width),
     y: shift(box.y, box.height, free.y, free.height),
+  };
+}
+
+/** A canvas pan and zoom: a canvas point `p` shows at `p * zoom + (x, y)` on screen. */
+export type View = Point & { zoom: number };
+
+/** The view that shows a canvas box in the free screen box: least pan, else zoom out and center. */
+export function revealView(box: Box, view: View, free: Box): View {
+  const zoom = Math.min(view.zoom, free.width / box.width, free.height / box.height);
+  if (zoom === view.zoom) {
+    const shift = revealShift(
+      {
+        x: box.x * zoom + view.x,
+        y: box.y * zoom + view.y,
+        width: box.width * zoom,
+        height: box.height * zoom,
+      },
+      free,
+    );
+    return { x: view.x + shift.x, y: view.y + shift.y, zoom };
+  }
+  return {
+    x: free.x + (free.width - box.width * zoom) / 2 - box.x * zoom,
+    y: free.y + (free.height - box.height * zoom) / 2 - box.y * zoom,
+    zoom,
   };
 }
 

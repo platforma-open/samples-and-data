@@ -5,10 +5,12 @@ import {
   buttonSpot,
   curve,
   facingSides,
+  freeArea,
   linkEnds,
   pointAt,
   pointBox,
   revealShift,
+  revealView,
   route,
   routeAt,
   sideEnd,
@@ -35,6 +37,55 @@ describe("revealShift", () => {
     expect(revealShift({ x: 500, y: 600, width: 900, height: 40 }, free)).toEqual({
       x: 0,
       y: -116,
+    });
+  });
+});
+
+describe("revealView", () => {
+  const free: Box = { x: 160, y: 130, width: 760, height: 640 };
+
+  test("keeps the view when the box already shows in the free area", () => {
+    expect(revealView(box(100, 100), { x: 200, y: 100, zoom: 1 }, free)).toEqual({
+      x: 200,
+      y: 100,
+      zoom: 1,
+    });
+  });
+
+  test("pans a box from under the analyses panel into the free area", () => {
+    expect(revealView(box(800, 100), { x: 100, y: 100, zoom: 1 }, free)).toEqual({
+      x: -40,
+      y: 100,
+      zoom: 1,
+    });
+  });
+
+  test("zooms out and centers a group wider than the free area", () => {
+    const group: Box = { x: 0, y: 0, width: 1520, height: 200 };
+    expect(revealView(group, { x: -400, y: 100, zoom: 2 }, free)).toEqual({
+      x: 160,
+      y: 400,
+      zoom: 0.5,
+    });
+  });
+});
+
+describe("freeArea", () => {
+  test("leaves out the wizard, the tools and the analyses panel", () => {
+    expect(freeArea({ width: 1200, height: 700 }, { left: 452, top: 52, right: 328 }, 24)).toEqual({
+      x: 476,
+      y: 76,
+      width: 372,
+      height: 600,
+    });
+  });
+
+  test("keeps only the margin where nothing covers the canvas", () => {
+    expect(freeArea({ width: 800, height: 600 }, { left: 0, top: 0, right: 0 }, 24)).toEqual({
+      x: 24,
+      y: 24,
+      width: 752,
+      height: 552,
     });
   });
 });
