@@ -23,6 +23,7 @@ const props = defineProps<{
   width: number;
   surfaceClass: string;
   picked: string | undefined;
+  chips: "sortable" | "fixed";
 }>();
 const emit = defineEmits<{
   toggle: [];
@@ -188,7 +189,11 @@ function move(row: TensorRow, from: number, to: number) {
         This drawing is not a valid design.
       </p>
       <p v-else-if="sections.length === 0" :class="styles.empty" :inert="props.view === 'closed'">
-        No samples in this dataset.
+        {{
+          Object.keys(props.sampleLabels).length === 0
+            ? "No samples in this dataset."
+            : "No analyses in this design."
+        }}
       </p>
       <ol v-else :class="styles.list" :inert="props.view === 'closed'">
         <template v-for="section in sections" :key="section.key">
@@ -252,7 +257,7 @@ function move(row: TensorRow, from: number, to: number) {
                 :class="styles.groups"
                 :groups="row.groups"
                 :flow="row.type === 'trajectory' ? 'sequence' : 'set'"
-                :mode="ordering.has(row.id) ? 'sortable' : 'fixed'"
+                :mode="props.chips === 'sortable' && ordering.has(row.id) ? 'sortable' : 'fixed'"
                 @move="(from, to) => move(row, from, to)"
               />
             </li>

@@ -714,6 +714,7 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
           :width="analysesWidth"
           :surface-class="styles.panel"
           :picked="pickedAnalysis?.key"
+          :chips="wizardOpen ? 'fixed' : 'sortable'"
           @toggle="toggleAnalyses"
           @hover="(ids) => (hovered = ids)"
           @pick="pickAnalysis"

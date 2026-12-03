@@ -104,7 +104,7 @@ const refusalText: Record<Refusal, string> = {
   self: "",
   exists: "Already connected.",
   cycle: "This would make a loop.",
-  mix: "Multiple arrows into one node must all be Aliquot. Draw any other step through its own node, and pool with Aliquot arrows.",
+  mix: "Only Aliquot arrows can merge. Draw other steps through their own node.",
 };
 const noticeMs = 5000;
 const snapReach = 6;

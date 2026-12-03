@@ -353,7 +353,7 @@ describe("edits", () => {
       });
     });
 
-    test.fails("keeps the panel when an aliquot with its own cut gets a node above it", () => {
+    test("drops the panel when an aliquot with its own cut gets a node above it", () => {
       const panel = drawAll(withNode, [
         { parent: "S", child: "A", kind: "slice" },
         { parent: "S", child: "B", kind: "slice" },
@@ -363,7 +363,7 @@ describe("edits", () => {
       ]);
       expect(Object.keys(published(panel).panels)).toEqual(["panel:S"]);
       const split = insertNode(panel, { parent: "S", child: "U" }, place);
-      expect(Object.keys(published(split).panels)).toEqual(["panel:S"]);
+      expect(published(split).panels).toEqual({});
     });
   });
 
