@@ -126,7 +126,9 @@ export function designAnalysisRows(derived: DerivedDesign, rows: TensorRow[]): D
       );
     return [
       {
-        key: shown.map((row) => row.id).join("\u0000"),
+        // a trajectory is listed under every panel it runs through, so two panels can show the
+        // same rows; the panel tells their analyses apart
+        key: [panel?.id ?? "", ...shown.map((row) => row.id)].join("\u0000"),
         lead,
         factors,
         shared: lead.constant.filter((tag) => !factors.includes(tag[0]) && held(tag)),

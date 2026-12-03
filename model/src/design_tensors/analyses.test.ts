@@ -103,6 +103,21 @@ test("names every column the arms differ by", () => {
   expect(analysis!.factors).toEqual(["generation", "chemistry"]);
 });
 
+test("a panel below another on one path holds the trajectories through its arms too", () => {
+  // the sort at the end of the A line is a panel of its own, inside the antigen panel's A arm
+  const [above, below] = analysesOf("synthetic-07-arms-with-a-history");
+  expect(above!.rows.map((row) => row.id)).toEqual([
+    "trajectory:A_edge",
+    "trajectory:A_gen",
+    "trajectory:B_R4",
+    "trajectory:C_R4",
+  ]);
+  expect(below!.rows.map((row) => row.id)).toEqual(["trajectory:A_edge", "trajectory:A_gen"]);
+  expect(below!.factors).toEqual(["gate"]);
+  expect(below!.rows.map((row) => row.factorValues)).toEqual(["edge", "generous"]);
+  expect(above!.key).not.toEqual(below!.key);
+});
+
 test("keeps a panel no trajectory covers, since nothing else names its arms", () => {
   const [analysis] = analysesOf("synthetic-03-bins-by-concentration");
   expect(analysis!.rows.map((row) => row.type)).toEqual(["panel"]);
