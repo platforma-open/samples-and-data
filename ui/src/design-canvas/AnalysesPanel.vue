@@ -8,7 +8,7 @@ import {
   designAnalysisRows,
   designTensorRows,
 } from "@platforma-open/milaboratories.samples-and-data.model";
-import { PlBtnGhost, PlIcon24 } from "@platforma-sdk/ui-vue";
+import { PlBtnGhost, PlIcon24, PlMaskIcon16 } from "@platforma-sdk/ui-vue";
 import { useElementSize } from "@vueuse/core";
 import { computed, ref, useCssModule, useTemplateRef } from "vue";
 import { countOf } from "../string_utils";
@@ -182,7 +182,10 @@ function move(row: TensorRow, from: number, to: number) {
                   :aria-expanded="open.has(section.key)"
                   @click.stop="toggle(section.key)"
                 >
-                  {{ open.has(section.key) ? "▾" : "▸" }}
+                  <PlMaskIcon16
+                    name="chevron-right"
+                    :class="[styles.chevron, open.has(section.key) && styles.down]"
+                  />
                 </button>
                 {{ section.lead.type }}
               </span>
@@ -425,9 +428,16 @@ function move(row: TensorRow, from: number, to: number) {
   padding: 0;
   border: none;
   background: none;
-  color: inherit;
-  font: inherit;
+  vertical-align: -3px;
   cursor: pointer;
+}
+
+.chevron {
+  transition: transform var(--motion);
+}
+
+.down {
+  transform: rotate(90deg);
 }
 
 .row + .row {
