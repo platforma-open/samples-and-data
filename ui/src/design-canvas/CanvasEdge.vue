@@ -1,14 +1,22 @@
 <script lang="ts" setup>
 import { computed, inject, useCssModule } from "vue";
 import type { ArrowKind } from "./arrows";
-import type { End } from "./geometry";
-import { arrowhead, curve, curvePath, endsKey, headSize, pointAt } from "./geometry";
+import {
+  arrowhead,
+  doubleCut,
+  endsKey,
+  headSize,
+  linePath,
+  outward,
+  route,
+  routePath,
+  wavyPoints,
+} from "./geometry";
 import { marksKey } from "./marks";
 
 /** What a canvas arrow carries. */
 export type CanvasEdgeData = { kind: ArrowKind };
 
-const tickAt = { start: 0.12, along: 0.14, halfLength: 7 };
 const handleOffset = 6;
 
 defineOptions({ inheritAttrs: false });
@@ -22,44 +30,37 @@ const props = defineProps<{
 }>();
 const styles = useCssModule();
 const marks = inject(marksKey);
-const ends = inject(endsKey);
+const allEnds = inject(endsKey);
 const hovered = computed(
   () => marks?.value.get(props.source) === "hover" && marks.value.get(props.target) === "hover",
 );
 
-const handleAt = (end: End, offset: number) => ({
-  x: end.x + end.normal.x * offset,
-  y: end.y + end.normal.y * offset,
-});
+const ends = computed(() => allEnds?.value.get(props.id));
 
 const shape = computed(() => {
-  const placed = ends?.value.get(props.id);
+  const placed = ends.value;
   if (placed === undefined) {
     return undefined;
   }
-  const points = curve(placed.from, placed.to);
-  const middle = pointAt(points, 0.5);
-  const start = pointAt(points, tickAt.start);
-  const along = pointAt(points, tickAt.along);
-  const length = Math.hypot(along.x - start.x, along.y - start.y) || 1;
-  const tick = {
-    x: (-(along.y - start.y) / length) * tickAt.halfLength,
-    y: ((along.x - start.x) / length) * tickAt.halfLength,
-  };
+  const base = outward(placed.to, headSize);
+  const pieces = route(placed.from, base);
+  const path = routePath(pieces);
   return {
-    path: curvePath(points),
-    head: arrowhead(points),
-    middle,
-    tick: `M ${start.x - tick.x} ${start.y - tick.y} L ${start.x + tick.x} ${start.y + tick.y}`,
+    path,
+    line: props.data.kind === "later" ? linePath(wavyPoints(pieces)) : path,
+    hit: `${path} L ${placed.to.x} ${placed.to.y}`,
+    head: arrowhead([base, placed.to], headSize),
+    ...(props.data.kind === "remade" && {
+      cut: doubleCut(pieces)
+        .map((stroke) => linePath(stroke))
+        .join(" "),
+    }),
     handles: [
-      { end: "parent", at: handleAt(placed.from, handleOffset) },
-      { end: "child", at: handleAt(placed.to, headSize + handleOffset) },
+      { end: "parent", at: outward(placed.from, handleOffset) },
+      { end: "child", at: outward(base, handleOffset) },
     ],
   };
 });
-
-const captions: Partial<Record<ArrowKind, string>> = { later: "later" };
-const caption = computed(() => captions[props.data.kind]);
 </script>
 
 <template>
@@ -67,14 +68,10 @@ const caption = computed(() => captions[props.data.kind]);
     v-if="shape"
     :class="[styles.root, styles[props.data.kind], (props.selected || hovered) && styles.active]"
   >
-    <path :d="shape.path" :class="styles.hit" />
-    <path v-if="props.data.kind === 'remade'" :d="shape.path" :class="styles.outer" />
-    <path :d="shape.path" :class="styles.line" />
-    <path v-if="props.data.kind === 'slice'" :d="shape.tick" :class="styles.line" />
+    <path :d="shape.hit" :class="styles.hit" />
+    <path :d="shape.line" :class="styles.line" />
+    <path v-if="shape.cut !== undefined" :d="shape.cut" :class="styles.line" />
     <path :d="shape.head" :class="styles.head" />
-    <text v-if="caption" :x="shape.middle.x" :y="shape.middle.y - 6" :class="styles.caption">
-      {{ caption }}
-    </text>
     <template v-if="props.selected && props.editable">
       <circle
         v-for="handle in shape.handles"
@@ -118,18 +115,12 @@ const caption = computed(() => captions[props.data.kind]);
 }
 
 .later .line {
-  stroke-dasharray: 8 4;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
 }
 
-.outer {
-  fill: none;
-  stroke: var(--edge-color);
-  stroke-width: 5;
-}
-
-.remade .line {
-  stroke: var(--bg-elevated-01);
-  stroke-width: 2;
+.slice .line {
+  stroke-dasharray: 6 4;
 }
 
 .handle {
@@ -138,14 +129,5 @@ const caption = computed(() => captions[props.data.kind]);
   stroke-width: 1.5;
   pointer-events: all;
   cursor: grab;
-}
-
-.caption {
-  fill: var(--edge-color);
-  font-size: 11px;
-  text-anchor: middle;
-  paint-order: stroke;
-  stroke: var(--bg-elevated-01);
-  stroke-width: 4px;
 }
 </style>

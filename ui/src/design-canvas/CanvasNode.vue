@@ -1,8 +1,8 @@
 <script lang="ts" setup>
-import { PlTooltip } from "@platforma-sdk/ui-vue";
+import { PlIcon16, PlTooltip } from "@platforma-sdk/ui-vue";
 import { Handle, Position } from "@vue-flow/core";
-import { computed, inject, nextTick, shallowRef, useCssModule, useTemplateRef } from "vue";
-import { busyKey, detailsKey } from "./details";
+import { computed, inject, nextTick, shallowRef, useCssModule, useTemplateRef, watch } from "vue";
+import { busyKey, detailsKey, namingKey } from "./details";
 import { marksKey } from "./marks";
 import { splitAtMatch } from "./search";
 import { nodeSize } from "./sync";
@@ -31,6 +31,7 @@ const busy = inject(
   busyKey,
   computed(() => false),
 );
+const naming = inject(namingKey);
 const mark = computed(() => marks?.value.get(props.id));
 const editing = shallowRef(false);
 const input = useTemplateRef<HTMLInputElement>("input");
@@ -65,6 +66,16 @@ function finish(event: Event) {
   editing.value = false;
   emit("rename", (event.target as HTMLInputElement).value);
 }
+
+watch(
+  () => naming?.value === props.id,
+  (named) => {
+    if (named && naming !== undefined) {
+      naming.value = undefined;
+      void startEdit();
+    }
+  },
+);
 </script>
 
 <template>
@@ -79,6 +90,7 @@ function finish(event: Event) {
       :class="[
         styles.root,
         !props.data.sequenced && styles.unsequenced,
+        props.data.loose && styles.looseRoom,
         props.selected && styles.selected,
         mark === 'match' && styles.match,
         mark === 'hover' && styles.hover,
@@ -110,7 +122,17 @@ function finish(event: Event) {
           >{{ pair.value[2] }}
         </span>
       </span>
-      <span v-if="props.data.loose" :class="styles.loose" />
+      <PlTooltip
+        v-if="props.data.loose"
+        :class="styles.loose"
+        element="span"
+        :hide="props.dragging || busy"
+        :close-delay="0"
+        position="top"
+      >
+        <PlIcon16 name="warning" />
+        <template #tooltip>Not connected. Connect it or delete it.</template>
+      </PlTooltip>
       <Handle
         type="source"
         :position="Position.Right"
@@ -202,14 +224,16 @@ function finish(event: Event) {
   background: transparent;
 }
 
+.looseRoom {
+  padding-inline-end: 26px;
+}
+
 .loose {
   position: absolute;
-  inset-block-start: 4px;
-  inset-inline-end: 4px;
-  inline-size: 6px;
-  block-size: 6px;
-  border-radius: 50%;
-  background: var(--txt-03);
+  inset-block-start: 50%;
+  inset-inline-end: 6px;
+  display: flex;
+  translate: 0 -50%;
 }
 
 .handle {

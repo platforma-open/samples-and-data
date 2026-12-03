@@ -92,7 +92,9 @@ test("a column blank at the anchor and set on each arm still tells the arms apar
     "R1~str": { from: { of: "R1", part: "portion" } },
     dep: { from: { of: "R1~dep", part: "slice" } },
     str: { from: { of: "R1~str", part: "slice" } },
-    R3: { from: { of: ["dep", "str"], part: "slice" } },
+    "R3~dep": { from: { of: "dep", part: "slice" } },
+    "R3~str": { from: { of: "str", part: "slice" } },
+    R3: { from: { of: ["R3~dep", "R3~str"], part: "portion" } },
   });
   expect(analysis!.factors).toEqual(["sort"]);
   expect(analysis!.rows.map((row) => row.factorValues)).toEqual(["depletion", "stringent"]);

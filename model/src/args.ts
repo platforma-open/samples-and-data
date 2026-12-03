@@ -68,7 +68,7 @@ export type BlockDataV20260427 = {
  */
 export type DesignEdge = { part: "portion" | "later" | "slice" | "remade" };
 
-/** How a design material was made; all `slice` children of one parent are one cut. */
+/** How a design material was made; all `slice` children of one parent are one cut, and several parents merge only as `portion`. */
 export type DesignMaterialFrom = DesignEdge & { of: string | string[] };
 
 /** One material of the experiment design. A sequenced one references a sample by its id; labels come from the metadata table. */

@@ -58,6 +58,29 @@ export function connect(draft: DesignDraft, arrow: Arrow): EditResult {
   };
 }
 
+/** The outcome of several arrow edits as one: the new draft, and each edit's refusal, if any. */
+export type Connected = { draft: DesignDraft; refused: (Refusal | undefined)[] };
+
+/** Applies `edit` for each item, in order, as one edit; a refused item changes nothing. */
+export function editEach<T>(
+  draft: DesignDraft,
+  items: T[],
+  edit: (draft: DesignDraft, item: T) => EditResult,
+): Connected {
+  return items.reduce<Connected>(
+    (state, item) => {
+      const result = edit(state.draft, item);
+      return "draft" in result
+        ? { draft: result.draft, refused: [...state.refused, undefined] }
+        : { draft: state.draft, refused: [...state.refused, result.refused] };
+    },
+    { draft, refused: [] },
+  );
+}
+
+/** Draws each arrow that `connect` allows, in order, as one edit. */
+export const connectAll = (draft: DesignDraft, arrows: Arrow[]) => editEach(draft, arrows, connect);
+
 /** Removes one arrow, and the child from the parent's piece order; a missing arrow changes nothing. */
 export function disconnect(draft: DesignDraft, parent: string, child: string): DesignDraft {
   const current = parentsOf(draft, child);
@@ -91,6 +114,10 @@ export function setKind(draft: DesignDraft, child: string, kind: ArrowKind): Edi
   return { draft: withParents(draft, child, parents, kind) };
 }
 
+/** Changes the arrows into each of `children` that `setKind` allows, as one edit. */
+export const setKinds = (draft: DesignDraft, children: string[], kind: ArrowKind) =>
+  editEach(draft, children, (current, child) => setKind(current, child, kind));
+
 /** Points an arrow the other way, keeping its kind. */
 export function reverse(draft: DesignDraft, parent: string, child: string): EditResult {
   const kind = kindInto(draft, child);
@@ -122,6 +149,42 @@ export function reattach(
 export function addNode(draft: DesignDraft, place: DesignPlace): DesignDraft {
   const material: DesignMaterial = { id: place.id, sequenced: false };
   return { ...draft, materials: [...draft.materials, material], layout: [...draft.layout, place] };
+}
+
+/** Splits an arrow with a new node: the node keeps the kind and the child is an Aliquot of it; into a merge, the reverse. */
+export function insertNode(
+  draft: DesignDraft,
+  arrow: Pick<Arrow, "parent" | "child">,
+  place: DesignPlace,
+): DesignDraft {
+  const kind = kindInto(draft, arrow.child);
+  const parents = parentsOf(draft, arrow.child);
+  if (kind === undefined || !parents.includes(arrow.parent)) {
+    return draft;
+  }
+  const merge = parents.length > 1;
+  const added = withParents(
+    addNode(draft, place),
+    place.id,
+    [arrow.parent],
+    merge ? "portion" : kind,
+  );
+  const split = withParents(
+    added,
+    arrow.child,
+    merge ? parents.map((id) => (id === arrow.parent ? place.id : id)) : [place.id],
+    merge ? kind : "portion",
+  );
+  const pieces = draft.pieceOrder[arrow.parent];
+  return {
+    ...split,
+    ...(pieces !== undefined && {
+      pieceOrder: {
+        ...draft.pieceOrder,
+        [arrow.parent]: pieces.map((id) => (id === arrow.child ? place.id : id)),
+      },
+    }),
+  };
 }
 
 /** Names an unsequenced node; an empty name removes it. The same name changes nothing. */

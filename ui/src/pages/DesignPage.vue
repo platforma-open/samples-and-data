@@ -22,33 +22,25 @@ import {
   PlEditableTitle,
   PlIcon24,
   PlLoaderCircular,
-  PlSearchField,
   PlTooltip,
 } from "@platforma-sdk/ui-vue";
-import { useEventListener } from "@vueuse/core";
-import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  provide,
-  shallowRef,
-  useCssModule,
-  useTemplateRef,
-  watch,
-} from "vue";
+import { until, useElementSize, useEventListener } from "@vueuse/core";
+import { computed, nextTick, provide, shallowRef, useCssModule, useTemplateRef, watch } from "vue";
 import { useApp } from "../app";
+import AnalysesPanel from "../design-canvas/AnalysesPanel.vue";
 import type { Tool } from "../design-canvas/DesignCanvas.vue";
 import DesignCanvas from "../design-canvas/DesignCanvas.vue";
-import TensorSidebar from "../design-canvas/TensorSidebar.vue";
 import ToolButtons from "../design-canvas/ToolButtons.vue";
-import { looseIds } from "../design-canvas/arrows";
 import type { MetaPair } from "../design-canvas/details";
 import { detailsKey, distinctPairs, shownPairs } from "../design-canvas/details";
+import type { Insets } from "../design-canvas/geometry";
+import { panelInsets } from "../design-canvas/geometry";
 import { search } from "../design-canvas/search";
-import { tools } from "../design-canvas/tools";
+import { onMac, tools } from "../design-canvas/tools";
 import { useDesignState } from "../design-canvas/useDesignState";
 import WizardPanel from "../design-wizard/WizardPanel.vue";
 import { suggestedAnswers, wizardDraft } from "../design-wizard/draft";
+import { previewFit } from "../design-wizard/previewFit";
 import type { Sample } from "../design-wizard/toDesign";
 import { countOf } from "../string_utils";
 
@@ -59,27 +51,35 @@ const index = computed(() =>
   (app.model.data.designs ?? []).findIndex((design) => design.id === designId),
 );
 const design = useDesignState(designId);
-const shortcuts = navigator.userAgent.includes("Mac")
+const shortcuts = onMac
   ? { undo: "⌘Z", redo: "⇧⌘Z", find: "⌘F" }
   : { undo: "Ctrl+Z", redo: "Ctrl+Shift+Z", find: "Ctrl+F" };
 const fitMargin = 24;
+const analysesWidth = 320;
+const chromeInset = 8;
 const canvas = useTemplateRef<InstanceType<typeof DesignCanvas>>("canvas");
-const mainBox = useTemplateRef<HTMLElement>("mainBox");
-const canvasArea = useTemplateRef<HTMLElement>("canvasArea");
 const searchBox = useTemplateRef<HTMLElement>("searchBox");
-const topBar = useTemplateRef<HTMLElement>("topBar");
-const toolBox = useTemplateRef<HTMLElement>("toolBox");
+const borderBox = { box: "border-box" } as const;
+const topBarSize = useElementSize(useTemplateRef("topBar"), undefined, borderBox);
+const toolSize = useElementSize(useTemplateRef("toolBox"), undefined, borderBox);
 
-const tool = shallowRef<Tool>("pointer");
+const tool = shallowRef<Tool>("select");
+function pickTool(next: Tool) {
+  tool.value = next;
+  if (next !== "select") {
+    canvas.value?.setSelectedKind(next);
+  }
+}
 const query = shallowRef("");
 const selected = shallowRef(new Set<string>());
 const hovered = shallowRef<string[]>([]);
+const pickedAnalysis = shallowRef<{ key: string; ids: string[] }>();
 const deleteOpen = shallowRef(false);
 const deleting = shallowRef(false);
 const wizard = shallowRef<DesignWizardAnswers>();
 const preview = shallowRef<DesignDraft>();
 const invalid = shallowRef(false);
-const wizardBox = useTemplateRef<HTMLElement>("wizardBox");
+const wizardSize = useElementSize(useTemplateRef("wizardBox"), undefined, borderBox);
 const wizardOpen = computed(() => wizard.value !== undefined);
 
 const draft = computed(() => design.state.value?.draft);
@@ -111,20 +111,32 @@ const sampleRows = computed(() => {
   }));
 });
 const found = computed(() => search(query.value, sampleRows.value, names.value));
-const matchText = computed(() => {
+const matchIds = computed(() => {
   const placed = new Set(shown.value?.layout.map((place) => place.id));
-  const count = found.value.nodes
+  return found.value.nodes
     .keys()
     .filter((id) => placed.has(id))
-    .toArray().length;
+    .toArray();
+});
+const matchText = computed(() => {
+  const count = matchIds.value.length;
   if (count === 0) {
     return "No matches";
   }
   return count === 1 ? "1 match" : `${count} matches`;
 });
+const matchesSelected = computed(
+  () =>
+    matchIds.value.length > 0 &&
+    matchIds.value.length === selected.value.size &&
+    matchIds.value.every((id) => selected.value.has(id)),
+);
+const toggleMatches = () => canvas.value?.select(matchesSelected.value ? [] : matchIds.value);
 
 const marks = computed(() => {
-  const hover = new Map(hovered.value.map((id) => [id, "hover" as const]));
+  const hover = new Map(
+    [...(pickedAnalysis.value?.ids ?? []), ...hovered.value].map((id) => [id, "hover" as const]),
+  );
   return new Map([
     ...Array.from(found.value.nodes.keys(), (id) => [id, "match" as const] as const),
     ...hover,
@@ -167,12 +179,15 @@ provide(
 );
 
 const searchOpen = shallowRef(false);
-const searchFolded = shallowRef(true);
 
 async function openSearch() {
   searchOpen.value = true;
-  searchFolded.value = false;
   await nextTick();
+  searchBox.value?.querySelector("input")?.focus();
+}
+
+function clearSearch() {
+  query.value = "";
   searchBox.value?.querySelector("input")?.focus();
 }
 
@@ -198,8 +213,6 @@ function onSearchKey(event: KeyboardEvent) {
 }
 
 watch(query, closeSearchIfEmpty);
-
-const looseCount = computed(() => (shown.value === undefined ? 0 : looseIds(shown.value).size));
 
 const derived = computed<{ design?: DerivedDesign; error?: string }>(() => {
   const current = shown.value;
@@ -242,28 +255,23 @@ let fitWhenMeasured = false;
 async function fitShown() {
   fitWhenMeasured = false;
   await nextTick();
-  const area = canvasArea.value?.getBoundingClientRect();
-  if (area === undefined) {
+  const insets = await until(measuredCover).toMatch((value) => value !== undefined);
+  if (insets === undefined) {
     return;
   }
-  const wizardWidth = wizardOpen.value ? (wizardBox.value?.offsetWidth ?? 0) : 0;
-  const left = Math.max(
-    wizardWidth,
-    (toolBox.value?.getBoundingClientRect().right ?? area.left) - area.left,
-  );
-  const top = (topBar.value?.getBoundingClientRect().bottom ?? area.top) - area.top;
   await canvas.value?.fit({
-    left: `${left + fitMargin}px`,
-    right: `${fitMargin}px`,
-    top: `${top + fitMargin}px`,
+    left: `${insets.left + fitMargin}px`,
+    right: `${insets.right + fitMargin}px`,
+    top: `${insets.top + fitMargin}px`,
     bottom: `${fitMargin}px`,
   });
 }
 
 let fittedOnce = false;
+const fitPreview = previewFit<DesignDraft>();
 
 function onMeasured() {
-  if (!fittedOnce || wizardOpen.value || fitWhenMeasured) {
+  if (!fittedOnce || fitWhenMeasured || fitPreview.claim(preview.value)) {
     fittedOnce = true;
     void fitShown();
   }
@@ -297,14 +305,18 @@ watch(placedSamples, (next, previous) => {
 function setAnswers(answers: DesignWizardAnswers) {
   wizard.value = answers;
   try {
-    preview.value = wizardDraft(
+    const measured = new Set(shown.value?.layout.map((place) => place.id));
+    const next = wizardDraft(
       wizardSamples.value,
       wizardColumns.value,
       answers,
       draft.value?.datasetId,
     );
+    preview.value = next;
     invalid.value = false;
-    void fitShown();
+    if (next.layout.every((place) => measured.has(place.id)) && fitPreview.claim(next)) {
+      void fitShown();
+    }
   } catch {
     invalid.value = true;
   }
@@ -313,7 +325,7 @@ function setAnswers(answers: DesignWizardAnswers) {
 function openWizard() {
   const stored = draft.value?.wizard;
   const offered = new Set(wizardColumns.value);
-  tool.value = "pointer";
+  tool.value = "select";
   setAnswers(
     stored === undefined
       ? suggestedAnswers(wizardSamples.value, wizardColumns.value)
@@ -321,70 +333,56 @@ function openWizard() {
   );
 }
 
-const sidebarStorageKey = "design-tensor-panel";
-const sidebarWidthKey = "design-tensor-panel-width";
-const SIDEBAR_MIN = 320;
-const SIDEBAR_MAX = 900;
-function storedSidebarWidth(): number {
-  const saved = Number(localStorage.getItem(sidebarWidthKey));
-  return Number.isFinite(saved) && saved >= SIDEBAR_MIN ? Math.min(saved, SIDEBAR_MAX) : 460;
-}
-const sidebarWidth = shallowRef(storedSidebarWidth());
-function resizeSidebar(width: number) {
-  sidebarWidth.value = Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, Math.round(width)));
-  try {
-    localStorage.setItem(sidebarWidthKey, String(sidebarWidth.value));
-  } catch {
-    // a browser with storage blocked keeps the width for this session only
-  }
-}
+const analysesKey = "design-analyses-view";
 
-function storedSidebarView() {
+function storedAnalysesView() {
   try {
-    return localStorage.getItem(sidebarStorageKey) === "collapsed" ? "collapsed" : "open";
+    return localStorage.getItem(analysesKey) === "closed" ? "closed" : "open";
   } catch {
     return "open";
   }
 }
 
-const sidebarView = shallowRef<"open" | "collapsed">(storedSidebarView());
+const analysesView = shallowRef<"open" | "closed">(storedAnalysesView());
+const measuredCover = computed(() =>
+  panelInsets(
+    {
+      ...(wizardOpen.value && { wizard: wizardSize.width.value }),
+      tools: toolSize.width.value,
+      topBar: topBarSize.height.value,
+      ...(analysesView.value === "open" && { analyses: analysesWidth }),
+    },
+    chromeInset,
+  ),
+);
+const covered = computed<Insets>(
+  (previous) => measuredCover.value ?? previous ?? { left: 0, top: 0, right: 0 },
+);
 
-let centeredWidth: number | undefined;
+watch(
+  () => JSON.stringify(derived.value.design?.design),
+  () => (pickedAnalysis.value = undefined),
+);
 
-function followCanvasWidth() {
-  const width = canvasArea.value?.offsetWidth;
-  if (width === undefined || centeredWidth === undefined) {
-    return;
+function toggleAnalyses() {
+  analysesView.value = analysesView.value === "open" ? "closed" : "open";
+  if (analysesView.value === "closed") {
+    pickedAnalysis.value = undefined;
   }
-  void canvas.value?.panBy((width - centeredWidth) / 2);
-  centeredWidth = width;
-}
-
-const centering = new ResizeObserver(followCanvasWidth);
-onBeforeUnmount(() => centering.disconnect());
-
-async function toggleSidebar() {
-  const area = canvasArea.value;
-  const main = mainBox.value;
-  sidebarView.value = sidebarView.value === "open" ? "collapsed" : "open";
   try {
-    localStorage.setItem(sidebarStorageKey, sidebarView.value);
+    localStorage.setItem(analysesKey, analysesView.value);
   } catch (error) {
     console.warn(error);
   }
-  if (area === null || main === null) {
+}
+
+function pickAnalysis(key: string, ids: string[]) {
+  if (pickedAnalysis.value?.key === key) {
+    pickedAnalysis.value = undefined;
     return;
   }
-  centeredWidth ??= area.offsetWidth;
-  centering.observe(area);
-  await nextTick();
-  await Promise.allSettled(main.getAnimations().map((transition) => transition.finished));
-  if (main.getAnimations().length > 0) {
-    return;
-  }
-  followCanvasWidth();
-  centering.disconnect();
-  centeredWidth = undefined;
+  pickedAnalysis.value = { key, ids };
+  canvas.value?.reveal(ids);
 }
 
 function closeWizard() {
@@ -512,11 +510,16 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
   }
   const picked = tools.find((item) => item.key === event.key.toLowerCase());
   if (picked !== undefined) {
-    tool.value = picked.tool;
+    pickTool(picked.tool);
   } else if (event.key === "Delete" || event.key === "Backspace") {
     canvas.value?.removeSelected();
   } else if (event.key === "Escape" && !canvas.value?.cancel()) {
-    tool.value = "pointer";
+    if (pickedAnalysis.value !== undefined) {
+      pickedAnalysis.value = undefined;
+    } else if (tool.value === "select" && analysesView.value === "open") {
+      toggleAnalyses();
+    }
+    tool.value = "select";
   } else if (event.key === "0") {
     void fitShown();
   }
@@ -543,6 +546,15 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
           <div>Apply again to publish the change.</div>
         </template>
       </PlTooltip>
+      <PlDropdown
+        v-if="datasetOptions.length > 1"
+        :class="styles.dataset"
+        :model-value="datasetId"
+        :options="datasetOptions"
+        label="Dataset"
+        :disabled="wizardOpen"
+        @update:model-value="pickDataset"
+      />
       <PlBtnGhost icon="delete-bin" :disabled="wizardOpen" @click="deleteOpen = true">
         Delete design
       </PlBtnGhost>
@@ -562,13 +574,8 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
     </template>
     <PlLoaderCircular v-if="deleting" />
     <PlAlert v-else-if="draft === undefined" type="error">This design no longer exists.</PlAlert>
-    <div
-      v-else-if="shown !== undefined"
-      ref="mainBox"
-      :class="[styles.main, sidebarView === 'collapsed' && styles.sidebarCollapsed]"
-      :style="{ '--sidebar-width': `${sidebarWidth}px` }"
-    >
-      <div ref="canvasArea" :class="styles.canvas">
+    <div v-else-if="shown !== undefined" :class="styles.main">
+      <div :class="styles.canvas">
         <DesignCanvas
           ref="canvas"
           :draft="shown"
@@ -576,70 +583,77 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
           :tool="tool"
           :mode="wizardOpen ? 'view' : 'edit'"
           :marks="marks"
+          :covered="covered"
           @change="design.edit"
           @arrange="design.arrange"
           @select="(ids) => (selected = new Set(ids))"
           @measured="onMeasured"
+          @pane-click="pickedAnalysis = undefined"
         />
         <div :class="[styles.chrome, wizardOpen && styles.besideWizard]">
           <div :class="styles.stack">
             <div ref="topBar" :class="[styles.panel, styles.topBar]">
-              <PlDropdown
-                v-if="datasetOptions.length > 1"
-                :class="styles.dataset"
-                :model-value="datasetId"
-                :options="datasetOptions"
-                label="Dataset"
-                :disabled="wizardOpen"
-                @update:model-value="pickDataset"
-              />
-              <span
-                v-if="looseCount > 0"
-                :class="styles.loose"
-                title="Nodes without a sample and without arrows"
-              >
-                {{ countOf(looseCount, "empty node") }}
-              </span>
               <div
                 ref="searchBox"
                 :class="styles.search"
                 @keydown="onSearchKey"
                 @focusout="closeSearchLater"
               >
+                <Transition :enter-from-class="styles.folded" :leave-to-class="styles.folded">
+                  <div v-if="searchOpen" :class="styles.reveal">
+                    <input
+                      v-model="query"
+                      :class="styles.query"
+                      type="text"
+                      spellcheck="false"
+                      placeholder="Search samples and values"
+                      aria-label="Search samples and values"
+                    />
+                    <PlTooltip
+                      v-if="query.trim() !== ''"
+                      position="bottom"
+                      :hide="found.columns.length === 0"
+                    >
+                      <button
+                        type="button"
+                        :class="styles.count"
+                        :aria-pressed="matchesSelected"
+                        :disabled="matchIds.length === 0"
+                        @click="toggleMatches"
+                      >
+                        {{ matchText }}
+                      </button>
+                      <template #tooltip>Also in columns: {{ found.columns.join(", ") }}</template>
+                    </PlTooltip>
+                    <PlBtnGhost
+                      v-if="query !== ''"
+                      icon="close"
+                      size="small"
+                      :class="styles.clear"
+                      title="Clear"
+                      aria-label="Clear search"
+                      @click="clearSearch"
+                    />
+                  </div>
+                </Transition>
                 <PlBtnGhost
-                  v-if="searchFolded"
                   icon="search"
                   size="small"
+                  :class="styles.searchButton"
+                  :inert="searchOpen"
                   :title="`Search (${shortcuts.find})`"
                   aria-label="Search"
                   @click="openSearch"
                 />
-                <Transition
-                  :enter-from-class="styles.folded"
-                  :leave-to-class="styles.folded"
-                  @after-leave="searchFolded = true"
-                >
-                  <div v-if="searchOpen" :class="styles.reveal">
-                    <PlSearchField
-                      v-model="query"
-                      :class="styles.searchField"
-                      placeholder="Search samples and values"
-                      clearable
-                    />
-                  </div>
-                </Transition>
-                <PlTooltip
-                  v-if="searchOpen && query.trim() !== ''"
-                  position="bottom"
-                  :hide="found.columns.length === 0"
-                >
-                  <span :class="styles.count">{{ matchText }}</span>
-                  <template #tooltip>Also in columns: {{ found.columns.join(", ") }}</template>
-                </PlTooltip>
               </div>
             </div>
-            <div v-if="!wizardOpen" ref="toolBox">
-              <ToolButtons :class="styles.panel" :tool="tool" @pick="(next) => (tool = next)" />
+            <div ref="toolBox">
+              <ToolButtons
+                :class="styles.panel"
+                :tool="tool"
+                :mode="wizardOpen ? 'view' : 'edit'"
+                @pick="pickTool"
+              />
             </div>
           </div>
           <div :class="styles.bottom">
@@ -691,7 +705,23 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
             </div>
           </div>
         </div>
-        <Transition :enter-from-class="styles.hidden" :leave-to-class="styles.hidden">
+        <AnalysesPanel
+          :derived="derived.design"
+          :error="derived.error"
+          :sample-labels="app.model.data.sampleLabels"
+          :selected="selected"
+          :view="analysesView"
+          :width="analysesWidth"
+          :surface-class="styles.panel"
+          :picked="pickedAnalysis?.key"
+          :chips="wizardOpen ? 'fixed' : 'sortable'"
+          @toggle="toggleAnalyses"
+          @hover="(ids) => (hovered = ids)"
+          @pick="pickAnalysis"
+          @order-pieces="orderPieces"
+          @order-parts="orderParts"
+        />
+        <Transition :enter-active-class="styles.slideIn" :leave-active-class="styles.slideOut">
           <div v-if="wizard !== undefined" ref="wizardBox" :class="styles.wizard">
             <WizardPanel
               :samples="wizardSamples"
@@ -705,19 +735,6 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
           </div>
         </Transition>
       </div>
-      <TensorSidebar
-        :class="styles.sidebar"
-        :derived="derived.design"
-        :error="derived.error"
-        :sample-labels="app.model.data.sampleLabels"
-        :selected="selected"
-        :view="sidebarView"
-        @toggle="toggleSidebar"
-        @resize="resizeSidebar"
-        @hover="(ids) => (hovered = ids)"
-        @order-pieces="orderPieces"
-        @order-parts="orderParts"
-      />
     </div>
     <PlDialogModal v-model="deleteOpen" type="A">
       <template #title>Delete design?</template>
@@ -744,13 +761,11 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 
 .dataset {
   inline-size: 220px;
-  min-inline-size: 0;
-}
+  margin-inline-start: 8px;
 
-.loose {
-  color: var(--txt-02);
-  font-size: 12px;
-  white-space: nowrap;
+  @media (width < 1100px) {
+    inline-size: 160px;
+  }
 }
 
 .warning {
@@ -759,25 +774,16 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 
 .main {
   --motion: 150ms ease-out;
-  /* a starting width for the analyses table; the panel's edge drags it wider */
-  --sidebar-width: 460px;
-  --strip-width: 36px;
 
   block-size: 100%;
   display: grid;
-  grid-template-columns: 1fr var(--sidebar-width);
   border: 1px solid var(--border-color-div-grey);
   border-radius: 6px;
   overflow: clip;
-  transition: grid-template-columns var(--motion);
 
   @media (prefers-reduced-motion: reduce) {
     --motion: 0s;
   }
-}
-
-.sidebarCollapsed {
-  grid-template-columns: 1fr var(--strip-width);
 }
 
 .canvas {
@@ -793,6 +799,7 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
   z-index: 5;
   inset: 0;
   pointer-events: none;
+  transition: inset-inline-start var(--motion);
 
   & > * {
     position: absolute;
@@ -806,10 +813,25 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 }
 
 .panel {
+  --edge-radius: 7px;
+  --control-size: 36px;
+  --icon-size: 18px;
+  --icon-inset: calc((var(--control-size) - var(--icon-size)) / 2);
+
   background: var(--bg-elevated-01);
   border: 1px solid var(--border-color-div-grey);
-  border-radius: 8px;
+  border-radius: calc(var(--edge-radius) + 1px);
   box-shadow: var(--shadow-m);
+
+  & :global(.pl-btn-ghost.small) {
+    --button-height: var(--control-size);
+    --main-padding: 0 var(--icon-inset);
+  }
+
+  & :global(.pl-btn-ghost.small svg) {
+    inline-size: var(--icon-size);
+    block-size: var(--icon-size);
+  }
 }
 
 .stack {
@@ -830,9 +852,6 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 .topBar {
   box-sizing: border-box;
   display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 4px 8px;
 }
 
 .bottom {
@@ -847,8 +866,21 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 .controls {
   display: flex;
   align-items: center;
-  padding: 2px;
   pointer-events: auto;
+
+  & > :global(.pl-btn-ghost) {
+    border-radius: 0;
+
+    &:first-child {
+      border-start-start-radius: var(--edge-radius);
+      border-end-start-radius: var(--edge-radius);
+    }
+
+    &:last-child {
+      border-start-end-radius: var(--edge-radius);
+      border-end-end-radius: var(--edge-radius);
+    }
+  }
 }
 
 .hint {
@@ -865,32 +897,80 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
 }
 
 .search {
-  block-size: var(--control-height);
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  display: grid;
   min-inline-size: 0;
+}
+
+:global(.pl-btn-ghost).searchButton {
+  grid-area: 1 / 1;
+  border-radius: var(--edge-radius);
+  transition: background-color var(--motion);
 }
 
 .reveal {
-  interpolate-size: allow-keywords;
-  min-inline-size: 0;
+  grid-area: 1 / 1;
+  display: grid;
+  grid-template-columns: var(--control-size) 1fr auto auto;
+  align-items: center;
+  inline-size: 320px;
+  max-inline-size: 100%;
   overflow: clip;
-  transition: inline-size var(--motion);
+  transition:
+    inline-size var(--motion),
+    opacity var(--motion);
 }
 
 .folded {
-  inline-size: 32px;
+  inline-size: var(--control-size);
+  opacity: 0;
+  transition-timing-function: ease-in;
 }
 
-.searchField {
-  inline-size: 240px;
+.query {
+  grid-column: 2;
+  min-inline-size: 0;
+  block-size: var(--control-size);
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--txt-01);
+  font: inherit;
+  font-size: 13px;
+  caret-color: var(--border-color-focus);
+
+  &::placeholder {
+    color: var(--txt-03);
+  }
 }
 
 .count {
+  block-size: var(--control-size);
+  padding-inline: var(--icon-inset);
+  border: none;
+  background: transparent;
   color: var(--txt-02);
+  font: inherit;
   font-size: 12px;
   white-space: nowrap;
+  cursor: pointer;
+
+  &:hover:enabled:not([aria-pressed="true"]) {
+    background: var(--btn-sec-hover-grey);
+  }
+
+  &[aria-pressed="true"] {
+    background: var(--color-active-select);
+    color: var(--txt-01);
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+:global(.pl-btn-ghost).clear {
+  border-radius: 0 var(--edge-radius) var(--edge-radius) 0;
 }
 
 .wizard {
@@ -899,20 +979,20 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
   inset-block: 0;
   inset-inline-start: 0;
   inline-size: var(--wizard-width);
-  transition: transform var(--motion);
 }
 
-.hidden {
-  transform: translateX(-100%);
+.slideIn {
+  animation: folded var(--motion) reverse;
+  animation-timing-function: ease-in;
 }
 
-.sidebar {
-  box-sizing: border-box;
-  inline-size: var(--sidebar-width);
-  border-inline-start: 1px solid var(--border-color-div-grey);
+.slideOut {
+  animation: folded var(--motion);
 }
 
-.sidebarCollapsed .sidebar {
-  inline-size: var(--strip-width);
+@keyframes folded {
+  to {
+    translate: -100%;
+  }
 }
 </style>

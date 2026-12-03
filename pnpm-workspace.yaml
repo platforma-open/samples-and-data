@@ -35,10 +35,10 @@ catalog:
   "typescript": ~5.6.3
   "turbo": ~2.11.10
 
-  "vitest": ^4.0.10
+  "vitest": ^4.1.12
   "shx": ^0.4.0
 
-  "@vueuse/core": ^12.2.0
+  "@vueuse/core": ^13.9.0
 
   "ag-grid-enterprise": &ag-grid ~34.1.2
   "ag-grid-vue3": *ag-grid
@@ -51,6 +51,9 @@ catalog:
   "@milaboratories/uikit": 2.18.2
   cross-env: ~10.1.0
   "@vue-flow/core": 1.48.2
+  '@vueuse/integrations': ^13.9.0
+  sortablejs: ^1.15.6
+  '@types/sortablejs': ^1.15.8
 minimumReleaseAgeExclude:
   - "@milaboratories/*"
   - "@platforma-sdk/*"

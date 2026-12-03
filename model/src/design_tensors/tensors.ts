@@ -131,6 +131,7 @@ export function inferTensors(graph: Graph): Tensors & { sources: TensorSources }
   // a step is a selection: without a `slice` edge on the way up, start has no position above
   function step_above(start: string): { above: string[]; piece: boolean } | null {
     let current = start;
+    let exit: string | undefined;
     let sliced = false;
     while (true) {
       // every parent of a merge shares one `from`, so the first parent's edge is the merge's edge
@@ -146,8 +147,11 @@ export function inferTensors(graph: Graph): Tensors & { sources: TensorSources }
       }
       sliced ||= sliced_between(parent, current);
       // a portion edge stays inside start's own class, so keep walking until we leave it
-      if (class_of[parent]! !== class_of[start]! && sequenced_in(class_of[parent]!).length > 0) {
-        return sliced ? { above: class_of[parent]!, piece: is_piece(start) } : null;
+      if (class_of[parent]! !== class_of[start]!) {
+        exit ??= current;
+        if (sequenced_in(class_of[parent]!).length > 0) {
+          return sliced ? { above: class_of[parent]!, piece: is_piece(exit) } : null;
+        }
       }
       current = parent;
     }
