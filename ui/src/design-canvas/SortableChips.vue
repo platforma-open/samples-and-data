@@ -18,6 +18,7 @@ const sortable = useSortable(list, [], {
   animation: 150,
   forceFallback: true,
   fallbackOnBody: true,
+  onChange: () => navigator.playHaptics?.("tick"),
   onUpdate: (event) => {
     if (event.oldIndex === undefined || event.newIndex === undefined) {
       return;

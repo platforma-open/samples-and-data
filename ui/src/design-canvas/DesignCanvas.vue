@@ -66,6 +66,7 @@ import {
   routePath,
   sideEnd,
 } from "./geometry";
+import { hapticOnEnter } from "./haptics";
 import { arrangedByArrows, cleanedUp, roomBetween } from "./layered";
 import type { Mark } from "./marks";
 import { marksKey } from "./marks";
@@ -299,8 +300,11 @@ const ends = computed(() =>
 );
 provide(endsKey, ends);
 
+const targetHaptic = hapticOnEnter("tick");
+
 function stopDrawing() {
   drawing.value = undefined;
+  targetHaptic.leave();
   window.removeEventListener("pointermove", continueDrawing);
   window.removeEventListener("pointerup", finishDrawing);
   window.removeEventListener("pointercancel", stopDrawing);
@@ -391,7 +395,13 @@ function continueDrawing(event: PointerEvent) {
     return;
   }
   const { node: _, refused: __, ...rest } = drawing.value;
-  drawing.value = { ...rest, pointer: flowPoint(event), ...target(event, drawing.value) };
+  const next = target(event, drawing.value);
+  drawing.value = { ...rest, pointer: flowPoint(event), ...next };
+  if (next.node !== undefined && next.refused?.includes(undefined)) {
+    targetHaptic.enter(next.node);
+  } else {
+    targetHaptic.leave();
+  }
 }
 
 function finishDrawing(event: PointerEvent) {
@@ -409,7 +419,8 @@ function finishDrawing(event: PointerEvent) {
     emit("change", result.draft);
   }
   const refused = result.refused.find((reason) => reason !== undefined);
-  if (refused !== undefined) {
+  if (refused !== undefined && refusalText[refused] !== "") {
+    navigator.playHaptics?.("error");
     notify(refused, event);
   }
 }
@@ -513,6 +524,8 @@ function onDragStart({ nodes: dragged }: NodeDragEvent) {
   });
 }
 
+const snapHaptic = hapticOnEnter("align");
+
 function placeDragged() {
   const current = unsnapped;
   if (snapTo === undefined || current === undefined) {
@@ -524,6 +537,11 @@ function placeDragged() {
     const result = snap(snapTo, boundsOf(current.boxes), snapReach / viewport.value.zoom);
     shift = result.shift;
     snapped.value = result;
+  }
+  if ((snapped.value?.guides.length ?? 0) + (snapped.value?.gaps.length ?? 0) > 0) {
+    snapHaptic.enter("snapped");
+  } else {
+    snapHaptic.leave();
   }
   for (const [index, id] of current.ids.entries()) {
     const box = current.boxes[index]!;
@@ -552,6 +570,7 @@ function onDragStop({ nodes: dragged }: NodeDragEvent) {
   unsnapped = undefined;
   snapOff = false;
   snapped.value = undefined;
+  snapHaptic.leave();
   const places = new Map(dragged.map((node) => [node.id, node.position]));
   const ids = new Set(places.keys());
   const moved = props.draft.layout.some((place) => {
