@@ -1,9 +1,10 @@
 import { describe, expect, test } from "vitest";
-import type { Box } from "./geometry";
+import type { Box, Piece, Point } from "./geometry";
 import {
   arrowRoom,
   buttonSpot,
   curve,
+  doubleCut,
   facingSides,
   freeArea,
   linkEnds,
@@ -14,6 +15,7 @@ import {
   route,
   routeAt,
   sideEnd,
+  wavyPoints,
 } from "./geometry";
 
 const box = (x: number, y: number): Box => ({ x, y, width: 160, height: 40 });
@@ -180,6 +182,48 @@ describe("route", () => {
     expect(run!.map((point) => point.y)).toEqual([end.y, end.y, end.y, end.y]);
     expect(routeAt([turn!, run!], 1)).toMatchObject({ x: end.x, y: end.y });
     expect(routeAt([turn!, run!], 0)).toMatchObject({ x: start.x, y: start.y });
+  });
+});
+
+describe("arrow styles", () => {
+  const straight = (length: number): Piece[] => [
+    [
+      { x: 0, y: 0 },
+      { x: length / 3, y: 0 },
+      { x: (2 * length) / 3, y: 0 },
+      { x: length, y: 0 },
+    ],
+  ];
+  const crossings = (points: Point[]) =>
+    points.filter((point, at) => at > 0 && Math.sign(point.y) !== Math.sign(points[at - 1]!.y))
+      .length;
+
+  test("a wavy line starts and ends on the arrow and stays within its amplitude", () => {
+    const points = wavyPoints(straight(140));
+    expect(points[0]).toMatchObject({ x: 0, y: 0 });
+    expect(points.at(-1)!.x).toBeCloseTo(140);
+    expect(points.at(-1)!.y).toBeCloseTo(0);
+    expect(Math.max(...points.map((point) => Math.abs(point.y)))).toBeCloseTo(2.6, 1);
+  });
+
+  test("a wavy line is straight near its ends", () => {
+    const points = wavyPoints(straight(140));
+    const nearEnds = points.filter((point) => point.x < 5 || point.x > 135);
+    expect(Math.max(...nearEnds.map((point) => Math.abs(point.y)))).toBeLessThan(0.5);
+  });
+
+  test("a wavy line has one wave per 14 px, and at least three on a short arrow", () => {
+    expect(crossings(wavyPoints(straight(140)))).toBeGreaterThanOrEqual(17);
+    expect(crossings(wavyPoints(straight(20)))).toBeGreaterThanOrEqual(3);
+  });
+
+  test("a double cut puts two leaning strokes across the middle", () => {
+    const [first, second] = doubleCut(straight(90));
+    expect(first![0].x).toBeCloseTo(41.5);
+    expect(first![0].y).toBeCloseTo(5);
+    expect(first![1].x).toBeCloseTo(43.5);
+    expect(first![1].y).toBeCloseTo(-5);
+    expect(second![0].x - first![0].x).toBeCloseTo(5);
   });
 });
 

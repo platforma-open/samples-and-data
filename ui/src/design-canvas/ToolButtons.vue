@@ -39,8 +39,17 @@ const styles = useCssModule();
           viewBox="0 0 16 16"
           aria-hidden="true"
         >
-          <path d="M 1 8 L 11 8" :class="styles.line" />
-          <path v-if="item.tool === 'slice'" d="M 5 5 L 5 11" :class="styles.line" />
+          <path
+            v-if="item.tool === 'later'"
+            d="M 1 8 C 2 6.4, 3 6.4, 4 8 S 6 9.6, 7 8 S 9 6.4, 10 8 L 11 8"
+            :class="styles.line"
+          />
+          <path v-else d="M 1 8 L 11 8" :class="styles.line" />
+          <path
+            v-if="item.tool === 'remade'"
+            d="M 3.5 11 L 5 5 M 6.5 11 L 8 5"
+            :class="styles.line"
+          />
           <path d="M 15 8 L 10 5 L 10 11 Z" :class="styles.head" />
         </svg>
         <span :class="styles.name">{{ item.name }}</span>
@@ -135,10 +144,10 @@ const styles = useCssModule();
 }
 
 .later .line {
-  stroke-dasharray: 3 2;
+  stroke-linejoin: round;
 }
 
-.remade .line {
-  stroke-width: 2;
+.slice .line {
+  stroke-dasharray: 3 2;
 }
 </style>

@@ -1,15 +1,24 @@
 <script lang="ts" setup>
 import { computed, inject, useCssModule } from "vue";
 import type { ArrowKind } from "./arrows";
-import { arrowhead, endsKey, headSize, outward, route, routeAt, routePath } from "./geometry";
+import {
+  arrowhead,
+  doubleCut,
+  endsKey,
+  headSize,
+  linePath,
+  outward,
+  route,
+  routeAt,
+  routePath,
+  wavyPoints,
+} from "./geometry";
 import { marksKey } from "./marks";
 
 /** What a canvas arrow carries. */
 export type CanvasEdgeData = { kind: ArrowKind };
 
-const tickAt = { start: 0.12, along: 0.14, halfLength: 7 };
 const handleOffset = 6;
-const remadeHeadSize = 10;
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{
@@ -32,24 +41,20 @@ const shape = computed(() => {
   if (placed === undefined) {
     return undefined;
   }
-  const head = props.data.kind === "remade" ? remadeHeadSize : headSize;
-  const base = outward(placed.to, head);
+  const base = outward(placed.to, headSize);
   const pieces = route(placed.from, base);
   const path = routePath(pieces);
-  const middle = routeAt(pieces, 0.5);
-  const start = routeAt(pieces, tickAt.start);
-  const along = routeAt(pieces, tickAt.along);
-  const length = Math.hypot(along.x - start.x, along.y - start.y) || 1;
-  const tick = {
-    x: (-(along.y - start.y) / length) * tickAt.halfLength,
-    y: ((along.x - start.x) / length) * tickAt.halfLength,
-  };
   return {
     path,
+    line: props.data.kind === "later" ? linePath(wavyPoints(pieces)) : path,
     hit: `${path} L ${placed.to.x} ${placed.to.y}`,
-    head: arrowhead([base, placed.to], head),
-    middle,
-    tick: `M ${start.x - tick.x} ${start.y - tick.y} L ${start.x + tick.x} ${start.y + tick.y}`,
+    head: arrowhead([base, placed.to], headSize),
+    middle: routeAt(pieces, 0.5),
+    ...(props.data.kind === "remade" && {
+      cut: doubleCut(pieces)
+        .map((stroke) => linePath(stroke))
+        .join(" "),
+    }),
     handles: [
       { end: "parent", at: outward(placed.from, handleOffset) },
       { end: "child", at: outward(base, handleOffset) },
@@ -67,8 +72,8 @@ const caption = computed(() => captions[props.data.kind]);
     :class="[styles.root, styles[props.data.kind], (props.selected || hovered) && styles.active]"
   >
     <path :d="shape.hit" :class="styles.hit" />
-    <path :d="shape.path" :class="styles.line" />
-    <path v-if="props.data.kind === 'slice'" :d="shape.tick" :class="styles.line" />
+    <path :d="shape.line" :class="styles.line" />
+    <path v-if="shape.cut !== undefined" :d="shape.cut" :class="styles.line" />
     <path :d="shape.head" :class="styles.head" />
     <text v-if="caption" :x="shape.middle.x" :y="shape.middle.y - 6" :class="styles.caption">
       {{ caption }}
@@ -116,11 +121,12 @@ const caption = computed(() => captions[props.data.kind]);
 }
 
 .later .line {
-  stroke-dasharray: 8 4;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
 }
 
-.remade .line {
-  stroke-width: 3.5;
+.slice .line {
+  stroke-dasharray: 6 4;
 }
 
 .handle {

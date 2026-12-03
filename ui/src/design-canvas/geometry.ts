@@ -323,6 +323,71 @@ export function pointAt([start, first, second, end]: Point[], t: number): Point 
   return { x: blend((point) => point.x), y: blend((point) => point.y) };
 }
 
+const traceStep = 1.5;
+
+function traceOf(pieces: Piece[]): { point: Point; along: number; tangent: Point }[] {
+  const points = pieces.flatMap((piece, index) => {
+    const count = Math.max(8, Math.ceil(spanOf(piece) / traceStep));
+    const last = index === pieces.length - 1 ? 1 : 0;
+    return Array.from({ length: count + last }, (_, at) => pointAt(piece, at / count));
+  });
+  const steps = points.map((point, at) =>
+    at === 0 ? 0 : Math.hypot(point.x - points[at - 1]!.x, point.y - points[at - 1]!.y),
+  );
+  let reached = 0;
+  const alongs = steps.map((step) => (reached += step));
+  return points.map((point, at) => {
+    const before = points[Math.max(0, at - 1)]!;
+    const after = points[Math.min(points.length - 1, at + 1)]!;
+    const length = Math.hypot(after.x - before.x, after.y - before.y) || 1;
+    return {
+      point,
+      along: alongs[at]!,
+      tangent: { x: (after.x - before.x) / length, y: (after.y - before.y) / length },
+    };
+  });
+}
+
+const wave = { amplitude: 2.6, period: 14, leastPeriods: 3 };
+
+/** A wavy line along an arrow's pieces: a sine across the arrow that eases to nothing over its first and last sixth. */
+export function wavyPoints(pieces: Piece[]): Point[] {
+  const trace = traceOf(pieces);
+  const length = trace.at(-1)!.along;
+  const periods = Math.max(wave.leastPeriods, Math.round(length / wave.period));
+  const ease = length / 6;
+  return trace.map(({ point, along, tangent }) => {
+    const share = Math.min(1, along / ease, (length - along) / ease);
+    const envelope = share * share * (3 - 2 * share);
+    const offset = wave.amplitude * envelope * Math.sin((2 * Math.PI * periods * along) / length);
+    return { x: point.x - tangent.y * offset, y: point.y + tangent.x * offset };
+  });
+}
+
+const cut = { length: 10, gap: 5, lean: 2 };
+
+/** The two slanted strokes, like `//`, across the middle of an arrow. */
+export function doubleCut(pieces: Piece[]): [Point, Point][] {
+  const trace = traceOf(pieces);
+  const half = trace.at(-1)!.along / 2;
+  const { point, tangent } = trace.find((sample) => sample.along >= half)!;
+  const across = { x: -tangent.y * (cut.length / 2), y: tangent.x * (cut.length / 2) };
+  const lean = { x: tangent.x * (cut.lean / 2), y: tangent.y * (cut.lean / 2) };
+  return [-cut.gap / 2, cut.gap / 2].map((shift) => {
+    const center = { x: point.x + tangent.x * shift, y: point.y + tangent.y * shift };
+    return [
+      { x: center.x + across.x - lean.x, y: center.y + across.y - lean.y },
+      { x: center.x - across.x + lean.x, y: center.y - across.y + lean.y },
+    ];
+  });
+}
+
+/** The SVG path of straight lines through `points`. */
+export const linePath = (points: Point[]) =>
+  points
+    .map((point, at) => `${at === 0 ? "M" : "L"} ${point.x.toFixed(2)} ${point.y.toFixed(2)}`)
+    .join(" ");
+
 /** The length of an arrowhead, in canvas pixels. */
 export const headSize = 8;
 
