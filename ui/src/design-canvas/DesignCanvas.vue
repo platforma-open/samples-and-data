@@ -92,6 +92,7 @@ const emit = defineEmits<{
   arrange: [draft: DesignDraft];
   select: [ids: string[]];
   measured: [];
+  paneClick: [];
 }>();
 
 const refusalText: Record<Refusal, string> = {
@@ -1133,7 +1134,10 @@ defineExpose({
       @nodes-change="onNodesChange"
       @node-click="onNodeClick"
       @edge-click="onEdgeClick"
-      @pane-click="cancelSwap"
+      @pane-click="
+        cancelSwap();
+        emit('paneClick');
+      "
       @pane-context-menu="onPaneMenu"
       @node-context-menu="onNodeMenu"
       @edge-context-menu="onEdgeMenu"

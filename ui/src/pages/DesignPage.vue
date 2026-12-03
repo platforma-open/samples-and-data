@@ -64,6 +64,7 @@ const tool = shallowRef<Tool>("pointer");
 const query = shallowRef("");
 const selected = shallowRef(new Set<string>());
 const hovered = shallowRef<string[]>([]);
+const pickedAnalysis = shallowRef<{ key: string; ids: string[] }>();
 const deleteOpen = shallowRef(false);
 const deleting = shallowRef(false);
 const wizard = shallowRef<DesignWizardAnswers>();
@@ -124,7 +125,9 @@ const matchesSelected = computed(
 const toggleMatches = () => canvas.value?.select(matchesSelected.value ? [] : matchIds.value);
 
 const marks = computed(() => {
-  const hover = new Map(hovered.value.map((id) => [id, "hover" as const]));
+  const hover = new Map(
+    [...(pickedAnalysis.value?.ids ?? []), ...hovered.value].map((id) => [id, "hover" as const]),
+  );
   return new Map([
     ...Array.from(found.value.nodes.keys(), (id) => [id, "match" as const] as const),
     ...hover,
@@ -346,8 +349,12 @@ function toggleAnalyses() {
   }
 }
 
-function hoverAnalysis(ids: string[]) {
-  hovered.value = ids;
+function pickAnalysis(key: string, ids: string[]) {
+  if (pickedAnalysis.value?.key === key) {
+    pickedAnalysis.value = undefined;
+    return;
+  }
+  pickedAnalysis.value = { key, ids };
   canvas.value?.reveal(ids);
 }
 
@@ -480,7 +487,9 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
   } else if (event.key === "Delete" || event.key === "Backspace") {
     canvas.value?.removeSelected();
   } else if (event.key === "Escape" && !canvas.value?.cancel()) {
-    if (tool.value === "pointer" && analysesView.value === "open") {
+    if (pickedAnalysis.value !== undefined) {
+      pickedAnalysis.value = undefined;
+    } else if (tool.value === "pointer" && analysesView.value === "open") {
       toggleAnalyses();
     }
     tool.value = "pointer";
@@ -552,6 +561,7 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
           @arrange="design.arrange"
           @select="(ids) => (selected = new Set(ids))"
           @measured="onMeasured"
+          @pane-click="pickedAnalysis = undefined"
         />
         <div :class="[styles.chrome, wizardOpen && styles.besideWizard]">
           <div :class="styles.stack">
@@ -676,12 +686,14 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
           :view="analysesView"
           :width="analysesWidth"
           :surface-class="styles.panel"
+          :picked="pickedAnalysis?.key"
           @toggle="toggleAnalyses"
-          @hover="hoverAnalysis"
+          @hover="(ids) => (hovered = ids)"
+          @pick="pickAnalysis"
           @order-pieces="orderPieces"
           @order-parts="orderParts"
         />
-        <Transition :enter-from-class="styles.hidden" :leave-to-class="styles.hidden">
+        <Transition :enter-active-class="styles.slideIn" :leave-active-class="styles.slideOut">
           <div v-if="wizard !== undefined" ref="wizardBox" :class="styles.wizard">
             <WizardPanel
               :samples="wizardSamples"
@@ -759,6 +771,7 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
   z-index: 5;
   inset: 0;
   pointer-events: none;
+  transition: inset-inline-start var(--motion);
 
   & > * {
     position: absolute;
@@ -938,10 +951,20 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
   inset-block: 0;
   inset-inline-start: 0;
   inline-size: var(--wizard-width);
-  transition: transform var(--motion);
 }
 
-.hidden {
-  transform: translateX(-100%);
+.slideIn {
+  animation: folded var(--motion) reverse;
+  animation-timing-function: ease-in;
+}
+
+.slideOut {
+  animation: folded var(--motion);
+}
+
+@keyframes folded {
+  to {
+    translate: -100%;
+  }
 }
 </style>
