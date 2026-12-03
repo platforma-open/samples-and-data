@@ -107,7 +107,7 @@ describe("applied designs", () => {
   });
   const draft: DesignDraft = {
     ...emptyDraft(),
-    materials: [{ id: "S2", sequenced: true, from: { of: "S1", part: "later" } }],
+    materials: [{ id: "S2", sequenced: true, from: { of: "S1", part: "slice" } }],
   };
   const applied = applyDesign(draft, withSamples(labels));
   const designed = (data: BlockData, design = applied): BlockData => ({
