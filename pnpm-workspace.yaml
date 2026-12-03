@@ -58,6 +58,7 @@ minimumReleaseAgeExclude:
   - "@milaboratories/*"
   - "@platforma-sdk/*"
   - "@platforma-open/*"
+  - "@milaboratories-poc/*"
 allowBuilds:
   "@milaboratories/tengo-tester": false
   cpu-features: false
