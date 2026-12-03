@@ -165,6 +165,12 @@ export function buildB(
   const structural = Object.keys(cfg.columns).filter(
     (c) => cfg.columns[c]!.role !== "label" && table.columns.includes(c),
   );
+  const orders0 = { ...table.orders } as Record<string, string[]>;
+  // no column says how samples relate, so none is drawn from another
+  if (structural.length === 0) {
+    const materials = Object.fromEntries(table.rows.map((r) => [r.id, { meta: { ...r.meta } }]));
+    return { name: table.name, orders: orders0, materials };
+  }
   const roleOf = (c: string): RoleB => cfg.columns[c]?.role ?? "label";
   const ofRole = (r: RoleB): string[] => structural.filter((c) => roleOf(c) === r);
   const carryOf = (c: string): string | undefined => {
@@ -545,5 +551,5 @@ export function buildB(
     for (const node of nodes) build(node);
   }
 
-  return { name: table.name, orders: { ...table.orders } as Record<string, string[]>, materials };
+  return { name: table.name, orders: orders0, materials };
 }

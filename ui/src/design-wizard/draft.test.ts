@@ -39,6 +39,13 @@ describe.each(studies as unknown as Study[])("$slug", (study) => {
   });
 });
 
+test("connects nothing when every column is info only", () => {
+  const samples: Sample[] = ["a", "b", "c"].map((id) => ({ id, name: id, meta: { round: id } }));
+  const draft = wizardDraft(samples, ["round"], { columns: [], orders: {} });
+  expect(arrowsOf(draft)).toEqual([]);
+  expect(draft.layout.map((place) => place.id).sort()).toEqual(["a", "b", "c"]);
+});
+
 // `Library` carries no number, so a series holding it has nothing to sort by and falls back to the
 // order the rows were met in. The suggestion names the order instead, where the wizard shows it.
 test("suggests the order of a series whose input round carries no number", () => {
