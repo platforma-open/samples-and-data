@@ -30,13 +30,15 @@ const props = defineProps<{
 }>();
 const styles = useCssModule();
 const marks = inject(marksKey);
-const ends = inject(endsKey);
+const allEnds = inject(endsKey);
 const hovered = computed(
   () => marks?.value.get(props.source) === "hover" && marks.value.get(props.target) === "hover",
 );
 
+const ends = computed(() => allEnds?.value.get(props.id));
+
 const shape = computed(() => {
-  const placed = ends?.value.get(props.id);
+  const placed = ends.value;
   if (placed === undefined) {
     return undefined;
   }

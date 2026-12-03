@@ -10,7 +10,7 @@ import {
 } from "@platforma-open/milaboratories.samples-and-data.model";
 import { PlBtnGhost, PlIcon24, PlMaskIcon16, PlTooltip } from "@platforma-sdk/ui-vue";
 import { useElementSize } from "@vueuse/core";
-import { computed, ref, useCssModule, useTemplateRef } from "vue";
+import { computed, nextTick, shallowRef, useCssModule, useTemplateRef, watch } from "vue";
 import { countOf } from "../string_utils";
 import SortableChips from "./SortableChips.vue";
 
@@ -91,7 +91,21 @@ const ordering = computed(() => {
   return out;
 });
 
-const open = ref(new Set<string>());
+const header = useTemplateRef("header");
+watch(
+  () => props.view,
+  async (view) => {
+    if (!header.value?.contains(document.activeElement)) {
+      return;
+    }
+    await nextTick();
+    header.value
+      ?.querySelector<HTMLElement>(`.${view === "open" ? styles.close : styles.title}`)
+      ?.focus();
+  },
+);
+
+const open = shallowRef(new Set<string>());
 function toggle(key: string) {
   const next = new Set(open.value);
   if (!next.delete(key)) next.add(key);
@@ -136,7 +150,7 @@ function move(row: TensorRow, from: number, to: number) {
       aria-label="Analyses"
       @keydown.esc="closeOnEsc"
     >
-      <header :class="styles.header">
+      <header ref="header" :class="styles.header">
         <span :class="styles.lead" />
         <button
           ref="button"
@@ -428,8 +442,6 @@ function move(row: TensorRow, from: number, to: number) {
   white-space: nowrap;
 }
 
-/* the system's word, set apart from the column names beside it: small capitals in the faintest
-   text colour, so the columns read as the content */
 .prefix {
   margin-inline-end: 4px;
   color: var(--txt-03);

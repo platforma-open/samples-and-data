@@ -100,6 +100,7 @@ test("a pre-filled day column walks each subject as one line", () => {
   );
   const materials = designMaterials(buildDesign(table, suggestB(table)));
   const parentOf = new Map(materials.map((material) => [material.id, material.from?.of]));
+  const partOf = new Map(materials.map((material) => [material.id, material.from?.part]));
   const line = (id: string | string[] | undefined): string[] =>
     typeof id === "string" ? [...line(parentOf.get(id)), id] : [];
 
@@ -110,6 +111,16 @@ test("a pre-filled day column walks each subject as one line", () => {
     expect(above(`${mouse}-d7`)).toEqual(expect.arrayContaining(above(`${mouse}-d0`)));
     expect(above(`${mouse}-d7`).length).toBeGreaterThan(above(`${mouse}-d0`).length);
     expect(above(`${mouse}-d14`).length).toBeGreaterThan(above(`${mouse}-d7`).length);
+    expect(
+      new Set(
+        above(`${mouse}-d14`)
+          .slice(1)
+          .map((id) => partOf.get(id)),
+      ),
+    ).toEqual(new Set(["later"]));
+    expect(["0", "7", "14"].map((day) => partOf.get(`${mouse}-d${day}`))).toEqual(
+      Array(3).fill("portion"),
+    );
   }
   expect(new Set(above("m1-d14")).isDisjointFrom(new Set(above("m2-d14")))).toBe(true);
   expect(published(rows, ["mouse", "day"]).trajectories).toEqual({});

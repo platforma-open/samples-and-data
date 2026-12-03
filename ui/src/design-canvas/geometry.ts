@@ -50,9 +50,15 @@ export function revealShift(box: Box, free: Box): Point {
 /** A canvas pan and zoom: a canvas point `p` shows at `p * zoom + (x, y)` on screen. */
 export type View = Point & { zoom: number };
 
-/** The view that shows a canvas box in the free screen box: least pan, else zoom out and center. */
-export function revealView(box: Box, view: View, free: Box): View {
-  const zoom = Math.min(view.zoom, free.width / box.width, free.height / box.height);
+/** The view that shows a canvas box in the free screen box, zoomed out no further than `minZoom`. */
+export function revealView(box: Box, view: View, free: Box, minZoom: number): View {
+  if (free.width <= 0 || free.height <= 0) {
+    return view;
+  }
+  const zoom = Math.max(
+    minZoom,
+    Math.min(view.zoom, free.width / box.width, free.height / box.height),
+  );
   if (zoom === view.zoom) {
     const shift = revealShift(
       {
@@ -65,9 +71,11 @@ export function revealView(box: Box, view: View, free: Box): View {
     );
     return { x: view.x + shift.x, y: view.y + shift.y, zoom };
   }
+  const place = (start: number, size: number, freeStart: number, freeSize: number) =>
+    freeStart + Math.max(0, (freeSize - size * zoom) / 2) - start * zoom;
   return {
-    x: free.x + (free.width - box.width * zoom) / 2 - box.x * zoom,
-    y: free.y + (free.height - box.height * zoom) / 2 - box.y * zoom,
+    x: place(box.x, box.width, free.x, free.width),
+    y: place(box.y, box.height, free.y, free.height),
     zoom,
   };
 }
@@ -241,6 +249,27 @@ export function linkEnds(boxes: Map<string, Box>, links: Link[]): Map<string, Li
           to: pair.find((slot) => slot.end === "to")!.at,
         },
       ]),
+  );
+}
+
+const sameEnd = (left: End, right: End) =>
+  left.x === right.x &&
+  left.y === right.y &&
+  left.normal.x === right.normal.x &&
+  left.normal.y === right.normal.y;
+
+/** `next`, with each arrow whose ends did not move keeping its object from `previous`. */
+export function keepUnmoved(
+  previous: Map<string, LinkEnds> | undefined,
+  next: Map<string, LinkEnds>,
+): Map<string, LinkEnds> {
+  return new Map(
+    next.entries().map(([id, placed]) => {
+      const old = previous?.get(id);
+      const unmoved =
+        old !== undefined && sameEnd(old.from, placed.from) && sameEnd(old.to, placed.to);
+      return [id, unmoved ? old : placed];
+    }),
   );
 }
 

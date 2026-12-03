@@ -7,6 +7,7 @@ import {
   doubleCut,
   facingSides,
   freeArea,
+  keepUnmoved,
   linkEnds,
   pointAt,
   pointBox,
@@ -47,7 +48,7 @@ describe("revealView", () => {
   const free: Box = { x: 160, y: 130, width: 760, height: 640 };
 
   test("keeps the view when the box already shows in the free area", () => {
-    expect(revealView(box(100, 100), { x: 200, y: 100, zoom: 1 }, free)).toEqual({
+    expect(revealView(box(100, 100), { x: 200, y: 100, zoom: 1 }, free, 0.1)).toEqual({
       x: 200,
       y: 100,
       zoom: 1,
@@ -55,7 +56,7 @@ describe("revealView", () => {
   });
 
   test("pans a box from under the analyses panel into the free area", () => {
-    expect(revealView(box(800, 100), { x: 100, y: 100, zoom: 1 }, free)).toEqual({
+    expect(revealView(box(800, 100), { x: 100, y: 100, zoom: 1 }, free, 0.1)).toEqual({
       x: -40,
       y: 100,
       zoom: 1,
@@ -64,11 +65,25 @@ describe("revealView", () => {
 
   test("zooms out and centers a group wider than the free area", () => {
     const group: Box = { x: 0, y: 0, width: 1520, height: 200 };
-    expect(revealView(group, { x: -400, y: 100, zoom: 2 }, free)).toEqual({
+    expect(revealView(group, { x: -400, y: 100, zoom: 2 }, free, 0.1)).toEqual({
       x: 160,
       y: 400,
       zoom: 0.5,
     });
+  });
+
+  test("zooms out no further than the least zoom, and then shows the top left", () => {
+    const column: Box = { x: 0, y: 0, width: 200, height: 20000 };
+    expect(revealView(column, { x: 0, y: 0, zoom: 1 }, free, 0.1)).toEqual({
+      x: 530,
+      y: 130,
+      zoom: 0.1,
+    });
+  });
+
+  test("keeps the view when nothing of the canvas is free", () => {
+    const view = { x: 10, y: 20, zoom: 1 };
+    expect(revealView(box(100, 100), view, { ...free, width: -40 }, 0.1)).toBe(view);
   });
 });
 
@@ -213,8 +228,8 @@ describe("arrow styles", () => {
   });
 
   test("a wavy line has one wave per 14 px, and at least three on a short arrow", () => {
-    expect(crossings(wavyPoints(straight(140)))).toBeGreaterThanOrEqual(17);
-    expect(crossings(wavyPoints(straight(20)))).toBeGreaterThanOrEqual(3);
+    expect(crossings(wavyPoints(straight(140)))).toBe(2 * 10 + 1);
+    expect(crossings(wavyPoints(straight(20)))).toBe(2 * 3 + 1);
   });
 
   test("a double cut puts two leaning strokes across the middle", () => {
@@ -264,5 +279,17 @@ describe("linkEnds", () => {
 
   test("skips a link whose box is not measured yet", () => {
     expect(linkEnds(boxes, [{ id: "P>X", source: "P", target: "X" }]).size).toBe(0);
+  });
+
+  test("keeps the ends of links that did not move, so their arrows are not drawn again", () => {
+    const links = [
+      { id: "P>A", source: "P", target: "A" },
+      { id: "P>C", source: "P", target: "C" },
+    ];
+    const before = linkEnds(boxes, links);
+    const after = keepUnmoved(before, linkEnds(new Map([...boxes, ["A", box(440, 40)]]), links));
+    expect(after.get("P>C")).toBe(before.get("P>C"));
+    expect(after.get("P>A")).not.toBe(before.get("P>A"));
+    expect(after.get("P>A")!.to.y).toBe(60);
   });
 });

@@ -13,16 +13,16 @@ describe("hapticOnEnter", () => {
     vi.unstubAllGlobals();
   });
 
-  it("plays once when a snap engages and again only after it lets go", () => {
-    const snap = hapticOnEnter("align");
-    snap.leave();
-    snap.enter("snapped");
-    snap.enter("snapped");
-    snap.enter("snapped");
-    expect(playHaptics.mock.calls).toEqual([["align"]]);
-    snap.leave();
-    snap.enter("snapped");
-    expect(playHaptics.mock.calls).toEqual([["align"], ["align"]]);
+  it("plays once on entering a key and again only after leaving it", () => {
+    const target = hapticOnEnter("tick");
+    target.leave();
+    target.enter("a");
+    target.enter("a");
+    target.enter("a");
+    expect(playHaptics.mock.calls).toEqual([["tick"]]);
+    target.leave();
+    target.enter("a");
+    expect(playHaptics.mock.calls).toEqual([["tick"], ["tick"]]);
   });
 
   it("plays for each new target, not while the pointer stays on one", () => {

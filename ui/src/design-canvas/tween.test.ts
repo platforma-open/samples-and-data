@@ -29,18 +29,27 @@ describe("easeOut", () => {
 });
 
 describe("tween", () => {
-  let frames: FrameRequestCallback[] = [];
+  let frames = new Map<number, FrameRequestCallback>();
+  let nextId = 0;
   let reduced = false;
-  const runFrame = (at: number) => frames.splice(0).map((frame) => frame(at));
+  const runFrame = (at: number) => {
+    const due = frames.values().toArray();
+    frames.clear();
+    return due.map((frame) => frame(at));
+  };
   const from = new Map([["a", { x: 0, y: 0 }]]);
-  const to = new Map([["a", { x: 0.1 * 3, y: 10 }]]);
+  const to = new Map([["a", { x: 30, y: 10 }]]);
 
   beforeEach(() => {
-    frames = [];
+    frames = new Map();
     reduced = false;
     vi.spyOn(performance, "now").mockReturnValue(0);
-    vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => frames.push(frame));
-    vi.stubGlobal("cancelAnimationFrame", () => (frames = []));
+    vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => {
+      nextId += 1;
+      frames.set(nextId, frame);
+      return nextId;
+    });
+    vi.stubGlobal("cancelAnimationFrame", (id: number) => frames.delete(id));
     vi.stubGlobal("matchMedia", () => ({ matches: reduced }));
   });
 

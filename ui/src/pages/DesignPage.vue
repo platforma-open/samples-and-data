@@ -24,7 +24,7 @@ import {
   PlLoaderCircular,
   PlTooltip,
 } from "@platforma-sdk/ui-vue";
-import { useEventListener } from "@vueuse/core";
+import { useElementSize, useEventListener } from "@vueuse/core";
 import { computed, nextTick, provide, shallowRef, useCssModule, useTemplateRef, watch } from "vue";
 import { useApp } from "../app";
 import AnalysesPanel from "../design-canvas/AnalysesPanel.vue";
@@ -57,8 +57,9 @@ const analysesWidth = 320;
 const chromeInset = 8;
 const canvas = useTemplateRef<InstanceType<typeof DesignCanvas>>("canvas");
 const searchBox = useTemplateRef<HTMLElement>("searchBox");
-const topBar = useTemplateRef<HTMLElement>("topBar");
-const toolBox = useTemplateRef<HTMLElement>("toolBox");
+const borderBox = { box: "border-box" } as const;
+const topBarSize = useElementSize(useTemplateRef("topBar"), undefined, borderBox);
+const toolSize = useElementSize(useTemplateRef("toolBox"), undefined, borderBox);
 
 const tool = shallowRef<Tool>("select");
 function pickTool(next: Tool) {
@@ -76,7 +77,7 @@ const deleting = shallowRef(false);
 const wizard = shallowRef<DesignWizardAnswers>();
 const preview = shallowRef<DesignDraft>();
 const invalid = shallowRef(false);
-const wizardBox = useTemplateRef<HTMLElement>("wizardBox");
+const wizardSize = useElementSize(useTemplateRef("wizardBox"), undefined, borderBox);
 const wizardOpen = computed(() => wizard.value !== undefined);
 
 const draft = computed(() => design.state.value?.draft);
@@ -333,16 +334,21 @@ function storedAnalysesView() {
 
 const analysesView = shallowRef<"open" | "closed">(storedAnalysesView());
 const covered = computed<Insets>(() => ({
-  left:
-    (wizardOpen.value ? (wizardBox.value?.offsetWidth ?? 0) : 0) +
-    chromeInset +
-    (toolBox.value?.offsetWidth ?? 0),
-  top: chromeInset + (topBar.value?.offsetHeight ?? 0),
+  left: (wizardOpen.value ? wizardSize.width.value : 0) + chromeInset + toolSize.width.value,
+  top: chromeInset + topBarSize.height.value,
   right: analysesView.value === "open" ? analysesWidth + chromeInset : 0,
 }));
 
+watch(
+  () => JSON.stringify(derived.value.design?.design),
+  () => (pickedAnalysis.value = undefined),
+);
+
 function toggleAnalyses() {
   analysesView.value = analysesView.value === "open" ? "closed" : "open";
+  if (analysesView.value === "closed") {
+    pickedAnalysis.value = undefined;
+  }
   try {
     localStorage.setItem(analysesKey, analysesView.value);
   } catch (error) {

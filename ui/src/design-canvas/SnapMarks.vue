@@ -12,7 +12,7 @@ const props = defineProps<{
   handles: GridGap[];
   viewport: ViewportTransform;
 }>();
-const emit = defineEmits<{ grab: [index: number, event: PointerEvent] }>();
+const emit = defineEmits<{ grab: [gap: GridGap, event: PointerEvent] }>();
 const styles = useCssModule();
 
 function toScreen(axis: "x" | "y", along: number, at: number) {
@@ -80,7 +80,7 @@ const handleBoxes = computed(() =>
       v-for="(box, index) in handleBoxes"
       :key="`handle-${index}`"
       :class="[styles.handle, box.axis === 'x' ? styles.across : styles.down]"
-      @pointerdown="(event) => emit('grab', index, event)"
+      @pointerdown="(event) => emit('grab', props.handles[index]!, event)"
     >
       <rect v-bind="box.hit" :class="styles.hit" />
       <rect v-bind="box.bar" rx="2" :class="styles.bar" />

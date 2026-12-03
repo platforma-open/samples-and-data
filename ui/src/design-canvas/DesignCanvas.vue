@@ -39,6 +39,7 @@ import {
   addNode,
   connectAll,
   disconnect,
+  editEach,
   insertNode,
   move,
   raise,
@@ -51,7 +52,7 @@ import {
   setKinds,
   swap,
 } from "./edit";
-import type { Box, Insets, Piece, Point } from "./geometry";
+import type { Box, Insets, LinkEnds, Piece, Point } from "./geometry";
 import {
   arrowhead,
   buttonSpot,
@@ -59,6 +60,7 @@ import {
   endsKey,
   facingSides,
   freeArea,
+  keepUnmoved,
   linkEnds,
   nodeBox,
   pointBox,
@@ -73,7 +75,7 @@ import type { Mark } from "./marks";
 import { marksKey } from "./marks";
 import type { MenuSection } from "./menus";
 import { arrowMenu } from "./menus";
-import type { Axis, Gap, Grid, Guide, SnapTargets } from "./snap";
+import type { Axis, Gap, Grid, GridGap, Guide, SnapTargets } from "./snap";
 import { bandGap, boundsOf, gridGaps, gridOf, snap, snapTargets, spread } from "./snap";
 import { nodeSize } from "./sync";
 import { onMac } from "./tools";
@@ -108,6 +110,7 @@ const noticeMs = 5000;
 const snapReach = 6;
 const leastMove = 0.5;
 const revealMargin = 24;
+const minZoom = 0.1;
 const bar = { size: 32, gap: 8 };
 
 const styles = useCssModule();
@@ -143,7 +146,7 @@ watch(
   () => emit("select", selectedIds.value),
 );
 watch(
-  () => [selectedIds.value.join("\n"), getSelectedEdges.value.length],
+  () => `${selectedIds.value.join("\n")}|${getSelectedEdges.value.length}`,
   () => {
     if (userSelectionActive.value) {
       keepInnerArrows();
@@ -271,8 +274,11 @@ function setSelectedKind(kind: ArrowKind) {
     emit("change", result.draft);
   }
   const index = result.refused.findIndex((reason) => reason !== undefined);
+  if (index === -1) {
+    return;
+  }
   const box = boxOf(children[index]);
-  if (index === -1 || box === undefined) {
+  if (box === undefined) {
     return;
   }
   const { x, y, zoom } = viewport.value;
@@ -322,10 +328,13 @@ const placedBoxes = computed(
     ),
 );
 
-const ends = computed(() =>
-  linkEnds(
-    placedBoxes.value,
-    edges.value.filter((edge) => edge.id !== reattaching.value),
+const ends = computed<Map<string, LinkEnds>>((previous) =>
+  keepUnmoved(
+    previous,
+    linkEnds(
+      placedBoxes.value,
+      edges.value.filter((edge) => edge.id !== reattaching.value),
+    ),
   ),
 );
 provide(endsKey, ends);
@@ -408,10 +417,8 @@ function attempt(current: Drawing, node: string): Connected {
       })),
     );
   }
-  const result = reattach(props.draft, current.arrow, current.moving, node);
-  return "draft" in result
-    ? { draft: result.draft, refused: [undefined] }
-    : { draft: props.draft, refused: [result.refused] };
+  const arrow = current.arrow;
+  return editEach(props.draft, [node], (draft, end) => reattach(draft, arrow, current.moving, end));
 }
 
 function target(event: PointerEvent, current: Drawing): Pick<Drawing, "node" | "refused"> {
@@ -562,7 +569,7 @@ function onDragStart({ nodes: dragged }: NodeDragEvent) {
   });
 }
 
-const snapHaptic = hapticOnEnter("align");
+let alignedTo = new Set<string>();
 
 function placeDragged() {
   const current = unsnapped;
@@ -576,11 +583,16 @@ function placeDragged() {
     shift = result.shift;
     snapped.value = result;
   }
-  if ((snapped.value?.guides.length ?? 0) + (snapped.value?.gaps.length ?? 0) > 0) {
-    snapHaptic.enter("snapped");
-  } else {
-    snapHaptic.leave();
+  const aligned = new Set([
+    ...(snapped.value?.guides ?? []).map((guide) => `${guide.axis}:${Math.round(guide.at)}`),
+    ...(snapped.value?.gaps ?? []).map(
+      (gap) => `${gap.axis}:${Math.round(gap.from)}-${Math.round(gap.to)}`,
+    ),
+  ]);
+  if (!aligned.isSubsetOf(alignedTo)) {
+    navigator.playHaptics?.("align");
   }
+  alignedTo = aligned;
   for (const [index, id] of current.ids.entries()) {
     const box = current.boxes[index]!;
     updateNode(id, { position: { x: box.x + shift.x, y: box.y + shift.y } });
@@ -608,7 +620,7 @@ function onDragStop({ nodes: dragged }: NodeDragEvent) {
   unsnapped = undefined;
   snapOff = false;
   snapped.value = undefined;
-  snapHaptic.leave();
+  alignedTo = new Set();
   const places = new Map(dragged.map((node) => [node.id, node.position]));
   const ids = new Set(places.keys());
   const moved = props.draft.layout.some((place) => {
@@ -724,13 +736,9 @@ function stopSpacing() {
   window.removeEventListener("pointercancel", cancelSpacing);
 }
 
-function grabGap(index: number, event: PointerEvent) {
+function grabGap(gap: GridGap, event: PointerEvent) {
   const current = selectionGrid.value;
   if (current === undefined || event.button !== 0) {
-    return;
-  }
-  const gap = gridGaps(current.boxes, current.grid)[index];
-  if (gap === undefined) {
     return;
   }
   event.stopPropagation();
@@ -893,6 +901,7 @@ function reveal(boxes: Box[]) {
     boundsOf(boxes),
     current,
     freeArea(dimensions.value, props.covered, revealMargin),
+    minZoom,
   );
   if (next.x !== current.x || next.y !== current.y || next.zoom !== current.zoom) {
     void setViewport(next, { duration: 200 });
@@ -905,19 +914,17 @@ function cleanUp() {
     return;
   }
   glideTo(draft);
-  if (props.covered.right > 0) {
-    reveal(
-      draft.layout
-        .map((place) => {
-          const node = findNode(place.id);
-          if (node === undefined) {
-            return undefined;
-          }
-          return { x: place.x, y: place.y, ...node.dimensions };
-        })
-        .filter((box) => box !== undefined),
-    );
-  }
+  reveal(
+    draft.layout
+      .map((place) => {
+        const node = findNode(place.id);
+        if (node === undefined) {
+          return undefined;
+        }
+        return { x: place.x, y: place.y, ...node.dimensions };
+      })
+      .filter((box) => box !== undefined),
+  );
 }
 
 function onNodesChange(changes: NodeChange[]) {
@@ -1170,7 +1177,7 @@ defineExpose({
       :pan-on-drag="editing ? [1] : true"
       pan-on-scroll
       zoom-on-pinch
-      :min-zoom="0.1"
+      :min-zoom="minZoom"
       :max-zoom="2"
       :delete-key-code="null"
       @nodes-initialized="emit('measured')"
