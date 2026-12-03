@@ -57,15 +57,29 @@ test("a panel and the trajectories through its arms are one analysis, named by t
   // the line reads as the trajectory it is, not as the panel the arms hang off
   expect(analysis!.lead.type).toBe("trajectory");
   expect(analysis!.factors).toEqual(["target"]);
-  // the panel's own line would only repeat the arms its trajectories already name
-  expect(analysis!.rows.map((row) => row.type)).toEqual(["trajectory", "trajectory"]);
-  expect(analysis!.rows.map((row) => row.factorValues)).toEqual(["A", "B"]);
+  // one row per arm: the trajectories through two of them, and the third arm on its own
+  expect(analysis!.rows.map((row) => row.type)).toEqual(["trajectory", "trajectory", "panel"]);
+  expect(analysis!.rows.map((row) => row.factorValues)).toEqual(["A", "B", "Control"]);
+});
+
+test("an arm no trajectory runs through is named in the trajectories' axis", () => {
+  const [analysis] = analysesOf("synthetic-02-two-targets-one-control");
+  const arm = analysis!.rows[2]!;
+  expect(arm.groups.map((group) => group.name)).toEqual(["round 2"]);
+  expect(arm.members).toEqual(["DE"]);
+  // hovering the analysis reaches the arm's sample too
+  expect(analysis!.rows.flatMap((row) => row.members)).toContain("DE");
+});
+
+test("an arm with no value in the trajectories' axis keeps its sample name", () => {
+  const [analysis] = analysesOf("synthetic-02-two-targets-one-control", ["round"]);
+  expect(analysis!.rows[2]!.groups.map((group) => group.name)).toEqual(["DE"]);
 });
 
 test("members no column tells apart are told apart by their last sample", () => {
   const [analysis] = analysesOf("synthetic-02-two-targets-one-control", ["target"]);
   expect(analysis!.factors).toEqual([]);
-  expect(analysis!.rows.map((row) => row.factorValues)).toEqual(["A_R2", "B_R2"]);
+  expect(analysis!.rows.map((row) => row.factorValues)).toEqual(["A_R2", "B_R2", "DE"]);
 });
 
 test("a column blank at the anchor and set on each arm still tells the arms apart", () => {
@@ -89,6 +103,21 @@ test("a column blank at the anchor and set on each arm still tells the arms apar
 test("names every column the arms differ by", () => {
   const [analysis] = analysesOf("synthetic-06-confounded-arms");
   expect(analysis!.factors).toEqual(["generation", "chemistry"]);
+});
+
+test("a panel below another on one path holds the trajectories through its arms too", () => {
+  // the sort at the end of the A line is a panel of its own, inside the antigen panel's A arm
+  const [above, below] = analysesOf("synthetic-07-arms-with-a-history");
+  expect(above!.rows.map((row) => row.id)).toEqual([
+    "trajectory:A_edge",
+    "trajectory:A_gen",
+    "trajectory:B_R4",
+    "trajectory:C_R4",
+  ]);
+  expect(below!.rows.map((row) => row.id)).toEqual(["trajectory:A_edge", "trajectory:A_gen"]);
+  expect(below!.factors).toEqual(["gate"]);
+  expect(below!.rows.map((row) => row.factorValues)).toEqual(["edge", "generous"]);
+  expect(above!.key).not.toEqual(below!.key);
 });
 
 test("keeps a panel no trajectory covers, since nothing else names its arms", () => {

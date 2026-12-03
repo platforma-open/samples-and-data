@@ -6,13 +6,13 @@ import type {
 } from "@platforma-open/milaboratories.samples-and-data.model";
 import {
   applyDesign,
+  conflictOf,
   designScope,
   emptyDraft,
 } from "@platforma-open/milaboratories.samples-and-data.model";
 import { useEventListener, useTimeoutFn } from "@vueuse/core";
 import { computed, onBeforeUnmount, shallowRef, toRaw, watch } from "vue";
 import { useApp } from "../app";
-import { conflictOf } from "./conflict";
 import type { History } from "./history";
 import { record, redo, replace, startHistory, undo } from "./history";
 import { syncSamples } from "./sync";

@@ -1,10 +1,9 @@
-import type {
-  DesignDraft,
-  DesignSource,
-} from "@platforma-open/milaboratories.samples-and-data.model";
-import { applyDesign, emptyDraft } from "@platforma-open/milaboratories.samples-and-data.model";
 import { describe, expect, test } from "vitest";
+import type { DesignDraft } from "../args";
+import { emptyDraft } from "../args";
 import { conflictOf } from "./conflict";
+import type { DesignSource } from "./index";
+import { applyDesign } from "./index";
 
 const sourceOf = (labels: Record<string, string>): DesignSource => ({
   sampleIds: Object.keys(labels) as DesignSource["sampleIds"],
