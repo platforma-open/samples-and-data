@@ -36,6 +36,18 @@ describe("hapticOnEnter", () => {
     expect(playHaptics.mock.calls).toEqual([["tick"], ["tick"], ["tick"]]);
   });
 
+  it("gives a refused node and a connectable node their own effect on entry", () => {
+    const target = hapticOnEnter("tick");
+    const refused = hapticOnEnter("error");
+    refused.enter("loop");
+    refused.enter("loop");
+    refused.leave();
+    target.enter("free");
+    target.leave();
+    refused.enter("loop");
+    expect(playHaptics.mock.calls).toEqual([["error"], ["tick"], ["error"]]);
+  });
+
   it("does nothing without the haptics API", () => {
     vi.stubGlobal("navigator", {});
     expect(() => hapticOnEnter("tick").enter("a")).not.toThrow();

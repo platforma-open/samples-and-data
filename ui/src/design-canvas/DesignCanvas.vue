@@ -301,10 +301,12 @@ const ends = computed(() =>
 provide(endsKey, ends);
 
 const targetHaptic = hapticOnEnter("tick");
+const refusedHaptic = hapticOnEnter("error");
 
 function stopDrawing() {
   drawing.value = undefined;
   targetHaptic.leave();
+  refusedHaptic.leave();
   window.removeEventListener("pointermove", continueDrawing);
   window.removeEventListener("pointerup", finishDrawing);
   window.removeEventListener("pointercancel", stopDrawing);
@@ -397,10 +399,17 @@ function continueDrawing(event: PointerEvent) {
   const { node: _, refused: __, ...rest } = drawing.value;
   const next = target(event, drawing.value);
   drawing.value = { ...rest, pointer: flowPoint(event), ...next };
-  if (next.node !== undefined && next.refused?.includes(undefined)) {
+  const connects = next.refused?.includes(undefined);
+  const noted = next.refused?.some((reason) => reason !== undefined && refusalText[reason] !== "");
+  if (next.node !== undefined && connects) {
     targetHaptic.enter(next.node);
   } else {
     targetHaptic.leave();
+  }
+  if (next.node !== undefined && !connects && noted) {
+    refusedHaptic.enter(next.node);
+  } else {
+    refusedHaptic.leave();
   }
 }
 
@@ -419,8 +428,7 @@ function finishDrawing(event: PointerEvent) {
     emit("change", result.draft);
   }
   const refused = result.refused.find((reason) => reason !== undefined);
-  if (refused !== undefined && refusalText[refused] !== "") {
-    navigator.playHaptics?.("error");
+  if (refused !== undefined) {
     notify(refused, event);
   }
 }
