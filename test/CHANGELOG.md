@@ -1,5 +1,12 @@
 # @platforma-open/milaboratories.samples-and-data.test
 
+## 2.4.1
+
+### Patch Changes
+
+- Updated dependencies [1848f34]
+  - @platforma-open/milaboratories.samples-and-data.model@2.16.0
+
 ## 2.4.0
 
 ### Minor Changes
