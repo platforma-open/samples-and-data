@@ -6,11 +6,14 @@ import type {
 import {
   PlBtnGhost,
   PlBtnPrimary,
+  PlBtnSecondary,
   PlCheckbox,
+  PlChip,
   PlDropdown,
   PlDropdownMulti,
   PlElementList,
   PlIcon24,
+  PlSectionSeparator,
   PlTooltip,
 } from "@platforma-sdk/ui-vue";
 import { computed, useCssModule } from "vue";
@@ -162,22 +165,12 @@ const reset = () => emit("change", suggestedAnswers(props.samples, props.columns
 
 <template>
   <div :class="styles.root">
-    <header :class="styles.header">
-      <h2 :class="styles.title">Wizard</h2>
-      <PlTooltip v-if="props.invalid" position="bottom">
-        <PlIcon24 name="warning" :class="styles.warning" />
-        <template #tooltip>These answers make no valid design.</template>
-      </PlTooltip>
-      <PlBtnGhost icon="restart" title="Reset to suggestion" @click="reset" />
-      <PlBtnGhost icon="close" title="Cancel" @click="emit('cancel')" />
-      <PlBtnPrimary size="small" :disabled="props.invalid" @click="emit('apply')">
-        Use draft
-      </PlBtnPrimary>
-    </header>
+    <h2 :class="['text-subtitle-m', styles.title]">Wizard</h2>
+    <PlBtnGhost icon="close" title="Cancel" :class="styles.close" @click="emit('cancel')" />
     <div :class="styles.body">
       <p v-if="props.columns.length === 0" :class="styles.note">No metadata for these samples.</p>
       <section v-if="nesting.length > 1" :class="styles.group">
-        <h3 :class="styles.heading">Split order, outer first</h3>
+        <PlSectionSeparator compact>Split order, outer first</PlSectionSeparator>
         <PlElementList
           :items="nesting"
           disable-removing
@@ -190,7 +183,7 @@ const reset = () => emit("change", suggestedAnswers(props.samples, props.columns
         </PlElementList>
       </section>
       <section v-for="group in groups" :key="group.title" :class="styles.group">
-        <h3 v-if="group.title !== ''" :class="styles.heading">{{ group.title }}</h3>
+        <PlSectionSeparator v-if="group.title !== ''" compact>{{ group.title }}</PlSectionSeparator>
         <div v-for="column in group.columns" :key="column" :class="styles.card">
           <div :class="styles.name">{{ column }}</div>
           <PlDropdown
@@ -215,12 +208,12 @@ const reset = () => emit("change", suggestedAnswers(props.samples, props.columns
             </PlElementList>
           </template>
           <div v-else :class="styles.values">
-            <span v-for="value in values(column).slice(0, 8)" :key="value" :class="styles.chip">
+            <PlChip v-for="value in values(column).slice(0, 8)" :key="value" small>
               {{ value }}
-            </span>
-            <span v-if="values(column).length > 8" :class="styles.chip">
+            </PlChip>
+            <PlChip v-if="values(column).length > 8" small>
               +{{ values(column).length - 8 }}
-            </span>
+            </PlChip>
           </div>
           <PlDropdownMulti
             v-if="hasBaseline(column)"
@@ -261,11 +254,20 @@ const reset = () => emit("change", suggestedAnswers(props.samples, props.columns
         </div>
       </section>
     </div>
+    <footer :class="styles.actions">
+      <PlBtnPrimary :disabled="props.invalid" @click="emit('apply')">Use draft</PlBtnPrimary>
+      <PlBtnSecondary title="Reset to suggestion" @click="reset">Reset</PlBtnSecondary>
+      <PlTooltip position="top" :class="!props.invalid && styles.hidden">
+        <PlIcon24 name="warning" :class="styles.warning" />
+        <template #tooltip>These answers make no valid design.</template>
+      </PlTooltip>
+    </footer>
   </div>
 </template>
 
 <style module>
 .root {
+  position: relative;
   display: flex;
   flex-direction: column;
   block-size: 100%;
@@ -273,48 +275,34 @@ const reset = () => emit("change", suggestedAnswers(props.samples, props.columns
   border-inline-end: 1px solid var(--border-color-div-grey);
 }
 
-.header {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 8px 8px 8px 16px;
-  border-block-end: 1px solid var(--border-color-div-grey);
-}
-
 .title {
-  flex: 1;
   margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
+  padding: 24px;
 }
 
-.warning {
-  --icon-color: var(--txt-error);
+:global(.pl-btn-ghost).close {
+  position: absolute;
+  inset-block-start: 12px;
+  inset-inline-end: 12px;
 }
 
 .body {
   flex: 1;
   min-block-size: 0;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ic-02) transparent;
+  scrollbar-gutter: stable;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 16px;
+  gap: 24px;
+  padding: 16px 24px;
 }
 
 .group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-
-.heading {
-  margin: 0;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--txt-03);
-  text-transform: uppercase;
+  gap: 12px;
 }
 
 .card {
@@ -323,7 +311,7 @@ const reset = () => emit("change", suggestedAnswers(props.samples, props.columns
   gap: 12px;
   padding: 12px;
   border: 1px solid var(--border-color-div-grey);
-  border-radius: 6px;
+  border-radius: var(--border-radius);
 }
 
 .name {
@@ -333,7 +321,6 @@ const reset = () => emit("change", suggestedAnswers(props.samples, props.columns
 .note {
   margin: 0;
   color: var(--txt-03);
-  font-size: 12px;
 }
 
 .values {
@@ -342,10 +329,24 @@ const reset = () => emit("change", suggestedAnswers(props.samples, props.columns
   gap: 4px;
 }
 
-.chip {
-  padding: 1px 8px;
-  border-radius: 10px;
-  background: var(--bg-base-light);
-  font-size: 12px;
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 88px;
+  padding-inline: 24px;
+
+  & > button {
+    flex: 0 1 160px;
+    min-inline-size: 0;
+  }
+}
+
+.warning {
+  --icon-color: var(--txt-error);
+}
+
+.hidden {
+  visibility: hidden;
 }
 </style>
