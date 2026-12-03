@@ -209,12 +209,18 @@ catalogs:
     '@platforma-sdk/workflow-tengo':
       specifier: 6.22.3
       version: 6.22.3
+    '@types/sortablejs':
+      specifier: ^1.15.8
+      version: 1.15.8
     '@vue-flow/core':
       specifier: 1.48.2
       version: 1.48.2
     '@vueuse/core':
       specifier: ^12.2.0
       version: 12.8.2
+    '@vueuse/integrations':
+      specifier: ^13.9.0
+      version: 13.9.0
     ag-grid-enterprise:
       specifier: ~34.1.2
       version: 34.1.2
@@ -233,6 +239,9 @@ catalogs:
     shx:
       specifier: ^0.4.0
       version: 0.4.0
+    sortablejs:
+      specifier: ^1.15.6
+      version: 1.15.6
     turbo:
       specifier: ~2.11.10
       version: 2.11.10
@@ -443,6 +452,12 @@ importers:
       '@vueuse/core':
         specifier: 'catalog:'
         version: 12.8.2(typescript@5.6.3)
+      '@vueuse/integrations':
+        specifier: 'catalog:'
+        version: 13.9.0(sortablejs@1.15.6)(vue@3.5.44(typescript@5.6.3))
+      sortablejs:
+        specifier: 'catalog:'
+        version: 1.15.6
       typescript:
         specifier: '*'
         version: 5.6.3
@@ -468,6 +483,9 @@ importers:
       '@types/node':
         specifier: '*'
         version: 24.5.2
+      '@types/sortablejs':
+        specifier: 'catalog:'
+        version: 1.15.8
       ag-grid-enterprise:
         specifier: 'catalog:'
         version: 34.1.2

@@ -51,6 +51,9 @@ catalog:
   "@milaboratories/uikit": 2.17.10
   cross-env: ~10.1.0
   "@vue-flow/core": 1.48.2
+  '@vueuse/integrations': ^13.9.0
+  sortablejs: ^1.15.6
+  '@types/sortablejs': ^1.15.8
 minimumReleaseAgeExclude:
   - "@milaboratories/*"
   - "@platforma-sdk/*"

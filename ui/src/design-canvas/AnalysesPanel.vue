@@ -10,8 +10,9 @@ import {
 } from "@platforma-open/milaboratories.samples-and-data.model";
 import { PlBtnGhost, PlIcon24 } from "@platforma-sdk/ui-vue";
 import { useElementSize } from "@vueuse/core";
-import { computed, ref, shallowRef, useCssModule, useTemplateRef } from "vue";
+import { computed, ref, useCssModule, useTemplateRef } from "vue";
 import { countOf } from "../string_utils";
+import SortableChips from "./SortableChips.vue";
 
 const props = defineProps<{
   derived: DerivedDesign | undefined;
@@ -89,17 +90,13 @@ function toggle(key: string) {
 const membersOf = (section: DesignAnalysis) => section.rows.flatMap((row) => row.members);
 const marked = (members: string[]) => members.some((id) => props.selected.has(id));
 
-const dragging = shallowRef<{ tensor: string; from: number }>();
-
-function drop(row: TensorRow, to: number) {
-  const current = dragging.value;
-  dragging.value = undefined;
+function move(row: TensorRow, from: number, to: number) {
   const found = ordering.value.get(row.id);
-  if (current === undefined || current.tensor !== row.id || current.from === to || !found) {
+  if (from === to || found === undefined) {
     return;
   }
-  const moved = found.order.toSpliced(current.from, 1);
-  const next = moved.toSpliced(to, 0, found.order[current.from]!);
+  const moved = found.order.toSpliced(from, 1);
+  const next = moved.toSpliced(to, 0, found.order[from]!);
   if (row.type === "recurrence") {
     emit("orderParts", next);
   } else if (found.cutMaterial !== undefined) {
@@ -217,22 +214,13 @@ function drop(row: TensorRow, to: number) {
                 <span v-if="row.factorValues !== ''" :class="styles.note">{{
                   row.factorValues
                 }}</span>
-                <span :class="styles.groups">
-                  <template v-for="(group, slot) in row.groups" :key="slot">
-                    <span v-if="slot > 0 && row.type === 'trajectory'" :class="styles.arrow"
-                      >&#8594;</span
-                    >
-                    <span
-                      :class="[styles.chip, ordering.has(row.id) && styles.draggable]"
-                      :draggable="ordering.has(row.id)"
-                      :title="group.samples.join(', ')"
-                      @dragstart="dragging = { tensor: row.id, from: slot }"
-                      @dragover.prevent
-                      @drop.prevent="drop(row, slot)"
-                      >{{ group.name }}</span
-                    >
-                  </template>
-                </span>
+                <SortableChips
+                  :class="styles.groups"
+                  :groups="row.groups"
+                  :flow="row.type === 'trajectory' ? 'sequence' : 'set'"
+                  :mode="ordering.has(row.id) ? 'sortable' : 'fixed'"
+                  @move="(from, to) => move(row, from, to)"
+                />
               </li>
             </template>
           </template>
@@ -446,31 +434,9 @@ function drop(row: TensorRow, to: number) {
   border-block-start: 1px solid var(--border-color-div-grey);
 }
 
-/* the opened values are the one place labels may wrap */
-.groups {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
+.row > .groups {
   overflow: visible;
   white-space: normal;
-}
-
-/* sized to its glyph: a growing arrow spreads the chips across the row and reads as a gap */
-.arrow {
-  color: var(--txt-03);
-}
-
-.chip {
-  padding: 1px 8px;
-  border-radius: 10px;
-  background: var(--bg-base-light);
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.draggable {
-  cursor: grab;
 }
 
 .error,
