@@ -8,6 +8,20 @@ export type Point = { x: number; y: number };
 export type End = Point & { normal: Point };
 /** How far the panels over the canvas reach in from each edge, in screen pixels. */
 export type Insets = { left: number; top: number; right: number };
+/** The measured sizes of the panels over the canvas; an open wizard measures 0 until it is laid out. */
+export type Panels = { wizard?: number; tools: number; topBar: number; analyses?: number };
+
+/** How far the panels reach in from each edge, or `undefined` while the open wizard is not measured yet. */
+export function panelInsets(panels: Panels, gap: number): Insets | undefined {
+  if (panels.wizard === 0) {
+    return undefined;
+  }
+  return {
+    left: (panels.wizard ?? 0) + gap + panels.tools,
+    top: gap + panels.topBar,
+    right: panels.analyses === undefined ? 0 : panels.analyses + gap,
+  };
+}
 
 /** The screen box of the canvas that no panel covers, less a margin on every side. */
 export function freeArea(

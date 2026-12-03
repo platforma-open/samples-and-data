@@ -9,6 +9,7 @@ import {
   freeArea,
   keepUnmoved,
   linkEnds,
+  panelInsets,
   pointAt,
   pointBox,
   revealShift,
@@ -84,6 +85,21 @@ describe("revealView", () => {
   test("keeps the view when nothing of the canvas is free", () => {
     const view = { x: 10, y: 20, zoom: 1 };
     expect(revealView(box(100, 100), view, { ...free, width: -40 }, 0.1)).toBe(view);
+  });
+});
+
+describe("panelInsets", () => {
+  test("counts the open wizard, the tools, the top bar and the open analyses", () => {
+    expect(panelInsets({ wizard: 400, tools: 120, topBar: 40, analyses: 320 }, 8)).toEqual({
+      left: 528,
+      top: 48,
+      right: 328,
+    });
+    expect(panelInsets({ tools: 120, topBar: 40 }, 8)).toEqual({ left: 128, top: 48, right: 0 });
+  });
+
+  test("gives nothing while the open wizard is not measured, so a fit waits for it", () => {
+    expect(panelInsets({ wizard: 0, tools: 120, topBar: 40 }, 8)).toBeUndefined();
   });
 });
 

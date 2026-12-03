@@ -24,7 +24,7 @@ import {
   PlLoaderCircular,
   PlTooltip,
 } from "@platforma-sdk/ui-vue";
-import { useElementSize, useEventListener } from "@vueuse/core";
+import { until, useElementSize, useEventListener } from "@vueuse/core";
 import { computed, nextTick, provide, shallowRef, useCssModule, useTemplateRef, watch } from "vue";
 import { useApp } from "../app";
 import AnalysesPanel from "../design-canvas/AnalysesPanel.vue";
@@ -34,6 +34,7 @@ import ToolButtons from "../design-canvas/ToolButtons.vue";
 import type { MetaPair } from "../design-canvas/details";
 import { detailsKey, distinctPairs, shownPairs } from "../design-canvas/details";
 import type { Insets } from "../design-canvas/geometry";
+import { panelInsets } from "../design-canvas/geometry";
 import { search } from "../design-canvas/search";
 import { onMac, tools } from "../design-canvas/tools";
 import { useDesignState } from "../design-canvas/useDesignState";
@@ -254,10 +255,14 @@ let fitWhenMeasured = false;
 async function fitShown() {
   fitWhenMeasured = false;
   await nextTick();
+  const insets = await until(measuredCover).toMatch((value) => value !== undefined);
+  if (insets === undefined) {
+    return;
+  }
   await canvas.value?.fit({
-    left: `${covered.value.left + fitMargin}px`,
-    right: `${covered.value.right + fitMargin}px`,
-    top: `${covered.value.top + fitMargin}px`,
+    left: `${insets.left + fitMargin}px`,
+    right: `${insets.right + fitMargin}px`,
+    top: `${insets.top + fitMargin}px`,
     bottom: `${fitMargin}px`,
   });
 }
@@ -339,11 +344,20 @@ function storedAnalysesView() {
 }
 
 const analysesView = shallowRef<"open" | "closed">(storedAnalysesView());
-const covered = computed<Insets>(() => ({
-  left: (wizardOpen.value ? wizardSize.width.value : 0) + chromeInset + toolSize.width.value,
-  top: chromeInset + topBarSize.height.value,
-  right: analysesView.value === "open" ? analysesWidth + chromeInset : 0,
-}));
+const measuredCover = computed(() =>
+  panelInsets(
+    {
+      ...(wizardOpen.value && { wizard: wizardSize.width.value }),
+      tools: toolSize.width.value,
+      topBar: topBarSize.height.value,
+      ...(analysesView.value === "open" && { analyses: analysesWidth }),
+    },
+    chromeInset,
+  ),
+);
+const covered = computed<Insets>(
+  (previous) => measuredCover.value ?? previous ?? { left: 0, top: 0, right: 0 },
+);
 
 watch(
   () => JSON.stringify(derived.value.design?.design),
