@@ -207,8 +207,8 @@ catalogs:
       specifier: 1.96.0
       version: 1.96.0
     '@platforma-sdk/workflow-tengo':
-      specifier: 7.1.0
-      version: 7.1.0
+      specifier: 7.2.1
+      version: 7.2.1
     '@types/sortablejs':
       specifier: ^1.15.8
       version: 1.15.8
@@ -518,7 +518,7 @@ importers:
         version: link:../software/parse-seurat
       '@platforma-sdk/workflow-tengo':
         specifier: 'catalog:'
-        version: 7.1.0
+        version: 7.2.1
     devDependencies:
       '@platforma-sdk/tengo-builder':
         specifier: 'catalog:'
@@ -1863,6 +1863,9 @@ packages:
 
   '@platforma-sdk/workflow-tengo@7.1.0':
     resolution: {integrity: sha512-TYU697iKHmpLtgNxAO4aA0zyCTWOXqYAHgkfKXTZ3VmSTaC16gD6IxPPUsuYBvIu14fY3rhHhdbqQqjJQUfGDg==}
+
+  '@platforma-sdk/workflow-tengo@7.2.1':
+    resolution: {integrity: sha512-S9FWvy37f5Pf7zq1iOhWVoWyPizzgOBWaXOvMlPfuxeWZEe3Sj0D7gtCcjgt5SbtnvWE+d93x17TjEEizkt30g==}
 
   '@protobuf-ts/grpc-transport@2.11.1':
     resolution: {integrity: sha512-l6wrcFffY+tuNnuyrNCkRM8hDIsAZVLA8Mn7PKdVyYxITosYh60qW663p9kL6TWXYuDCL3oxH8ih3vLKTDyhtg==}
@@ -6883,6 +6886,14 @@ snapshots:
       - universal-cookie
 
   '@platforma-sdk/workflow-tengo@7.1.0':
+    dependencies:
+      '@milaboratories/pframes-rs-wasip2': 1.3.1
+      '@milaboratories/software-pframes-conv': 2.2.9
+      '@platforma-open/milaboratories.software-ptabler': 2.3.2
+      '@platforma-open/milaboratories.software-ptexter': 1.2.8
+      '@platforma-open/milaboratories.software-small-binaries': 2.1.1
+
+  '@platforma-sdk/workflow-tengo@7.2.1':
     dependencies:
       '@milaboratories/pframes-rs-wasip2': 1.3.1
       '@milaboratories/software-pframes-conv': 2.2.9

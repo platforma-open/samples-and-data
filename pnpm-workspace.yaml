@@ -14,7 +14,7 @@ catalog:
   "@platforma-sdk/model": 1.95.0
   "@platforma-sdk/ui-vue": 1.96.0
   "@platforma-sdk/tengo-builder": 4.1.32
-  "@platforma-sdk/workflow-tengo": 7.1.0
+  "@platforma-sdk/workflow-tengo": 7.2.1
   "@platforma-sdk/blocks-deps-updater": 2.2.0
   "@platforma-sdk/package-builder": 3.18.1
 
