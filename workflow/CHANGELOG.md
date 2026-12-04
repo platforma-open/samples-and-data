@@ -1,5 +1,11 @@
 # @platforma-open/milaboratories.samples-and-data.workflow
 
+## 2.16.1
+
+### Patch Changes
+
+- a3719f9: Update workflow SDK
+
 ## 2.16.0
 
 ### Minor Changes

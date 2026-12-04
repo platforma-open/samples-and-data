@@ -1,5 +1,11 @@
 # @platforma-open/milaboratories.samples-and-data.test
 
+## 2.4.2
+
+### Patch Changes
+
+- @platforma-open/milaboratories.samples-and-data.model@2.16.1
+
 ## 2.4.1
 
 ### Patch Changes

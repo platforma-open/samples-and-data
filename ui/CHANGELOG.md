@@ -1,5 +1,11 @@
 # @platforma-open/milaboratories.samples-and-data.ui
 
+## 2.16.1
+
+### Patch Changes
+
+- @platforma-open/milaboratories.samples-and-data.model@2.16.1
+
 ## 2.16.0
 
 ### Minor Changes
