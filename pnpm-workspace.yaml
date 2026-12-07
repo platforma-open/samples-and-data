@@ -9,11 +9,11 @@ packages:
   - workflow
 
 catalog:
-  "@platforma-sdk/block-tools": 2.22.4
+  "@platforma-sdk/block-tools": 2.24.1
   "@platforma-sdk/block-kind": 1.1.1
   "@platforma-sdk/model": 1.97.0
   "@platforma-sdk/ui-vue": 1.97.0
-  "@platforma-sdk/tengo-builder": 4.1.32
+  "@platforma-sdk/tengo-builder": 4.1.35
   "@platforma-sdk/workflow-tengo": 7.2.1
   "@platforma-sdk/blocks-deps-updater": 2.2.0
   "@platforma-sdk/package-builder": 3.18.1
@@ -46,7 +46,7 @@ catalog:
   "@changesets/cli": ^2.29.7
 
   "@types/node": ~20.16.15
-  "@milaboratories/ts-builder": 1.8.0
+  "@milaboratories/ts-builder": 1.9.0
   "@milaboratories/ts-configs": 1.4.1
   "@milaboratories/uikit": 2.18.2
   cross-env: ~10.1.0
