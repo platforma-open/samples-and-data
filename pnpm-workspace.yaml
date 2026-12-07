@@ -11,8 +11,8 @@ packages:
 catalog:
   "@platforma-sdk/block-tools": 2.22.4
   "@platforma-sdk/block-kind": 1.1.1
-  "@platforma-sdk/model": 1.95.0
-  "@platforma-sdk/ui-vue": 1.96.0
+  "@platforma-sdk/model": 1.97.0
+  "@platforma-sdk/ui-vue": 1.97.0
   "@platforma-sdk/tengo-builder": 4.1.32
   "@platforma-sdk/workflow-tengo": 7.2.1
   "@platforma-sdk/blocks-deps-updater": 2.2.0
@@ -21,7 +21,7 @@ catalog:
   "@platforma-open/milaboratories.runenv-python-3": ^1.7.5
   "@platforma-open/milaboratories.runenv-r-samples-and-data": ^1.0.1
 
-  "@platforma-sdk/test": 1.95.0
+  "@platforma-sdk/test": 1.97.3
   "@milaboratories/helpers": 1.14.7
   "@milaboratories/pl-model-common": 1.59.0
 
