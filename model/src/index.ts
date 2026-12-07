@@ -6,7 +6,7 @@ import { designLabel } from "./args";
 import { blockArgsIssues } from "./args_issues";
 import { blockDataModel } from "./data_model";
 import { designObjects } from "./design_tensors";
-import { deriveTemplateParams } from "./template_params";
+import { applyParams, deriveTemplateParams } from "./params";
 
 function sortedById<T extends { id: string }>(items: T[]) {
   return [...items].sort((a, b) => a.id.localeCompare(b.id));
@@ -43,6 +43,8 @@ export const platforma = BlockModelV3.create({ dataModel: blockDataModel, kind }
   })
 
   .templateParams(deriveTemplateParams)
+
+  .applyParams(applyParams)
 
   .output(
     "fileImports",
@@ -186,4 +188,4 @@ export * from "./args";
 export * from "./design_tensors";
 export * from "./design_tensors/conflict";
 export * from "./multiplexing-rules-validation";
-export * from "./template_params";
+export * from "./params";

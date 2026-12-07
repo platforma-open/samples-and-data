@@ -12,6 +12,7 @@ import type {
   PlId,
 } from "./args";
 import { makeRuleId } from "./args";
+import { DEFAULT_SAMPLE_LABEL_COLUMN_LABEL } from "./params";
 
 /**
  * Walk every MultiplexedFastq dataset and:
@@ -83,23 +84,21 @@ export const blockDataModel = new DataModelBuilder({ kind })
   }))
   .migrate<BlockDataV20260428>("V20260428", upgradeMultiplexedDatasets)
   .migrate<BlockDataV20261116>("V20261116", (prev) => ({ ...prev, xsvFilesToPreprocess: [] }))
-  // `params` carries the study setup a project template supplies, plus whatever
-  // of its data came with files a new installation can resolve — see the kind's
-  // contract. Optional, because a block may be created without a template, so
-  // every field keeps a default.
+  // The defaults only: the block declares `applyParams`, so a block created from
+  // params is `applyParams(defaults, params)` and `init` never sees them.
   //
   // `metadataUploadHandle` is absent from the contract on purpose: it is not a
   // link to the metadata table but scaffolding for one import dialog, cleared as
   // soon as the parsed values land in `metadata`. `xsvFilesToPreprocess` is the
   // same kind of scaffolding, for the Multisample CSV/TSV import dialog.
-  .init(({ params }) => ({
-    datasets: params?.datasets ?? [],
-    metadata: params?.metadata ?? [],
-    sampleIds: params?.sampleIds ?? [],
-    sampleLabelColumnLabel: params?.sampleLabelColumnLabel ?? "Sample",
-    sampleLabels: params?.sampleLabels ?? {},
-    h5adFilesToPreprocess: params?.h5adFilesToPreprocess ?? [],
-    seuratFilesToPreprocess: params?.seuratFilesToPreprocess ?? [],
+  .init(() => ({
+    datasets: [],
+    metadata: [],
+    sampleIds: [],
+    sampleLabelColumnLabel: DEFAULT_SAMPLE_LABEL_COLUMN_LABEL,
+    sampleLabels: {},
+    h5adFilesToPreprocess: [],
+    seuratFilesToPreprocess: [],
     xsvFilesToPreprocess: [],
     metadataUploadHandle: undefined,
     suggestedImport: false,
