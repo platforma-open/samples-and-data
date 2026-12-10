@@ -49,6 +49,9 @@ jobs:
       env: |
         { "PL_DOCKER_RELAYER": "chunkah" }
 
+      # Publish @platforma-open to npm.platforma.bio (opt out: .structure "ownNpmRegistry": false).
+      npm-own-registry-scopes: '@platforma-open'
+
       npmrc-config: |
         {
           "registries": {
