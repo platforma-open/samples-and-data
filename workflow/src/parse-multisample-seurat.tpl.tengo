@@ -2,6 +2,8 @@ tpl := import("@platforma-sdk/workflow-tengo:tpl")
 exec := import("@platforma-sdk/workflow-tengo:exec")
 assets := import("@platforma-sdk/workflow-tengo:assets")
 
+f := exec.formula
+
 tpl.defineOutputs("samplesCsv", "columnsCsv")
 
 tpl.body(func(inputs) {
@@ -14,11 +16,15 @@ tpl.body(func(inputs) {
 
     parseExec := exec.builder().
         name("parse-seurat").
-        // single-threaded; loads the whole file, so keep the heavy queue's former 32GiB
-        cpu(1).
-        mem("32GiB").
+        // single-threaded; memory is 2x measured need
+        resources({ onCPU: {
+            cpu: 1,
+            ram: f.size("input").times(11).plus(f.gib(1)).
+                atLeast(f.gib(4)).
+                staticFallback("32GiB")
+        } }).
         software(assets.importSoftware("@platforma-open/milaboratories.samples-and-data.parse-seurat:main")).
-        addFile("input.rds", seuratFile).
+        addFile("input.rds", seuratFile, { tag: "input" }).
         arg("--input").arg("input.rds").
         arg("--output").arg("samples.csv").
         arg("--columns-output").arg("columns.csv").
