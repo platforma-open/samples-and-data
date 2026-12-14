@@ -267,6 +267,17 @@ describe("applyParams", () => {
     ]);
   });
 
+  test("takes a grouped dataset whole from the params when they bring files", () => {
+    const counts = h5ad();
+    const brought = { ...counts, content: { ...counts.content, data: { [g1]: file("new.h5ad") } } };
+    const params = viaJson({
+      datasets: [
+        { ...brought, content: { ...brought.content, sampleGroups: {}, groupLabels: {} } },
+      ],
+    });
+    expect(applyParams(filled(), params).datasets).toEqual(params.datasets);
+  });
+
   test("keeps grouped datasets whole when only their config is given", () => {
     const study = filled();
     const params = viaJson(deriveTemplateParams(study));

@@ -96,19 +96,21 @@ function stripColumnValues(column: MTColumn): MTColumn {
 
 /**
  * The dataset the params describe, holding the per-sample and per-group data of `kept`, the
- * dataset of the same id in the data — the same fields {@link stripDatasetData} clears. Each
- * field is taken on its own: params that carry entries for one (new barcode rules, say, with
- * the files left empty) set that one, and the others stay with `kept`.
+ * dataset of the same id in the data — the same fields {@link stripDatasetData} clears. Params
+ * that bring files are taken whole, since the groups, labels and rules belong to those files;
+ * without files, each of the other fields is taken on its own (new barcode rules, say, set the
+ * rules and the rest stays with `kept`).
  */
 function keepDatasetData(ds: DSAny, kept: DSAny | undefined): DSAny {
   if (kept === undefined || kept.content.type !== ds.content.type) return ds;
+  if (hasEntries(ds.content.data)) return ds;
   return {
     ...ds,
     // Both contents are of one dataset kind, checked above; the union is restored by the cast,
     // as in `stripDatasetData`.
     content: {
       ...ds.content,
-      data: givenOrKept(ds.content.data, kept.content.data),
+      data: kept.content.data,
       ...(isGroupedDataset(ds) && isGroupedDataset(kept)
         ? {
             sampleGroups: givenOrKept(ds.content.sampleGroups, kept.content.sampleGroups),
