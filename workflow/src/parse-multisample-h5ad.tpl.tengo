@@ -27,6 +27,7 @@ tpl.body(func(inputs) {
         saveFile("columns.csv").
         saveFile("samples.csv").
         printErrStreamToStdout().
+        oomRetry().
         run()
     
     return {
