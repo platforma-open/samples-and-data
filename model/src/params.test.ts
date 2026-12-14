@@ -242,6 +242,31 @@ describe("applyParams", () => {
     expect(result.sampleLabelColumnLabel).toBe("Patient");
   });
 
+  test("takes barcode rules from the params and keeps the files they leave empty", () => {
+    const pooled = multiplexed();
+    const rules = [{ ruleId: "r3", sampleGroupId: g1, sampleId: s1, barcodes: { CELL: "GGGG" } }];
+    const params = viaJson({
+      datasets: [{ ...pooled, content: { ...pooled.content, data: {}, barcodeRules: rules } }],
+    });
+    expect(applyParams(filled(), params).datasets).toEqual([
+      { ...pooled, content: { ...pooled.content, barcodeRules: rules } },
+    ]);
+  });
+
+  test("takes sample groups and group labels from the params and keeps the files", () => {
+    const counts = h5ad();
+    const sampleGroups = { [g1]: { [s1]: "donor-a" } };
+    const groupLabels = { [g1]: "renamed.h5ad" };
+    const params = viaJson({
+      datasets: [
+        { ...counts, content: { ...counts.content, data: {}, sampleGroups, groupLabels } },
+      ],
+    });
+    expect(applyParams(filled(), params).datasets).toEqual([
+      { ...counts, content: { ...counts.content, sampleGroups, groupLabels } },
+    ]);
+  });
+
   test("keeps grouped datasets whole when only their config is given", () => {
     const study = filled();
     const params = viaJson(deriveTemplateParams(study));

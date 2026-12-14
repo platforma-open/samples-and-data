@@ -96,24 +96,27 @@ function stripColumnValues(column: MTColumn): MTColumn {
 
 /**
  * The dataset the params describe, holding the per-sample and per-group data of `kept`, the
- * dataset of the same id in the data — the same fields {@link stripDatasetData} clears.
+ * dataset of the same id in the data — the same fields {@link stripDatasetData} clears. Each
+ * field is taken on its own: params that carry entries for one (new barcode rules, say, with
+ * the files left empty) set that one, and the others stay with `kept`.
  */
 function keepDatasetData(ds: DSAny, kept: DSAny | undefined): DSAny {
-  if (kept === undefined || kept.content.type !== ds.content.type || hasEntries(ds.content.data))
-    return ds;
-  const grouped = isGroupedDataset(kept);
+  if (kept === undefined || kept.content.type !== ds.content.type) return ds;
   return {
     ...ds,
     // Both contents are of one dataset kind, checked above; the union is restored by the cast,
     // as in `stripDatasetData`.
     content: {
       ...ds.content,
-      data: kept.content.data,
-      ...(grouped
-        ? { sampleGroups: kept.content.sampleGroups, groupLabels: kept.content.groupLabels }
+      data: givenOrKept(ds.content.data, kept.content.data),
+      ...(isGroupedDataset(ds) && isGroupedDataset(kept)
+        ? {
+            sampleGroups: givenOrKept(ds.content.sampleGroups, kept.content.sampleGroups),
+            groupLabels: givenOrKept(ds.content.groupLabels, kept.content.groupLabels),
+          }
         : {}),
-      ...(kept.content.type === "MultiplexedFastq"
-        ? { barcodeRules: kept.content.barcodeRules }
+      ...(ds.content.type === "MultiplexedFastq" && kept.content.type === "MultiplexedFastq"
+        ? { barcodeRules: givenOrKept(ds.content.barcodeRules, kept.content.barcodeRules) }
         : {}),
     } as DSContent,
   };
@@ -126,6 +129,12 @@ function keepColumnValues(column: MTColumn, kept: MTColumn | undefined): MTColum
   return { ...column, data: kept.data } as MTColumn;
 }
 
-function hasEntries(record: Record<string, unknown>): boolean {
-  return Object.keys(record).length > 0;
+/** What the params give when it has entries, else what was kept; empty is what stripping leaves. */
+function givenOrKept<T extends object | undefined>(given: T, kept: T): T {
+  return hasEntries(given) ? given : kept;
+}
+
+/** Whether a record or list holds anything; `undefined` holds nothing. */
+function hasEntries(value: object | undefined): boolean {
+  return value !== undefined && Object.keys(value).length > 0;
 }
