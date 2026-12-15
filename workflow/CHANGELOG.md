@@ -1,5 +1,7 @@
 # @platforma-open/milaboratories.samples-and-data.workflow
 
+## 2.17.0
+
 ## 2.16.1
 
 ### Patch Changes

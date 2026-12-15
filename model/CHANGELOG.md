@@ -1,5 +1,15 @@
 # @platforma-open/milaboratories.samples-and-data.model
 
+## 2.17.0
+
+### Minor Changes
+
+- ce8f903: The block can now take params onto an existing study: datasets and metadata columns are configured as the params say, while their files, sample groups, barcode rules and values stay with the item of the same id.
+
+### Patch Changes
+
+- 8e0765a: Update the block SDK (model, UI, test) to 1.97.
+
 ## 2.16.1
 
 ## 2.16.0
