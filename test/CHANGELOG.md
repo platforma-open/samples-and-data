@@ -1,5 +1,14 @@
 # @platforma-open/milaboratories.samples-and-data.test
 
+## 2.4.3
+
+### Patch Changes
+
+- 8e0765a: Update the block SDK (model, UI, test) to 1.97.
+- Updated dependencies [ce8f903]
+- Updated dependencies [8e0765a]
+  - @platforma-open/milaboratories.samples-and-data.model@2.17.0
+
 ## 2.4.2
 
 ### Patch Changes
