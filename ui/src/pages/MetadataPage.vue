@@ -38,7 +38,7 @@ import { computed, shallowRef, useCssModule } from "vue";
 import { useApp } from "../app";
 import DatasetCell from "../components/DatasetCell.vue";
 import ImportErrorDialog from "../components/ImportErrorDialog.vue";
-import { DEFAULT_TABLE_FILE_EXTENSIONS } from "../composables/useTableImport";
+import { DEFAULT_TABLE_FILE_EXTENSIONS } from "../composables/useUploadedTableImport";
 import { useMetadataImport } from "../composables/useMetadataImport";
 import ImportDatasetDialog from "../dialogs/ImportDatasetDialog.vue";
 import ImportMetadataModal from "../dialogs/ImportMetadataDialog.vue";
@@ -59,7 +59,6 @@ const datasetsWithAutoExtraction = computed(() =>
 const {
   importState,
   importPending,
-  cancelPendingImport,
   fileDialogOpened,
   openFileDialog,
   handleFileSelected,
@@ -438,7 +437,7 @@ const gridOptions = computed<GridOptions<MetadataRow>>(() => ({
     closable
     @update:model-value="
       (v) => {
-        if (!v) cancelPendingImport();
+        if (!v) onImportClose();
       }
     "
   >

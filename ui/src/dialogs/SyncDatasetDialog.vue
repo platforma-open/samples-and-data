@@ -19,8 +19,10 @@ import * as _ from "radashi";
 import { computed } from "vue";
 import { useApp } from "../app";
 import ImportErrorDialog from "../components/ImportErrorDialog.vue";
-import { DEFAULT_TABLE_FILE_EXTENSIONS } from "../composables/useTableImport";
-import { useUploadedTableImport } from "../composables/useUploadedTableImport";
+import {
+  DEFAULT_TABLE_FILE_EXTENSIONS,
+  useUploadedTableImport,
+} from "../composables/useUploadedTableImport";
 import { parseCsvNestedMapFromHandles, setEquals } from "../util";
 import { assignMultiSampleXsvSamples, getOrCreateSample, multiSampleXsvLabels } from "./datasets";
 import type { SamplesheetImportData } from "./ImportSamplesheetDialog.vue";
@@ -65,7 +67,6 @@ const autoExtractDatasets = computed(() =>
 const {
   importState,
   importPending,
-  cancelPendingImport,
   fileDialogOpened,
   openFileDialog,
   handleFileSelected,
@@ -82,6 +83,7 @@ const {
       handle === undefined ? undefined : { handle, datasetIds: [...props.datasetIds] };
   },
   getFile: () => app.model.outputs.samplesheetFile,
+  getError: () => app.model.outputErrors.samplesheetFile?.message,
 });
 
 async function handleSamplesheetImport(importData: SamplesheetImportData) {
@@ -407,7 +409,7 @@ async function updateSamples() {
     closable
     @update:model-value="
       (v) => {
-        if (!v) cancelPendingImport();
+        if (!v) onImportClose();
       }
     "
   >

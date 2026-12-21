@@ -9,5 +9,6 @@ export function useMetadataImport() {
       app.model.data.metadataUploadHandle = handle;
     },
     getFile: () => app.model.outputs.metadataFile,
+    getError: () => app.model.outputErrors.metadataFile?.message,
   });
 }

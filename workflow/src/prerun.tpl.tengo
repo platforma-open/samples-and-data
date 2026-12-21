@@ -98,11 +98,13 @@ wf.body(func(args) {
     }
 
     if !is_undefined(metadataFile) {
-        outputs.metadataFile = file.exportFile(metadataFile)
+        outputs.metadataFile = {}
+        outputs.metadataFile[string(args.metadataUploadHandle)] = file.exportFile(metadataFile)
     }
 
     if !is_undefined(samplesheetFile) {
-        outputs.samplesheetFile = file.exportFile(samplesheetFile)
+        outputs.samplesheetFile = {}
+        outputs.samplesheetFile[string(args.samplesheetUploadHandle)] = file.exportFile(samplesheetFile)
     }
 
 	return {

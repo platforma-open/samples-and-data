@@ -22,6 +22,36 @@ blockTest("empty inputs", { timeout: 30000 }, async ({ rawPrj: project, helpers,
   });
 });
 
+blockTest(
+  "table exports retain their originating handles",
+  async ({ rawPrj: project, helpers, expect }) => {
+    const blockId = await project.addBlock("Block", SamplesAndDataBlockPointer);
+    const metadata = await helpers.getLocalFileHandle("./assets/multisample-pool1.tsv");
+    const sheet = await helpers.getLocalFileHandle("./assets/multisample-pool2.tsv");
+    await project.mutateBlockStorage(blockId, {
+      operation: "update-block-data",
+      value: {
+        datasets: [],
+        metadata: [],
+        sampleIds: [],
+        sampleLabels: {},
+        sampleLabelColumnLabel: "Sample Name",
+        h5adFilesToPreprocess: [],
+        seuratFilesToPreprocess: [],
+        xsvFilesToPreprocess: [],
+        suggestedImport: false,
+        metadataUploadHandle: metadata,
+        samplesheetUpload: { handle: sheet, datasetIds: [uniquePlId()] },
+      } satisfies BlockData,
+    });
+    const state = await project.getBlockState(blockId).awaitStableValue();
+    expect(state.outputs).toMatchObject({
+      metadataFile: { ok: true, value: { source: metadata, file: { handle: expect.any(String) } } },
+      samplesheetFile: { ok: true, value: { source: sheet, file: { handle: expect.any(String) } } },
+    });
+  },
+);
+
 blockTest("simple input", async ({ rawPrj: project, helpers, expect }) => {
   const blockId = await project.addBlock("Block", SamplesAndDataBlockPointer);
   const sample1Id = uniquePlId();

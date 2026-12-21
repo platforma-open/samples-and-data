@@ -1,123 +1,100 @@
 import type { BlobHandleAndSize, ImportFileHandle } from "@platforma-sdk/model";
-import { getFileNameFromHandle } from "@platforma-sdk/model";
-import { ReactiveFileContent } from "@platforma-sdk/ui-vue";
-import { computed, ref, watch } from "vue";
-import { readFileForImport } from "../dataimport";
-import { DEFAULT_MAX_FILE_SIZE, useTableImport } from "./useTableImport";
+import { getFileNameFromHandle, getRawPlatformaInstance } from "@platforma-sdk/model";
+import { computed, reactive, ref, watch } from "vue";
+import { readFileForImport, type ImportResult } from "../dataimport";
 
-/**
- * Where an uploaded table lives: the handle the user picked (stored in block
- * data and imported by the prerun), and the prerun's exported file for it.
- */
-export type UploadedTableSource = {
+export const DEFAULT_TABLE_FILE_EXTENSIONS = ["xlsx", "csv", "tsv", "txt"] as const;
+const MAX_FILE_SIZE = 5_000_000;
+
+type UploadedTableSource = {
   getHandle: () => ImportFileHandle | undefined;
   setHandle: (handle: ImportFileHandle | undefined) => void;
-  getFile: () => BlobHandleAndSize | undefined;
+  getFile: () => { source: ImportFileHandle; file: BlobHandleAndSize | undefined } | undefined;
+  getError: () => string | undefined;
 };
 
-/**
- * Table import through `PlFileDialog`, so the file may come from any storage
- * the dialog offers (local or remote). The prerun imports the picked handle;
- * its content is read here from the exported file.
- */
 export function useUploadedTableImport(source: UploadedTableSource) {
-  const reactiveFileContent = ReactiveFileContent.useGlobal();
-  const { state: importState, clearImportCandidate, clearErrorMessage } = useTableImport();
-
   const fileDialogOpened = ref(false);
+  const importState = reactive<{
+    importCandidate?: ImportResult;
+    errorMessage?: { title: string; message?: string };
+  }>({});
 
-  const fileTooBig = computed(() => {
-    const file = source.getFile();
-    return file !== undefined && file.size > DEFAULT_MAX_FILE_SIZE;
-  });
-
-  // Content is requested only for a file within the size limit.
-  const fileBytes = computed(() => {
-    const file = source.getFile();
-    if (!file || fileTooBig.value) return undefined;
-    return reactiveFileContent.getContentBytes(file.handle).value;
-  });
-
-  // Parse bytes and populate importState. Returns true on success, false on failure.
-  function processTableBytes(bytes: Uint8Array, fileName: string): boolean {
-    try {
-      const ic = readFileForImport(bytes, fileName);
-      if (ic.data.columns.length === 0 || ic.data.rows.length === 0) {
-        importState.errorMessage = {
-          title: "Table is empty",
-          message: "The file does not contain any data to import.",
-        };
-        return false;
-      }
-      importState.importCandidate = ic;
-      return true;
-    } catch (e) {
-      importState.errorMessage = {
-        title: "Error reading table",
-        message: e instanceof Error ? e.message : String(e),
-      };
-      return false;
-    }
+  function fail(title: string, message?: string) {
+    importState.errorMessage = { title, message };
+    source.setHandle(undefined);
   }
 
-  // Watches the exported file's handle, not only `fileTooBig`: two oversized
-  // files in a row leave `fileTooBig` true and `fileBytes` undefined, so only
-  // the handle changes when the second one arrives.
-  watch(
-    [() => source.getFile()?.handle, fileBytes],
-    ([, bytes]) => {
-      const handle = source.getHandle();
-      if (handle === undefined) return;
-      if (importState.importCandidate !== undefined) return;
+  function emptyTable() {
+    fail("Table is empty", "The file does not contain any data to import.");
+  }
 
-      // The byte-length check backs up the exported size.
-      if (fileTooBig.value || (bytes !== undefined && bytes.length > DEFAULT_MAX_FILE_SIZE)) {
-        importState.errorMessage = { title: "File is too big" };
-        source.setHandle(undefined);
-        return;
-      }
-      if (bytes === undefined) return;
-      if (!processTableBytes(bytes, getFileNameFromHandle(handle))) {
-        source.setHandle(undefined);
+  watch(
+    source.getError,
+    (error) => {
+      if (error !== undefined && source.getHandle() && !importState.importCandidate)
+        fail("Error importing table", error);
+    },
+    { immediate: true },
+  );
+
+  const file = computed(() => {
+    const output = source.getFile();
+    return output?.source === source.getHandle() ? output?.file : undefined;
+  });
+
+  // Observe primitive values so unrelated model snapshots do not restart a download.
+  watch(
+    [source.getHandle, () => file.value?.handle, () => file.value?.size],
+    async ([handle, blob, size], _, onCleanup) => {
+      if (!handle || !blob || importState.importCandidate) return;
+      if (size === 0) return emptyTable();
+      if (size !== undefined && size > MAX_FILE_SIZE) return fail("File is too big");
+
+      // A cancelled or replaced request can still finish after the next selection.
+      let cancelled = false;
+      onCleanup(() => {
+        cancelled = true;
+      });
+      try {
+        const bytes = await getRawPlatformaInstance().blobDriver.getContent(blob);
+        if (cancelled || source.getHandle() !== handle) return;
+        if (bytes.length === 0) return emptyTable();
+        if (bytes.length > MAX_FILE_SIZE) return fail("File is too big");
+        const candidate = readFileForImport(bytes, getFileNameFromHandle(handle));
+        if (!candidate.data.columns.length || !candidate.data.rows.length) return emptyTable();
+        importState.importCandidate = candidate;
+      } catch (error) {
+        if (!cancelled && source.getHandle() === handle)
+          fail("Error reading table", error instanceof Error ? error.message : String(error));
       }
     },
     { immediate: true },
   );
 
-  function openFileDialog() {
-    fileDialogOpened.value = true;
-  }
-
-  function handleFileSelected(files: ImportFileHandle[]) {
-    if (files.length === 0) return;
-    source.setHandle(files[0]);
-  }
-
   function onImportClose() {
-    clearImportCandidate();
-    source.setHandle(undefined);
-  }
-
-  // A file is picked and the prerun has not yet delivered it.
-  const importPending = computed(
-    () =>
-      source.getHandle() !== undefined &&
-      importState.importCandidate === undefined &&
-      importState.errorMessage === undefined,
-  );
-
-  function cancelPendingImport() {
+    importState.importCandidate = undefined;
     source.setHandle(undefined);
   }
 
   return {
     importState,
-    importPending,
-    cancelPendingImport,
+    importPending: computed(
+      () =>
+        source.getHandle() !== undefined &&
+        !importState.importCandidate &&
+        !importState.errorMessage,
+    ),
     fileDialogOpened,
-    openFileDialog,
-    handleFileSelected,
+    openFileDialog() {
+      fileDialogOpened.value = true;
+    },
+    handleFileSelected(files: ImportFileHandle[]) {
+      if (files.length) source.setHandle(files[0]);
+    },
     onImportClose,
-    clearErrorMessage,
+    clearErrorMessage() {
+      importState.errorMessage = undefined;
+    },
   };
 }
