@@ -1,9 +1,6 @@
 resources := import(":resources")
 tpl := import("@platforma-sdk/workflow-tengo:tpl")
-exec := import("@platforma-sdk/workflow-tengo:exec")
 assets := import("@platforma-sdk/workflow-tengo:assets")
-
-f := exec.formula
 
 tpl.defineOutputs("samplesCsv", "columnsCsv")
 
@@ -20,9 +17,7 @@ tpl.body(func(inputs) {
         // single-threaded; memory is 2x measured need
         resources({ onCPU: {
             cpu: 1,
-            ram: f.size("input").times(11).plus(f.gib(1)).
-                atLeast(f.gib(4)).
-                staticFallback("32GiB")
+            ram: resources.seuratRam
         } }).
         software(assets.importSoftware("@platforma-open/milaboratories.samples-and-data.parse-seurat:main")).
         addFile("input.rds", seuratFile, { tag: "input" }).

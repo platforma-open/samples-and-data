@@ -1,14 +1,18 @@
 exec := import("@platforma-sdk/workflow-tengo:exec")
-limits := import("@platforma-sdk/workflow-tengo:exec.limits")
-queues := import("@platforma-sdk/workflow-tengo:exec.constants")
+execLimits := import("@platforma-sdk/workflow-tengo:exec.limits")
+execConstants := import("@platforma-sdk/workflow-tengo:exec.constants")
 
 // Without OOM reporting the SDK starts with the largest retry allocation.
 builder := func() {
     cmd := exec.builder()
-    if limits.oomFallbacksSupported(queues.HEAVY_QUEUE) {
+    if execLimits.oomFallbacksSupported(execConstants.HEAVY_QUEUE) {
         cmd.oomRetry()
     }
     return cmd
 }
 
-export { builder: builder }
+f := exec.formula
+seuratRam := f.size("input").times(11).plus(f.gib(1)).
+    atLeast(f.gib(4)).staticFallback(f.gib(32))
+
+export { builder: builder, seuratRam: seuratRam }
