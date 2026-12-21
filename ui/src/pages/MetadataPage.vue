@@ -38,7 +38,7 @@ import { computed, shallowRef, useCssModule } from "vue";
 import { useApp } from "../app";
 import DatasetCell from "../components/DatasetCell.vue";
 import ImportErrorDialog from "../components/ImportErrorDialog.vue";
-import { DEFAULT_TABLE_FILE_EXTENSIONS } from "../composables/useTableImport";
+import { DEFAULT_TABLE_FILE_EXTENSIONS } from "../composables/useUploadedTableImport";
 import { useMetadataImport } from "../composables/useMetadataImport";
 import ImportDatasetDialog from "../dialogs/ImportDatasetDialog.vue";
 import ImportMetadataModal from "../dialogs/ImportMetadataDialog.vue";
@@ -58,6 +58,7 @@ const datasetsWithAutoExtraction = computed(() =>
 
 const {
   importState,
+  importPending,
   fileDialogOpened,
   openFileDialog,
   handleFileSelected,
@@ -431,16 +432,12 @@ const gridOptions = computed<GridOptions<MetadataRow>>(() => ({
 
   <!-- Loading modal: remote file selected, waiting for backend to make it available -->
   <PlDialogModal
-    :model-value="
-      app.model.data.metadataUploadHandle !== undefined &&
-      importState.importCandidate === undefined &&
-      importState.errorMessage === undefined
-    "
+    :model-value="importPending"
     :close-on-outside-click="false"
     closable
     @update:model-value="
       (v) => {
-        if (!v) app.model.data.metadataUploadHandle = undefined;
+        if (!v) onImportClose();
       }
     "
   >

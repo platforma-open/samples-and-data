@@ -5,6 +5,7 @@ import type {
   BlockDataV20260427,
   BlockDataV20260428,
   BlockDataV20261116,
+  BlockDataV20261123,
   DSAny,
   DSContentMultiplexedFastq,
   LegacyBlockArgs,
@@ -84,13 +85,12 @@ export const blockDataModel = new DataModelBuilder({ kind })
   }))
   .migrate<BlockDataV20260428>("V20260428", upgradeMultiplexedDatasets)
   .migrate<BlockDataV20261116>("V20261116", (prev) => ({ ...prev, xsvFilesToPreprocess: [] }))
-  // The defaults only: the block declares `applyParams`, so a block created from
-  // params is `applyParams(defaults, params)` and `init` never sees them.
-  //
-  // `metadataUploadHandle` is absent from the contract on purpose: it is not a
-  // link to the metadata table but scaffolding for one import dialog, cleared as
-  // soon as the parsed values land in `metadata`. `xsvFilesToPreprocess` is the
-  // same kind of scaffolding, for the Multisample CSV/TSV import dialog.
+  .migrate<BlockDataV20261123>("V20261123", (prev) => ({
+    ...prev,
+    samplesheetUpload: undefined,
+  }))
+  // applyParams supplies template values after initialization. Pending table
+  // uploads belong to the import dialogs and are excluded from template params.
   .init(() => ({
     datasets: [],
     metadata: [],
@@ -101,5 +101,6 @@ export const blockDataModel = new DataModelBuilder({ kind })
     seuratFilesToPreprocess: [],
     xsvFilesToPreprocess: [],
     metadataUploadHandle: undefined,
+    samplesheetUpload: undefined,
     suggestedImport: false,
   }));

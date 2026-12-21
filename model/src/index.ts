@@ -1,5 +1,11 @@
 import { kind } from "@platforma-open/milaboratories.samples-and-data.kind";
-import type { ImportFileHandle, InferHrefType, InferOutputsType, PlId } from "@platforma-sdk/model";
+import type {
+  TreeNodeAccessor,
+  ImportFileHandle,
+  InferHrefType,
+  InferOutputsType,
+  PlId,
+} from "@platforma-sdk/model";
 import { BlockModelV3 } from "@platforma-sdk/model";
 import type { BlockArgs, BlockPrerunArgs } from "./args";
 import { designLabel } from "./args";
@@ -7,6 +13,10 @@ import { blockArgsIssues } from "./args_issues";
 import { blockDataModel } from "./data_model";
 import { designObjects } from "./design_tensors";
 import { applyParams, deriveTemplateParams } from "./params";
+
+function uploadedTable(source: string, file: TreeNodeAccessor | undefined) {
+  return { source: source as ImportFileHandle, file: file?.getFileHandle() };
+}
 
 function sortedById<T extends { id: string }>(items: T[]) {
   return [...items].sort((a, b) => a.id.localeCompare(b.id));
@@ -39,6 +49,7 @@ export const platforma = BlockModelV3.create({ dataModel: blockDataModel, kind }
         a.file.localeCompare(b.file),
       ),
       metadataUploadHandle: data.metadataUploadHandle,
+      samplesheetUploadHandle: data.samplesheetUpload?.handle,
     };
   })
 
@@ -138,8 +149,14 @@ export const platforma = BlockModelV3.create({ dataModel: blockDataModel, kind }
     );
   })
 
-  .retentiveOutput("metadataFile", (ctx) =>
-    ctx.prerun?.traverse({ field: "metadataFile" })?.getFileHandle(),
+  // Keep the original import handle with each blob so the UI can reject late exports.
+  .output(
+    "metadataFile",
+    (ctx) => ctx.prerun?.traverse({ field: "metadataFile" })?.mapFields(uploadedTable)?.[0],
+  )
+  .output(
+    "samplesheetFile",
+    (ctx) => ctx.prerun?.traverse({ field: "samplesheetFile" })?.mapFields(uploadedTable)?.[0],
   )
 
   .title(() => "Samples & Data")
