@@ -1,3 +1,4 @@
+resources := import(":resources")
 tpl := import("@platforma-sdk/workflow-tengo:tpl")
 exec := import("@platforma-sdk/workflow-tengo:exec")
 assets := import("@platforma-sdk/workflow-tengo:assets")
@@ -14,7 +15,7 @@ tpl.body(func(inputs) {
         sampleColumnName = "sample"
     }
 
-    parseExec := exec.builder().
+    parseExec := resources.builder().
         name("parse-seurat").
         // single-threaded; memory is 2x measured need
         resources({ onCPU: {
@@ -32,7 +33,6 @@ tpl.body(func(inputs) {
         saveFile("samples.csv").
         saveFile("columns.csv").
         printErrStreamToStdout().
-        oomRetry().
         run()
     
     return {

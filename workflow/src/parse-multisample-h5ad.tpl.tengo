@@ -1,5 +1,5 @@
 tpl := import("@platforma-sdk/workflow-tengo:tpl")
-exec := import("@platforma-sdk/workflow-tengo:exec")
+resources := import(":resources")
 assets := import("@platforma-sdk/workflow-tengo:assets")
 
 tpl.defineOutputs("samplesCsv", "columnsCsv")
@@ -12,7 +12,7 @@ tpl.body(func(inputs) {
         sampleColumnName = "sample"
     }
 
-    parseH5ad := exec.builder().
+    parseH5ad := resources.builder().
         name("parse-h5ad").
         // single-threaded; loads the whole file, so keep the heavy queue's former 32GiB
         cpu(1).
@@ -27,7 +27,6 @@ tpl.body(func(inputs) {
         saveFile("columns.csv").
         saveFile("samples.csv").
         printErrStreamToStdout().
-        oomRetry().
         run()
     
     return {
