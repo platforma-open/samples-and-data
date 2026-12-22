@@ -10,6 +10,8 @@ TestMemorySizing := func() {
         return f.evaluateResource(ast, { size: func(files) { return bytes } }, "ram")
     }
     test.isEqual(4 * units.GiB, evaluate(1))
-    test.isEqual(34 * units.GiB, evaluate(3 * units.GiB))
+    // A tightly compressed counts-only file can expand well beyond the 4 GiB floor.
+    test.isEqual(7 * units.GiB, evaluate(192 * units.MiB))
+    test.isEqual(33 * units.GiB, evaluate(units.GiB))
     test.isEqual(32 * units.GiB, f.fallbackOf(ram))
 }

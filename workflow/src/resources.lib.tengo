@@ -12,7 +12,8 @@ builder := func() {
 }
 
 f := exec.formula
-seuratRam := f.size("input").times(11).plus(f.gib(1)).
+// readRDS loads the full object. Counts-only xz fixtures peaked at 15x the file size.
+seuratRam := f.size("input").times(32).plus(f.gib(1)).
     atLeast(f.gib(4)).staticFallback(f.gib(32))
 
 export { builder: builder, seuratRam: seuratRam }
