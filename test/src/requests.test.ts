@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 
 // Build the workflow first. Rendering a plan requires a backend, but runs no jobs.
 tplTest.skipIf(!process.env.PL_ADDRESS)(
-  "Parsers keep one CPU and Seurat doubles its RAM request",
+  "Seurat and H5AD keep one CPU and double RAM on each retry",
   async ({ helper }) => {
     const result = await helper.renderTemplate(
       false,
@@ -24,9 +24,9 @@ tplTest.skipIf(!process.env.PL_ADDRESS)(
     );
     const GiB = 2 ** 30;
     deepStrictEqual(attempts, [
-      { cpu: 1, h5adCpu: 1, small: 4 * GiB, large: 33 * GiB },
-      { cpu: 1, h5adCpu: 1, small: 8 * GiB, large: 66 * GiB },
-      { cpu: 1, h5adCpu: 1, small: 16 * GiB, large: 132 * GiB },
+      { cpu: 1, h5adCpu: 1, h5adRam: 32 * GiB, small: 4 * GiB, large: 33 * GiB },
+      { cpu: 1, h5adCpu: 1, h5adRam: 64 * GiB, small: 8 * GiB, large: 66 * GiB },
+      { cpu: 1, h5adCpu: 1, h5adRam: 128 * GiB, small: 16 * GiB, large: 132 * GiB },
     ]);
   },
 );

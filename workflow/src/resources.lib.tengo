@@ -24,7 +24,7 @@ export {
         return builder(seuratRam, supportsRetry).addFile("input.rds", file, { tag: "input" })
     },
     h5ad: func(file, supportsRetry) {
-        // The single-threaded parser loads the whole file.
+        // Backed mode can still load dense layers into memory.
         return builder("32GiB", supportsRetry).addFile("input.h5ad", file)
     }
 }

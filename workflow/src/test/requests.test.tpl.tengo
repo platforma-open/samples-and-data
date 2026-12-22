@@ -2,6 +2,7 @@ self := import("@platforma-sdk/workflow-tengo:tpl")
 smart := import("@platforma-sdk/workflow-tengo:smart")
 exec := import("@platforma-sdk/workflow-tengo:exec")
 constants := import("@platforma-sdk/workflow-tengo:exec.constants")
+fallback := import("@platforma-sdk/workflow-tengo:exec.fallback")
 f := exec.formula
 resources := import(":resources")
 units := import("@platforma-sdk/workflow-tengo:units")
@@ -24,7 +25,13 @@ self.body(func(inputs) {
             } }, "ram")
         }
         h5adPlan := h5ad._planWithoutFallbacks(false)
-        attempts = append(attempts, { cpu: plan.st.cpuRequest, h5adCpu: h5adPlan.st.cpuRequest, small: ram(1), large: ram(units.GiB) })
+        attempts = append(attempts, {
+            cpu: plan.st.cpuRequest,
+            h5adCpu: h5adPlan.st.cpuRequest,
+            h5adRam: fallback.ramBytes(h5adPlan.st.ramRequest),
+            small: ram(1),
+            large: ram(units.GiB)
+        })
         entries := cmd._fallbackEntries()
         if is_undefined(entries) { break }
         cmd = entries.OOM[0].builder
