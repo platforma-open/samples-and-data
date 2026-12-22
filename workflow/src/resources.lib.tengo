@@ -1,12 +1,12 @@
 exec := import("@platforma-sdk/workflow-tengo:exec")
-execLimits := import("@platforma-sdk/workflow-tengo:exec.limits")
 execConstants := import("@platforma-sdk/workflow-tengo:exec.constants")
 
-builder := func() {
-    cmd := exec.builder()
+builder := func(ram, supportsRetry) {
+    queue := execConstants.HEAVY_QUEUE
+    cmd := exec.builder().resources({ queue: queue, onCPU: { cpu: 1, ram: ram } })
     // Without OOM reporting, oomRetry() starts with the largest retry
-    // allocation. Keep the original request on unsupported queues.
-    if execLimits.oomFallbacksSupported(execConstants.HEAVY_QUEUE) {
+    // allocation. Keep the initial request on unsupported queues.
+    if supportsRetry(queue) {
         cmd.oomRetry()
     }
     return cmd
@@ -18,4 +18,13 @@ f := exec.formula
 seuratRam := f.size("input").times(32).plus(f.gib(1)).
     atLeast(f.gib(4)).staticFallback(f.gib(32))
 
-export { builder: builder, seuratRam: seuratRam }
+export {
+    seuratRam: seuratRam,
+    seurat: func(file, supportsRetry) {
+        return builder(seuratRam, supportsRetry).addFile("input.rds", file, { tag: "input" })
+    },
+    h5ad: func(file, supportsRetry) {
+        // The single-threaded parser loads the whole file.
+        return builder("32GiB", supportsRetry).addFile("input.h5ad", file)
+    }
+}

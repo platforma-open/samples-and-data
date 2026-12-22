@@ -1,3 +1,4 @@
+execLimits := import("@platforma-sdk/workflow-tengo:exec.limits")
 resources := import(":resources")
 tpl := import("@platforma-sdk/workflow-tengo:tpl")
 assets := import("@platforma-sdk/workflow-tengo:assets")
@@ -12,15 +13,9 @@ tpl.body(func(inputs) {
         sampleColumnName = "sample"
     }
 
-    parseExec := resources.builder().
+    parseExec := resources.seurat(seuratFile, execLimits.oomFallbacksSupported).
         name("parse-seurat").
-        // single-threaded; memory is 2x measured need
-        resources({ onCPU: {
-            cpu: 1,
-            ram: resources.seuratRam
-        } }).
         software(assets.importSoftware("@platforma-open/milaboratories.samples-and-data.parse-seurat:main")).
-        addFile("input.rds", seuratFile, { tag: "input" }).
         arg("--input").arg("input.rds").
         arg("--output").arg("samples.csv").
         arg("--columns-output").arg("columns.csv").

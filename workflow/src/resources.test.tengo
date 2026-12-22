@@ -1,3 +1,5 @@
+ll := import("@platforma-sdk/workflow-tengo:ll")
+fallback := import("@platforma-sdk/workflow-tengo:exec.fallback")
 test := import("@platforma-sdk/workflow-tengo:test")
 f := import("@platforma-sdk/workflow-tengo:exec.formula")
 units := import("@platforma-sdk/workflow-tengo:units")
@@ -14,4 +16,21 @@ TestMemorySizing := func() {
     test.isEqual(7 * units.GiB, evaluate(192 * units.MiB))
     test.isEqual(33 * units.GiB, evaluate(units.GiB))
     test.isEqual(32 * units.GiB, f.fallbackOf(ram))
+}
+
+TestParserRetries := func() {
+    file := ll.toStrict({ _type: "resource", id: 1 })
+    for parser in [resources.seurat, resources.h5ad] {
+        for enabled in [false, true] {
+            cmd := parser(file, func(queue) {
+                test.isEqual("heavy", queue)
+                return enabled
+            })
+            for i, gib in (enabled ? [32, 64, 128] : [32]) {
+                if i > 0 { cmd = cmd._fallbackEntries().OOM[0].builder }
+                test.isEqual(gib * units.GiB, fallback.ramBytes(cmd._ramRequest()))
+            }
+            test.isTrue(is_undefined(cmd._fallbackEntries()), "no additional retries")
+        }
+    }
 }
