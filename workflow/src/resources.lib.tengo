@@ -2,9 +2,10 @@ exec := import("@platforma-sdk/workflow-tengo:exec")
 execLimits := import("@platforma-sdk/workflow-tengo:exec.limits")
 execConstants := import("@platforma-sdk/workflow-tengo:exec.constants")
 
-// Without OOM reporting the SDK starts with the largest retry allocation.
 builder := func() {
     cmd := exec.builder()
+    // Without OOM reporting, oomRetry() starts with the largest retry
+    // allocation. Keep the original request on unsupported queues.
     if execLimits.oomFallbacksSupported(execConstants.HEAVY_QUEUE) {
         cmd.oomRetry()
     }
