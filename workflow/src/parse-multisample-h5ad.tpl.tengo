@@ -1,5 +1,6 @@
+execLimits := import("@platforma-sdk/workflow-tengo:exec.limits")
 tpl := import("@platforma-sdk/workflow-tengo:tpl")
-exec := import("@platforma-sdk/workflow-tengo:exec")
+resources := import(":resources")
 assets := import("@platforma-sdk/workflow-tengo:assets")
 
 tpl.defineOutputs("samplesCsv", "columnsCsv")
@@ -12,14 +13,10 @@ tpl.body(func(inputs) {
         sampleColumnName = "sample"
     }
 
-    parseH5ad := exec.builder().
+    parseH5ad := resources.h5ad(h5adFile, execLimits.oomFallbacksSupported).
         name("parse-h5ad").
-        // single-threaded; loads the whole file, so keep the heavy queue's former 32GiB
-        cpu(1).
-        mem("32GiB").
         software(assets.importSoftware("@platforma-open/milaboratories.samples-and-data.parse-h5ad:main")).
         arg("parse-file").
-        addFile("input.h5ad", h5adFile).
         arg("--input").arg("input.h5ad").
         arg("--sample-output").arg("samples.csv").
         arg("--column-output").arg("columns.csv").

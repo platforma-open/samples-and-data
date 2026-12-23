@@ -1,0 +1,41 @@
+self := import("@platforma-sdk/workflow-tengo:tpl")
+smart := import("@platforma-sdk/workflow-tengo:smart")
+exec := import("@platforma-sdk/workflow-tengo:exec")
+constants := import("@platforma-sdk/workflow-tengo:exec.constants")
+fallback := import("@platforma-sdk/workflow-tengo:exec.fallback")
+f := exec.formula
+resources := import(":resources")
+units := import("@platforma-sdk/workflow-tengo:units")
+
+// Render the SDK requests without launching any commands.
+self.defineOutputs("attempts")
+self.body(func(inputs) {
+    file := smart.createJsonResource("input")
+    enabled := func(queue) { return true }
+    h5ad := resources.h5ad(file, enabled).cmd("true").saveStdoutStream()
+    cmd := resources.seurat(file, enabled)
+    cmd.cmd("true").saveStdoutStream()
+    attempts := []
+    for i := 0; i < 4; i++ {
+        plan := cmd._planWithoutFallbacks(false)
+        ast := plan.meta[constants.META_INPUT_MEM_FORMULA].getDataAsJson()
+        ram := func(bytes) {
+            return f.evaluateResource(ast, { size: func(files) {
+                return files == ["input.rds"] ? bytes : 0
+            } }, "ram")
+        }
+        h5adPlan := h5ad._planWithoutFallbacks(false)
+        attempts = append(attempts, {
+            cpu: plan.st.cpuRequest,
+            h5adCpu: h5adPlan.st.cpuRequest,
+            h5adRam: fallback.ramBytes(h5adPlan.st.ramRequest),
+            small: ram(1),
+            large: ram(units.GiB)
+        })
+        entries := cmd._fallbackEntries()
+        if is_undefined(entries) { break }
+        cmd = entries.OOM[0].builder
+        h5ad = h5ad._fallbackEntries().OOM[0].builder
+    }
+    return { attempts: smart.createJsonResource(attempts) }
+})
